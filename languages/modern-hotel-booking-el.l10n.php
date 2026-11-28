@@ -8,8 +8,8 @@ return array (
   'plural-forms' => 'nplurals=2; plural=(n != 1);',
   'language' => 'el',
   'project-id-version' => 'Modern Hotel Booking 3.0.5',
-  'pot-creation-date' => '2026-11-28T12:59:57+00:00',
-  'po-revision-date' => '2026-11-28 13:00+0000',
+  'pot-creation-date' => '2026-11-28T19:01:01+00:00',
+  'po-revision-date' => '2026-11-28 19:01+0000',
   'x-generator' => 'MHBO i18n Manager 3.0.5 (WP-CLI 2.12.0)',
   'messages' => 
   array (

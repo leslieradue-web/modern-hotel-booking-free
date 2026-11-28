@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-28T13:13:16+00:00\n"
+"POT-Creation-Date: 2026-11-28T19:01:01+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: modern-hotel-booking\n"
@@ -2765,44 +2765,44 @@ msgstr ""
 msgid "Fixed Amount"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:552
+#: includes/Admin/SettingsEmailsView.php:559
 #: includes/Core/Email.php:233
 msgid "Guest Details"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:554
+#: includes/Admin/SettingsEmailsView.php:561
 msgid "Guest full name (synonym)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:557
+#: includes/Admin/SettingsEmailsView.php:564
 msgid "Guest email address"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:558
+#: includes/Admin/SettingsEmailsView.php:565
 msgid "Guest email address (synonym)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:559
+#: includes/Admin/SettingsEmailsView.php:566
 msgid "Guest phone number"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:560
+#: includes/Admin/SettingsEmailsView.php:567
 msgid "Guest phone number (synonym)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:669
+#: includes/Admin/SettingsEmailsView.php:676
 msgid "WordPress site name"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:663
+#: includes/Admin/SettingsEmailsView.php:670
 msgid "Hotel website link"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:665
+#: includes/Admin/SettingsEmailsView.php:672
 msgid "WhatsApp contact phone"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:667
+#: includes/Admin/SettingsEmailsView.php:674
 msgid "Hotel logo image URL"
 msgstr ""
 
@@ -2812,7 +2812,7 @@ msgstr ""
 msgid "Failed"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:736
+#: includes/Admin/SettingsEmailsView.php:743
 #: includes/Business/Info.php:1665
 msgid "Copied"
 msgstr ""
@@ -3230,285 +3230,285 @@ msgstr ""
 msgid "Notification sent to property administrators when an unpaid reservation is cancelled by a guest via the self-service portal."
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:371
+#: includes/Admin/SettingsEmailsView.php:378
 msgid "Custom Email Templates & Multilingual Overrides"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:373
+#: includes/Admin/SettingsEmailsView.php:380
 msgid "Customize the subject lines and message bodies of all automated emails. Leave any field empty to use the system default template."
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:376
+#: includes/Admin/SettingsEmailsView.php:383
 msgid "Multilingual Mode Active: Translate templates individually for each supported language."
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:380
+#: includes/Admin/SettingsEmailsView.php:387
 msgid "Theme Overrides: Default email template partials can also be customized via your theme in modern-hotel-booking/emails/ or mhbo/emails/."
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:508
-#: includes/Admin/SettingsEmailsView.php:521
+#: includes/Admin/SettingsEmailsView.php:515
+#: includes/Admin/SettingsEmailsView.php:528
 msgid "Available exclusively in Modern Hotel Booking Pro..."
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:508
+#: includes/Admin/SettingsEmailsView.php:515
 msgid "Leave empty to use default subject..."
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:521
+#: includes/Admin/SettingsEmailsView.php:528
 msgid "Leave empty to use built-in responsive HTML template..."
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:538
+#: includes/Admin/SettingsEmailsView.php:545
 msgid "Copied tag to clipboard!"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:546
+#: includes/Admin/SettingsEmailsView.php:553
 msgid "Custom Checkout Fields"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:553
+#: includes/Admin/SettingsEmailsView.php:560
 msgid "Guest full name"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:555
+#: includes/Admin/SettingsEmailsView.php:562
 msgid "Guest first name"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:556
+#: includes/Admin/SettingsEmailsView.php:563
 msgid "Guest last name"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:561
+#: includes/Admin/SettingsEmailsView.php:568
 msgid "Special requests submitted at checkout"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:562
+#: includes/Admin/SettingsEmailsView.php:569
 msgid "Estimated arrival time"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:564
+#: includes/Admin/SettingsEmailsView.php:571
 msgid "Stay & Accommodation Details"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:565
+#: includes/Admin/SettingsEmailsView.php:572
 msgid "Booking ID number (e.g. 1042)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:566
+#: includes/Admin/SettingsEmailsView.php:573
 msgid "Secure booking reference token"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:567
+#: includes/Admin/SettingsEmailsView.php:574
 msgid "Secure booking reference token (synonym)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:568
+#: includes/Admin/SettingsEmailsView.php:575
 msgid "Direct link to view / manage reservation"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:569
+#: includes/Admin/SettingsEmailsView.php:576
 msgid "Room type name"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:570
+#: includes/Admin/SettingsEmailsView.php:577
 msgid "Assigned room unit number (e.g. 101, A2)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:571
+#: includes/Admin/SettingsEmailsView.php:578
 msgid "Check-in date (formatted)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:572
+#: includes/Admin/SettingsEmailsView.php:579
 msgid "Check-out date (formatted)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:573
+#: includes/Admin/SettingsEmailsView.php:580
 msgid "Check-in time (reflects Early Check-in when enabled in Pro)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:574
+#: includes/Admin/SettingsEmailsView.php:581
 msgid "Check-out time (reflects Late Check-out when enabled in Pro)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:575
+#: includes/Admin/SettingsEmailsView.php:582
 msgid "Number of nights"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:576
+#: includes/Admin/SettingsEmailsView.php:583
 msgid "Adult guest count"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:586
+#: includes/Admin/SettingsEmailsView.php:593
 msgid "Translated booking status"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:588
+#: includes/Admin/SettingsEmailsView.php:595
 msgid "Financials, Deposits & Payment Summary"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:589
+#: includes/Admin/SettingsEmailsView.php:596
 msgid "Total booking price (formatted)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:590
+#: includes/Admin/SettingsEmailsView.php:597
 msgid "Amount paid so far (formatted)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:591
+#: includes/Admin/SettingsEmailsView.php:598
 msgid "Payment method name (translated)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:592
+#: includes/Admin/SettingsEmailsView.php:599
 msgid "Current amount due now (formatted)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:593
+#: includes/Admin/SettingsEmailsView.php:600
 msgid "Current amount due now (synonym)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:594
+#: includes/Admin/SettingsEmailsView.php:601
 msgid "Due label (Deposit Required or Balance Due)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:595
+#: includes/Admin/SettingsEmailsView.php:602
 msgid "Remaining balance amount due (formatted)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:596
+#: includes/Admin/SettingsEmailsView.php:603
 msgid "Remaining balance amount due (synonym)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:597
+#: includes/Admin/SettingsEmailsView.php:604
 msgid "Itemized payment ledger history (HTML)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:598
+#: includes/Admin/SettingsEmailsView.php:605
 msgid "Gateway transaction or charge ID"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:599
+#: includes/Admin/SettingsEmailsView.php:606
 msgid "Payment timestamp"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:600
+#: includes/Admin/SettingsEmailsView.php:607
 msgid "Payment confirmation status card"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:613
+#: includes/Admin/SettingsEmailsView.php:620
 msgid "Complete itemized HTML reservation breakdown table"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:621
+#: includes/Admin/SettingsEmailsView.php:628
 msgid "Formatted custom guest checkout fields"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:623
+#: includes/Admin/SettingsEmailsView.php:630
 msgid "Guest Self-Service, Requests & Identity Verification"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:624
+#: includes/Admin/SettingsEmailsView.php:631
 msgid "Guest cancellation reason or explanatory note"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:625
+#: includes/Admin/SettingsEmailsView.php:632
 msgid "Requested new stay dates from guest portal"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:626
+#: includes/Admin/SettingsEmailsView.php:633
 msgid "Requested new guest composition from guest portal"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:627
+#: includes/Admin/SettingsEmailsView.php:634
 msgid "Special requests or notes for stay modification"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:628
+#: includes/Admin/SettingsEmailsView.php:635
 msgid "Previous check-in date (stay dates updated email)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:629
+#: includes/Admin/SettingsEmailsView.php:636
 msgid "Previous check-out date (stay dates updated email)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:630
+#: includes/Admin/SettingsEmailsView.php:637
 msgid "Formatted amount paid (cancellation review & admin payment alerts)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:631
+#: includes/Admin/SettingsEmailsView.php:638
 msgid "Previous guest contact email address (security alert)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:632
+#: includes/Admin/SettingsEmailsView.php:639
 msgid "Updated guest contact email address (security alert)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:633
+#: includes/Admin/SettingsEmailsView.php:640
 msgid "Direct URL to open reservation in WordPress PMS"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:634
+#: includes/Admin/SettingsEmailsView.php:641
 msgid "6-digit security verification PIN code"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:635
+#: includes/Admin/SettingsEmailsView.php:642
 msgid "Verification code validity window (e.g. 20 minutes)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:645
+#: includes/Admin/SettingsEmailsView.php:652
 msgid "Styled Guest Self-Service Portal login card with link & token"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:646
+#: includes/Admin/SettingsEmailsView.php:653
 msgid "Table row displaying the security reference token"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:647
+#: includes/Admin/SettingsEmailsView.php:654
 msgid "Property cancellation & modification policy notice"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:657
+#: includes/Admin/SettingsEmailsView.php:664
 #: includes/Core/I18nLabels.php:3160
 msgid "Property & Business Information"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:658
+#: includes/Admin/SettingsEmailsView.php:665
 msgid "Property / hotel registered name"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:659
+#: includes/Admin/SettingsEmailsView.php:666
 msgid "Hotel property name (synonym)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:660
+#: includes/Admin/SettingsEmailsView.php:667
 msgid "Full hotel street address"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:661
+#: includes/Admin/SettingsEmailsView.php:668
 msgid "Hotel telephone number"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:662
+#: includes/Admin/SettingsEmailsView.php:669
 msgid "Hotel inquiries email address"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:664
+#: includes/Admin/SettingsEmailsView.php:671
 msgid "Business registration number"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:666
+#: includes/Admin/SettingsEmailsView.php:673
 msgid "Click-to-chat WhatsApp direct URL"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:668
+#: includes/Admin/SettingsEmailsView.php:675
 msgid "Branded hotel logo header HTML"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:670
+#: includes/Admin/SettingsEmailsView.php:677
 msgid "WordPress site title (synonym)"
 msgstr ""
 
-#: includes/Admin/SettingsEmailsView.php:712
+#: includes/Admin/SettingsEmailsView.php:719
 #: includes/Core/I18nLabels.php:1401
 #: includes/Core/I18nLabels.php:1409
 #: includes/Core/I18nLabels.php:4298
