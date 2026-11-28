@@ -85,67 +85,6 @@ class RestApi {
 
 register_rest_route(
 			$namespace,
-			'/bookings',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'get_bookings' ),
-				'permission_callback' => array( $this, 'check_api_key' ),
-				'args'                => array(
-					'status'   => array(
-						'required'          => false,
-						'validate_callback' => function ( $value ) {
-							return '' === $value || in_array( $value, array( 'pending', 'confirmed', 'cancelled', 'completed', 'deposit_paid', 'partially_paid', 'refunded' ), true );
-						},
-						'sanitize_callback' => 'sanitize_key',
-					),
-					'per_page' => array(
-						'required'          => false,
-						'validate_callback' => function ( $value ) {
-							return is_numeric( $value ) && (int) $value >= 1 && (int) $value <= 100;
-						},
-						'sanitize_callback' => 'absint',
-						'default'           => 20,
-					),
-					'page'     => array(
-						'required'          => false,
-						'validate_callback' => function ( $value ) {
-							return is_numeric( $value ) && (int) $value >= 1;
-						},
-						'sanitize_callback' => 'absint',
-						'default'           => 1,
-					),
-				),
-			)
-		);
-
-		register_rest_route(
-			$namespace,
-			'/bookings/(?P<id>\d+)',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'get_booking' ),
-				'permission_callback' => function ( $request ) {
-					// Allow administrators OR valid API Key holders
-					if ( Capabilities::current_user_can( Capabilities::MANAGE_LHBO ) ) {
-						return true;
-					}
-					return $this->check_api_key( $request );
-				},
-			)
-		);
-
-		register_rest_route(
-			$namespace,
-			'/bookings/(?P<reference>[a-zA-Z0-9]{24,64})',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'get_booking' ),
-				'permission_callback' => array( $this, 'check_public_read_access' ),
-			)
-		);
-
-		register_rest_route(
-			$namespace,
 			'/calendar-data',
 			array(
 				'methods'             => 'GET',
@@ -1517,7 +1456,7 @@ $room_bookable_pm = ! $is_occupied_pm && ! $is_blocked_pm && ! $is_manual_block;
 			$payment_method = 'arrival';
 		}
 
-$date_validation = HotelTime::validate_date_range( $check_in, $check_out, ! $is_admin_override );
+		$date_validation = HotelTime::validate_date_range( $check_in, $check_out, ! $is_admin_override );
 		if ( is_wp_error( $date_validation ) ) {
 			return $date_validation;
 		}
@@ -1698,7 +1637,7 @@ if ( ! $calc ) {
 		
 		$response = rest_ensure_response( $response_data );
 
-return $response;
+		return $response;
 	}
 
 	/**

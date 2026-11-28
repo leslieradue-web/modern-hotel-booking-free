@@ -56,6 +56,7 @@
 							onChange( val ) {
 								props.setAttributes( { showLogo: val } );
 							},
+							__nextHasNoMarginBottom: true,
 						} ),
 						el( ToggleControl, {
 							label: __( 'Show Address', 'modern-hotel-booking' ),
@@ -67,6 +68,7 @@
 							onChange( val ) {
 								props.setAttributes( { showAddress: val } );
 							},
+							__nextHasNoMarginBottom: true,
 						} ),
 						el( ToggleControl, {
 							label: __(
@@ -77,6 +79,7 @@
 							onChange( val ) {
 								props.setAttributes( { showContact: val } );
 							},
+							__nextHasNoMarginBottom: true,
 						} ),
 						el( ToggleControl, {
 							label: __(
@@ -93,6 +96,7 @@
 									showRegistration: val,
 								} );
 							},
+							__nextHasNoMarginBottom: true,
 						} ),
 						el( SelectControl, {
 							label: __( 'Layout', 'modern-hotel-booking' ),
@@ -116,6 +120,8 @@
 							onChange( val ) {
 								props.setAttributes( { layout: val } );
 							},
+							__next40pxDefaultSize: true,
+							__nextHasNoMarginBottom: true,
 						} )
 					)
 				),

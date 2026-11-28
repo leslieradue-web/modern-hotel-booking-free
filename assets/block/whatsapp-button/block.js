@@ -73,6 +73,8 @@
 							onChange( val ) {
 								props.setAttributes( { style: val } );
 							},
+							__next40pxDefaultSize: true,
+							__nextHasNoMarginBottom: true,
 						} ),
 						el( TextControl, {
 							label: __(
@@ -87,6 +89,8 @@
 							onChange( val ) {
 								props.setAttributes( { text: val } );
 							},
+							__next40pxDefaultSize: true,
+							__nextHasNoMarginBottom: true,
 						} ),
 						el( TextControl, {
 							label: __(
@@ -101,6 +105,8 @@
 							onChange( val ) {
 								props.setAttributes( { message: val } );
 							},
+							__next40pxDefaultSize: true,
+							__nextHasNoMarginBottom: true,
 						} )
 					)
 				),

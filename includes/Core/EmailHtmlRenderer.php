@@ -96,12 +96,19 @@ class EmailHtmlRenderer {
 				$mhbo_output .= '<p style="margin: 3px 0; font-size: 0.9em;"><strong>' . esc_html( I18n::get_label( 'label_reference' ) ) . '</strong> ' . esc_html( $banking['reference_prefix'] . $booking_id ) . '</p>';
 				$mhbo_output .= '</div>';
 			}
-			if ( (bool) ( $revolut['enabled'] ?? false ) && '' !== (string) ( $revolut['revolut_tag'] ?? '' ) ) {
+			if ( (bool) ( $revolut['enabled'] ?? false ) && ( '' !== (string) ( $revolut['revolut_tag'] ?? '' ) || '' !== (string) ( $revolut['revolut_link'] ?? '' ) ) ) {
+				$rev_url = (string) ( $revolut['revolut_link'] ?? '' );
+				$rev_ref = '#' . (string) $booking_id;
+				$rev_btn = I18n::get_label( 'label_pay_via_revolut' );
+				
 				$mhbo_output .= '<div style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed #ffd8a8;">';
 				$mhbo_output .= '<h5 style="margin: 0 0 10px 0;">' . esc_html( I18n::get_label( 'label_revolut_payment' ) ) . '</h5>';
-				$mhbo_output .= '<p style="margin: 3px 0; font-size: 0.9em;"><strong>' . esc_html( I18n::get_label( 'label_revtag' ) ) . '</strong> <code style="background:#fff;padding:2px 5px;border:1px solid #ccc;">' . esc_html( (string) $revolut['revolut_tag'] ) . '</code></p>';
-				if ( '' !== (string) ( $revolut['revolut_link'] ?? '' ) ) {
-					$mhbo_output .= '<p style="margin: 5px 0;"><a href="' . esc_url( (string) $revolut['revolut_link'] ) . '" style="display:inline-block;background:#000;color:#fff;padding:5px 15px;text-decoration:none;border-radius:4px;font-size:0.85em;">' . esc_html( I18n::get_label( 'label_pay_via_revolut' ) ) . '</a></p>';
+				if ( '' !== (string) ( $revolut['revolut_tag'] ?? '' ) ) {
+					$mhbo_output .= '<p style="margin: 3px 0; font-size: 0.9em;"><strong>' . esc_html( I18n::get_label( 'label_revtag' ) ) . '</strong> <code style="background:#fff;padding:2px 5px;border:1px solid #ccc;">' . esc_html( (string) $revolut['revolut_tag'] ) . '</code></p>';
+				}
+				$mhbo_output .= '<p style="margin: 3px 0; font-size: 0.9em;"><strong>' . esc_html( I18n::get_label( 'label_reference' ) ) . ':</strong> <code style="background:#fff;padding:2px 5px;border:1px solid #ccc;">' . esc_html( $rev_ref ) . '</code></p>';
+				if ( '' !== $rev_url ) {
+					$mhbo_output .= '<p style="margin: 5px 0;"><a href="' . esc_url( $rev_url ) . '" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#000;color:#fff;padding:5px 15px;text-decoration:none;border-radius:4px;font-size:0.85em;">' . esc_html( $rev_btn ) . '</a></p>';
 				}
 				$mhbo_output .= '</div>';
 			}
@@ -370,7 +377,8 @@ class EmailHtmlRenderer {
 			return '';
 		}
 
-		$lang          = $booking->booking_language ?: I18n::get_current_language();
+		$booking_lang  = isset( $booking->booking_language ) && is_string( $booking->booking_language ) ? $booking->booking_language : '';
+		$lang          = '' !== $booking_lang ? $booking_lang : I18n::get_current_language();
 		$company_name  = get_bloginfo( 'name' );
 		$company_phone = '';
 		if ( class_exists( 'MHBO\Business\Info' ) ) {
@@ -403,11 +411,22 @@ $in_ts   = strtotime( (string) ( $booking->check_in ?? '' ) );
 		/* translators: %d: number of adults */
 		$occupancy = sprintf( _n( '%d Adult', '%d Adults', $adults, 'modern-hotel-booking' ), $adults );
 
-$title_text = ( 'pending' === ( $booking->status ?? '' ) )
-			? __( 'Reservation Pending Payment — #', 'modern-hotel-booking' )
-			: __( 'Booking Confirmation — #', 'modern-hotel-booking' );
+$booking_id = (int) $booking->id;
+		if ( 'pending' === ( $booking->status ?? '' ) ) {
+			$title_text = sprintf(
+				/* translators: %d: booking ID */
+				__( 'Reservation Pending Payment — #%d', 'modern-hotel-booking' ),
+				$booking_id
+			);
+		} else {
+			$title_text = sprintf(
+				/* translators: %d: booking ID */
+				__( 'Booking Confirmation — #%d', 'modern-hotel-booking' ),
+				$booking_id
+			);
+		}
 		$lines   = array();
-		$lines[] = "\u{1F4CB} *" . $title_text . (int) $booking->id . '*';
+		$lines[] = "\u{1F4CB} *" . $title_text . '*';
 		$lines[] = '────────────────────────────';
 		$lines[] = '*Status:* ' . $status_label;
 		$lines[] = '*Guest:* ' . ( $booking->customer_name ?? '' );

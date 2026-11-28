@@ -38,7 +38,7 @@ class RoomDetails {
 				'type'       => 'object',
 				'properties' => array(
 					'room_id' => array(
-						'type'        => 'string',
+						'type'        => array( 'integer', 'string' ),
 						'description' => 'Room type ID (integer) or name.',
 					),
 				),

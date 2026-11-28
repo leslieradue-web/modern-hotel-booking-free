@@ -881,7 +881,7 @@ class I18nLabels {
 			/* translators: %s: unit/room name or number */
 			'label_ical_unit_n'                         => __( 'iCal Synchronization — Unit %s', 'modern-hotel-booking' ),
 			'label_deployment_export'                   => __( 'Deployment Export URL', 'modern-hotel-booking' ),
-			'label_export_desc'                         => __( 'Provide this URL to external OTAs (Airbnb, Booking.com) to export this room\'s availability.', 'modern-hotel-booking' ),
+			'label_export_desc'                         => __( 'Provide this URL to external platforms (Airbnb, VRBO, and other popular online platforms) to export this room\'s availability.', 'modern-hotel-booking' ),
 
 			/* Dashboard & Widget UI */
 			'dash_title'                                => __( 'Hotel Booking Overview', 'modern-hotel-booking' ),
@@ -951,7 +951,7 @@ class I18nLabels {
 			'dash_hub_marketing_title'                  => __( 'Guest Campaigns', 'modern-hotel-booking' ),
 			'dash_hub_marketing_desc'                   => __( 'Gutenberg email templates & dynamic vouchers.', 'modern-hotel-booking' ),
 			'dash_hub_ical_title'                       => __( 'iCal Sync Channels', 'modern-hotel-booking' ),
-			'dash_hub_ical_desc'                        => __( 'Airbnb, Booking.com & OTA synchronization.', 'modern-hotel-booking' ),
+			'dash_hub_ical_desc'                        => __( 'Airbnb, VRBO & other popular online platform iCal synchronization.', 'modern-hotel-booking' ),
 			'dash_hub_payments_title'                   => __( 'Payment Gateways', 'modern-hotel-booking' ),
 			'dash_hub_payments_desc'                    => __( 'Stripe, PayPal, deposits & balance invoices.', 'modern-hotel-booking' ),
 			'dash_hub_rooms_title'                      => __( 'Physical Rooms', 'modern-hotel-booking' ),
@@ -1114,7 +1114,7 @@ class I18nLabels {
 			'title_manage_rooms'                        => __( 'Manage Rooms', 'modern-hotel-booking' ),
 			'btn_back_to_rooms'                         => __( 'Back to Rooms', 'modern-hotel-booking' ),
 			'label_deployment_url'                      => __( 'Deployment Export URL', 'modern-hotel-booking' ),
-			'desc_deployment_url'                       => __( 'Provide this URL to external OTAs (Airbnb, Booking.com) to export this room\'s availability.', 'modern-hotel-booking' ),
+			'desc_deployment_url'                       => __( 'Provide this URL to external platforms (Airbnb, VRBO, and other popular online platforms) to export this room\'s availability.', 'modern-hotel-booking' ),
 			'btn_copied'                                => __( 'Copied!', 'modern-hotel-booking' ),
 			'btn_copy_url'                              => __( 'Copy URL', 'modern-hotel-booking' ),
 			'title_import_calendars'                    => __( 'Import External Calendars', 'modern-hotel-booking' ),
@@ -1610,7 +1610,7 @@ class I18nLabels {
 
 /* Feature Dashboard & Upsell */
 			'pro_upsell_title'                          => __( 'Pro Feature', 'modern-hotel-booking' ),
-			'pro_upsell_full_desc'                      => __( 'Unlock all 64 enterprise hospitality features with Modern Hotel Booking Pro: 2-way OTA iCal synchronization (Airbnb, Booking.com, VRBO), front-desk live Tablet Reservation Mode, Housekeeping turnover operations, STR-standard Revenue Analytics (RevPAR, ADR), Guest CRM VIP loyalty, email marketing campaigns, automated post-stay review engine, split deposits & balance payments, dynamic seasonal pricing, and frontier AI Concierge with RAG knowledge indexing.', 'modern-hotel-booking' ),
+			'pro_upsell_full_desc'                      => __( 'Unlock enterprise hospitality features with Modern Hotel Booking Pro: 2-way OTA iCal synchronization (Airbnb, VRBO & other popular online platforms), front-desk live Tablet Reservation Mode, Housekeeping turnover operations, STR-standard Revenue Analytics (RevPAR, ADR), Guest CRM VIP loyalty, email marketing campaigns, automated post-stay review engine, split deposits & balance payments, dynamic seasonal pricing, and frontier AI Concierge with RAG knowledge indexing.', 'modern-hotel-booking' ),
 			
 			'pro_upsell_support'                        => __( 'Priority Support', 'modern-hotel-booking' ),
 			'pro_upsell_updates'                        => __( 'Priority Updates', 'modern-hotel-booking' ),
@@ -1721,7 +1721,7 @@ class I18nLabels {
 			'feat_extras_title'                         => __( 'Booking Extras', 'modern-hotel-booking' ),
 			'feat_extras_desc'                          => __( 'Offer guided tours, airport transfers, and local experiences.', 'modern-hotel-booking' ),
 			'feat_ical_title'                           => __( 'iCal Synchronization', 'modern-hotel-booking' ),
-			'feat_ical_desc'                            => __( 'Bi-directional sync with platforms like Airbnb and Booking.com.', 'modern-hotel-booking' ),
+			'feat_ical_desc'                            => __( 'Bi-directional sync with platforms like Airbnb, VRBO, and other popular online platforms.', 'modern-hotel-booking' ),
 			'feat_analytics_title'                      => __( 'Analytics Dashboard', 'modern-hotel-booking' ),
 			'feat_analytics_desc'                       => __( 'Track occupancy rates and ADR (Average Daily Rate) trends.', 'modern-hotel-booking' ),
 			'feat_gdpr_title'                           => __( 'GDPR Compliance', 'modern-hotel-booking' ),
@@ -1810,7 +1810,7 @@ class I18nLabels {
 
 			/* Balance Payments (Pro) */
 			'label_balance_payment_page'                => __( 'Balance Payment Page', 'modern-hotel-booking' ),
-			'label_balance_payment_page_desc'           => __( 'Select the page containing the [mhbo_balance_payment] shortcode. Leave empty to use the home page.', 'modern-hotel-booking' ),
+			'label_balance_payment_page_desc'           => __( 'Select the published page containing the [mhbo_balance_payment] shortcode. Online "Pay Outstanding Balance" links on the Guest Portal and in emails remain hidden until an active page with [mhbo_balance_payment] is configured here.', 'modern-hotel-booking' ),
 			'label_balance_link_expiry'                 => __( 'Balance Link Expiry', 'modern-hotel-booking' ),
 			'label_balance_link_expiry_desc'            => __( 'Number of days from issuance when a balance payment link expires.', 'modern-hotel-booking' ),
 			'label_days_after_checkout'                 => __( 'days after checkout', 'modern-hotel-booking' ),
@@ -2013,9 +2013,9 @@ class I18nLabels {
 			'label_airbnb_sync_desc'                    => __( 'To import YOUR calendar into Airbnb, use the Export URL above in Airbnb\'s import field', 'modern-hotel-booking' ),
 			'label_sync_instr_booking'                  => __( 'Go to Booking.com Extranet → Rates & Availability → Sync calendars', 'modern-hotel-booking' ),
 			'label_booking_sync_instr_export'           => __( 'Copy the export URL from Booking.com and add it as a new connection above', 'modern-hotel-booking' ),
-			'label_booking_sync_desc'                   => __( 'To export YOUR calendar to Booking.com, use the Export URL above in Booking.com\'s import field', 'modern-hotel-booking' ),
+			'label_booking_sync_desc'                   => __( 'Booking.com supports inbound iCal import into WordPress, but restricts custom-domain outbound iCal URLs (use Airbnb Relay or the Pulse app for outbound blocks).', 'modern-hotel-booking' ),
 			'label_how_to_setup_sync'                   => __( 'How to set up calendar sync', 'modern-hotel-booking' ),
-			'msg_ical_sync_desc'                        => __( 'Sync your availability with external platforms like Airbnb and Booking.com.', 'modern-hotel-booking' ),
+			'msg_ical_sync_desc'                        => __( 'Sync your availability with external platforms like Airbnb, VRBO, and other popular online platforms.', 'modern-hotel-booking' ),
 			/* translators: %s: human-readable time elapsed (e.g. "5 minutes") */
 			'label_ago'                                 => __( '%s ago', 'modern-hotel-booking' ),
 			'label_copy'                                => _x( 'Copy', 'action', 'modern-hotel-booking' ),
@@ -2039,7 +2039,7 @@ class I18nLabels {
 			'label_bidirectional'                       => __( 'Bidirectional', 'modern-hotel-booking' ),
 			'label_ical_sync_title'                     => __( '📅 iCal Calendar Sync', 'modern-hotel-booking' ),
 			'label_export_url'                          => __( 'Export URL', 'modern-hotel-booking' ),
-			'label_export_url_desc'                     => __( 'Share this URL with Airbnb, Booking.com, or other platforms to export your availability.', 'modern-hotel-booking' ),
+			'label_export_url_desc'                     => __( 'Share this URL with Airbnb, VRBO, or other compatible online platforms to export your availability.', 'modern-hotel-booking' ),
 			'label_calendar_connections'                => __( 'Calendar Connections', 'modern-hotel-booking' ),
 			/* translators: %s: human-readable time elapsed (e.g. "5 minutes") */
 			'label_synced_ago'                          => __( 'Synced %s ago', 'modern-hotel-booking' ),
@@ -2481,7 +2481,7 @@ class I18nLabels {
 
 		);
 
-		$labels['email_placeholders_desc'] = __( 'Available placeholders: {customer_name}, {customer_email}, {customer_phone}, {site_name}, {booking_id}, {booking_token}, {booking_reference}, {status}, {check_in}, {check_out}, {check_in_time}, {check_out_time}, {nights}, {total_price}, {guests}, {children}, {children_ages}, {children_total}, {room_name}, {room_number}, {custom_fields}, {booking_extras}, {extras}, {extras_text}, {payment_details}, {tax_breakdown}, {tax_breakdown_text}, {tax_total}, {tax_registration_number}, {company_name}, {company_address}, {company_phone}, {company_email}, {company_website}, {company_registration}, {whatsapp_number}, {whatsapp_link}, {view_url}, {special_requests}, {arrival_time}', 'modern-hotel-booking' );
+		$labels['email_placeholders_desc'] = __( 'Available placeholders: {customer_name}, {customer_email}, {customer_phone}, {site_name}, {booking_id}, {booking_token}, {booking_reference}, {status}, {check_in}, {check_out}, {check_in_time}, {check_out_time}, {nights}, {total_price}, {guests}, {room_name}, {room_number}, {custom_fields}, {payment_details}, {company_name}, {company_address}, {company_phone}, {company_email}, {company_website}, {company_registration}, {whatsapp_number}, {whatsapp_link}, {view_url}, {portal_card}, {special_requests}, {arrival_time}', 'modern-hotel-booking' );
 
 // Curated Operational, Status, Gateway, Onboarding & Workstation Labels.
 		$labels['label_status_partially_paid'] = __( 'Partially Paid', 'modern-hotel-booking' );
@@ -2571,6 +2571,7 @@ class I18nLabels {
 		$labels['shortcode_desc_guest_portal']    = __( 'Embeds the Guest Self-Service Portal for reservation lookups and stay management.', 'modern-hotel-booking' );
 		$labels['shortcode_desc_balance_payment'] = __( 'Embeds the standalone balance payment workstation for settled balance collection.', 'modern-hotel-booking' );
 		$labels['label_balance_schedule_desc']    = __( 'Configure automated email reminders to collect remaining balances before arrival.', 'modern-hotel-booking' );
+		$labels['shortcode_desc_ai_concierge']    = __( 'Embeds the AI Concierge chat widget. Attributes: variant, position, welcome_message.', 'modern-hotel-booking' );
 
 // Frontend Page Header Titles & Badges (Calendars, Booking, Rooms Showcase, Guest Portal, Payments).
 		$labels['label_booking_page_title']    = __( 'Check Availability & Book Your Stay', 'modern-hotel-booking' );

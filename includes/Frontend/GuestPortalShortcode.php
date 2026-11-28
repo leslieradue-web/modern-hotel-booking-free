@@ -437,7 +437,7 @@ ob_start();
 					</div>
 				</div>
 
-				<!-- Digital Guest Compendium & House Rules -->
+<!-- Digital Guest Compendium & House Rules -->
 				<div id="mhbo-guide-card" class="mhbo-guide-card">
 					<div id="mhbo-guide-header" class="mhbo-guide-header">
 						<span style="display: flex; align-items: center; gap: 8px;">

@@ -190,20 +190,24 @@ $stats = array(
 					<?php echo esc_html( I18n::get_label( 'menu_bookings' ) ); ?>
 				</a>
 				
-				<?php if ( class_exists( GuestManager::class ) && GuestManager::is_enabled() ) : ?>
+				<?php if ( Capabilities::current_user_can( Capabilities::MANAGE_GUESTS ) && class_exists( GuestManager::class ) && GuestManager::is_enabled() ) : ?>
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-guests' ) ); ?>" class="mhbo-widget-btn">
 					<span class="dashicons dashicons-groups" style="font-size: 14px; width: 14px; height: 14px;"></span>
 					<?php esc_html_e( 'Guests', 'modern-hotel-booking' ); ?>
 				</a>
 				<?php endif; ?>
+				<?php if ( Capabilities::current_user_can( Capabilities::MANAGE_LHBO ) ) : ?>
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-rooms' ) ); ?>" class="mhbo-widget-btn">
 					<span class="dashicons dashicons-admin-multisite" style="font-size: 14px; width: 14px; height: 14px;"></span>
 					<?php echo esc_html( I18n::get_label( 'menu_rooms' ) ); ?>
 				</a>
+				<?php endif; ?>
+				<?php if ( Capabilities::current_user_can( Capabilities::MANAGE_SETTINGS ) ) : ?>
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-settings' ) ); ?>" class="mhbo-widget-btn">
 					<span class="dashicons dashicons-admin-generic" style="font-size: 14px; width: 14px; height: 14px;"></span>
 					<?php echo esc_html( I18n::get_label( 'menu_settings' ) ); ?>
 				</a>
+				<?php endif; ?>
 			</div>
 		</div>
 		<?php
@@ -221,7 +225,14 @@ $stats = array(
 		global $wpdb;
 		$today_date = HotelTime::today();
 
-		$is_pro_active = false;
+		$is_pro_active  = false;
+		$access_summary = array(
+			'enabled'                  => false,
+			'configured_rooms'         => 0,
+			'pending_resets'           => 0,
+			'unconfirmed_guest_resets' => 0,
+			'compromised_rooms'        => 0,
+		);
 
 // Kairos Protocol: Cached Dashboard Operations & Analytics
 		$cache_key = 'mhbo_dashboard_ops_v270_' . $today_date;

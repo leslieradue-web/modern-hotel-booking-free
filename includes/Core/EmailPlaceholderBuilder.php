@@ -122,6 +122,7 @@ $start_dt = new \DateTime( $check_in_date . ' ' . $ci_time, $tz );
 			$placeholders['{whatsapp_button}']         = '';
 			$placeholders['{banking_details}']         = '';
 			$placeholders['{revolut_details}']         = '';
+			$placeholders['{revolut_pay_url}']         = '';
 			$placeholders['{offline_payment_methods}'] = '';
 			$placeholders['{business_card}']           = '';
 			$placeholders['{social_links}']            = '';
@@ -148,6 +149,7 @@ $start_dt = new \DateTime( $check_in_date . ' ' . $ci_time, $tz );
 			$placeholders['{whatsapp_button}']         = '';
 			$placeholders['{banking_details}']         = '';
 			$placeholders['{revolut_details}']         = '';
+			$placeholders['{revolut_pay_url}']         = '';
 			$placeholders['{offline_payment_methods}'] = '';
 			$placeholders['{business_card}']           = '';
 			$placeholders['{social_links}']            = '';
@@ -190,9 +192,9 @@ $start_dt = new \DateTime( $check_in_date . ' ' . $ci_time, $tz );
 			$can_modify  = class_exists( \MHBO\Api\GuestPortalController::class ) && 'disabled' !== \MHBO\Api\GuestPortalController::get_modify_mode();
 			$can_cancel  = class_exists( \MHBO\Api\GuestPortalController::class ) && 'disabled' !== \MHBO\Api\GuestPortalController::get_cancel_mode();
 			$has_self_sv = $can_modify || $can_cancel;
-			$has_balance = function_exists( 'mhbo_is_pro' ) && mhbo_is_pro();
+			$has_balance = false;
 
-			$portal_card_heading = $has_self_sv
+$portal_card_heading = $has_self_sv
 				? __( 'Manage Your Reservation Online', 'modern-hotel-booking' )
 				: __( 'View Your Reservation Online', 'modern-hotel-booking' );
 
@@ -324,7 +326,7 @@ $placeholders = array(
 // Add Business Information Placeholders
 		$placeholders = array_merge( $placeholders, self::get_business_placeholders( $lang ) );
 
-		foreach ( $additional as $k => $v ) {
+foreach ( $additional as $k => $v ) {
 			$token_key                  = '{' . trim( (string) $k, '{}' ) . '}';
 			$placeholders[ $token_key ] = (string) $v;
 		}

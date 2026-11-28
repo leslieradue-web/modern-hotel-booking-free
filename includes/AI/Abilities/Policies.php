@@ -52,6 +52,7 @@ class Policies {
 					),
 				),
 				'required'   => array(),
+				'default'    => array(),
 			),
 			'output_schema'       => array(
 				'type'       => 'object',

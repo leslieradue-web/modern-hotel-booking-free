@@ -47,6 +47,11 @@ class GetBusinessCard {
 					),
 				),
 				'required'   => array(),
+				'default'    => array(),
+			),
+			'output_schema'       => array(
+				'type'                 => 'object',
+				'additionalProperties' => true,
 			),
 			'permission_callback' => '__return_true',
 			'execute_callback'    => array( self::class, 'execute' ),
@@ -71,7 +76,7 @@ class GetBusinessCard {
 	 * @param array<mixed> $args
 	 * @return array<mixed>
 	 */
-	public static function execute( array $args ): array {
+	public static function execute( array $args = array() ): array {
 		$section = sanitize_text_field( (string) ( $args['sections'] ?? 'all' ) );
 		$result  = array();
 

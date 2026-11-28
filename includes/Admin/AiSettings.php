@@ -49,12 +49,13 @@ class AiSettings {
 			return (string) get_option( $option, '' );
 		}
 		if ( '' === $val ) {
+			Security::delete_named_secret( $option );
 			return '';
 		}
 		if ( Security::is_encrypted_secret( $val ) ) {
 			return $val;
 		}
-		return Security::encrypt_secret( $val, 'mhbo_ai_salt' );
+		return Security::store_named_secret( $option, $val, 'mhbo_ai_salt' );
 	}
 
 	/**
@@ -184,7 +185,7 @@ class AiSettings {
 		return current_user_can( 'manage_options' ) || ( class_exists( '\MHBO\Core\Capabilities' ) && \MHBO\Core\Capabilities::current_user_can( \MHBO\Core\Capabilities::MANAGE_SETTINGS ) );
 	}
 
-	/**
+/**
 	 * Register REST API routes for AI actions (2026 BP).
 	 */
 	public static function register_rest_routes(): void {

@@ -230,7 +230,7 @@ if ( is_admin() ) {
 			'mhbo_daily_maintenance',
 			static function (): void {
 				Cache::prune_expired_transients();
-				RestApi::purge_expired_idempotency_keys();
+				
 			}
 		);
 		add_action( 'mhbo_hourly_maintenance', array( $this, 'cleanup_stale_pending_payments' ) );
@@ -239,7 +239,7 @@ if ( is_admin() ) {
 			return;
 		}
 
-		$target_version = defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.4';
+		$target_version = defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5';
 		if (
 			get_option( 'mhbo_cron_version', '' ) !== $target_version
 			|| false === get_transient( 'mhbo_cron_verified' )
@@ -261,7 +261,7 @@ if ( is_admin() ) {
 			wp_schedule_event( time(), 'hourly', 'mhbo_hourly_maintenance' );
 		}
 
-		update_option( 'mhbo_cron_version', defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.4', false );
+		update_option( 'mhbo_cron_version', defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5', false );
 		set_transient( 'mhbo_cron_verified', '1', 12 * HOUR_IN_SECONDS );
 	}
 
@@ -376,7 +376,7 @@ if ( is_admin() ) {
 			}
 		}
 
-		return defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.4';
+		return defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5';
 	}
 
 	/**

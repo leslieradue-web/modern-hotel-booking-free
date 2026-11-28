@@ -1126,7 +1126,7 @@
 }
 
 /* Explicit Table Display Guarantee for Responsive Containers */
-.wp-admin .mhbo-admin-wrap .mhbo-table-responsive table,
+.wp-admin .mhbo-admin-wrap .mhbo-table-responsive table:not(.mhbo-modern-inventory-table),
 .wp-admin .mhbo-admin-wrap table.mhbo-coupon-list-table,
 .wp-admin .mhbo-admin-wrap table.mhbo-pricing-rules-table,
 .wp-admin .mhbo-admin-wrap table.mhbo-ical-table {
@@ -1135,7 +1135,7 @@
     table-layout: auto;
 }
 
-.wp-admin .mhbo-admin-wrap .mhbo-table-responsive thead,
+.wp-admin .mhbo-admin-wrap .mhbo-table-responsive table:not(.mhbo-modern-inventory-table) thead,
 .wp-admin .mhbo-admin-wrap table.mhbo-coupon-list-table thead,
 .wp-admin .mhbo-admin-wrap table.mhbo-pricing-rules-table thead,
 .wp-admin .mhbo-admin-wrap table.mhbo-ical-table thead {
@@ -1145,14 +1145,14 @@
     left: auto;
 }
 
-.wp-admin .mhbo-admin-wrap .mhbo-table-responsive tbody,
+.wp-admin .mhbo-admin-wrap .mhbo-table-responsive table:not(.mhbo-modern-inventory-table) tbody,
 .wp-admin .mhbo-admin-wrap table.mhbo-coupon-list-table tbody,
 .wp-admin .mhbo-admin-wrap table.mhbo-pricing-rules-table tbody,
 .wp-admin .mhbo-admin-wrap table.mhbo-ical-table tbody {
     display: table-row-group;
 }
 
-.wp-admin .mhbo-admin-wrap .mhbo-table-responsive tr,
+.wp-admin .mhbo-admin-wrap .mhbo-table-responsive table:not(.mhbo-modern-inventory-table) tr,
 .wp-admin .mhbo-admin-wrap table.mhbo-coupon-list-table tr,
 .wp-admin .mhbo-admin-wrap table.mhbo-pricing-rules-table tr,
 .wp-admin .mhbo-admin-wrap table.mhbo-ical-table tr {
@@ -1160,8 +1160,8 @@
     margin-bottom: 0;
 }
 
-.wp-admin .mhbo-admin-wrap .mhbo-table-responsive th,
-.wp-admin .mhbo-admin-wrap .mhbo-table-responsive td,
+.wp-admin .mhbo-admin-wrap .mhbo-table-responsive table:not(.mhbo-modern-inventory-table) th,
+.wp-admin .mhbo-admin-wrap .mhbo-table-responsive table:not(.mhbo-modern-inventory-table) td,
 .wp-admin .mhbo-admin-wrap table.mhbo-coupon-list-table th,
 .wp-admin .mhbo-admin-wrap table.mhbo-coupon-list-table td,
 .wp-admin .mhbo-admin-wrap table.mhbo-pricing-rules-table th,
@@ -1171,7 +1171,7 @@
     display: table-cell;
 }
 
-.wp-admin .mhbo-admin-wrap .mhbo-table-responsive td:before,
+.wp-admin .mhbo-admin-wrap .mhbo-table-responsive table:not(.mhbo-modern-inventory-table) td:before,
 .wp-admin .mhbo-admin-wrap table.mhbo-coupon-list-table td:before,
 .wp-admin .mhbo-admin-wrap table.mhbo-pricing-rules-table td:before,
 .wp-admin .mhbo-admin-wrap table.mhbo-ical-table td:before {
@@ -1179,7 +1179,7 @@
     display: none;
 }
 
-.wp-admin .mhbo-admin-wrap .mhbo-table-responsive td .button,
+.wp-admin .mhbo-admin-wrap .mhbo-table-responsive table:not(.mhbo-modern-inventory-table) td .button,
 .wp-admin .mhbo-admin-wrap table.mhbo-coupon-list-table td .button,
 .wp-admin .mhbo-admin-wrap table.mhbo-pricing-rules-table td .button,
 .wp-admin .mhbo-admin-wrap table.mhbo-ical-table td .button {
@@ -6493,6 +6493,8 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    flex: 1 1 360px;
+    min-width: 0;
 }
 
 .mhbo-settings-section-icon {
@@ -6604,6 +6606,7 @@
     box-sizing: border-box;
 }
 
+.mhbo-span-full,
 .mhbo-form-group.mhbo-span-full {
     grid-column: 1 / -1;
 }
@@ -6621,6 +6624,8 @@
 .mhbo-form-input,
 .mhbo-settings-section-card input[type="text"],
 .mhbo-settings-section-card input[type="email"],
+.mhbo-settings-section-card input[type="password"],
+.mhbo-settings-section-card input[type="time"],
 .mhbo-settings-section-card input[type="number"],
 .mhbo-settings-section-card input[type="date"],
 .mhbo-settings-section-card input[type="url"],
@@ -6649,8 +6654,7 @@
     line-height: 1.5;
 }
 
-.mhbo-settings-section-card textarea.code,
-.mhbo-settings-section-card textarea.mhbo-code-textarea {
+.mhbo-settings-section-card textarea.code {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 12.5px;
 }
@@ -6658,6 +6662,8 @@
 .mhbo-form-input:focus,
 .mhbo-settings-section-card input[type="text"]:focus,
 .mhbo-settings-section-card input[type="email"]:focus,
+.mhbo-settings-section-card input[type="password"]:focus,
+.mhbo-settings-section-card input[type="time"]:focus,
 .mhbo-settings-section-card input[type="number"]:focus,
 .mhbo-settings-section-card input[type="date"]:focus,
 .mhbo-settings-section-card input[type="url"]:focus,
@@ -6762,6 +6768,12 @@
 .mhbo-toggle-switch input:focus + .mhbo-toggle-slider,
 .mhbo-toggle input:focus + .mhbo-toggle-slider {
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+
+.mhbo-toggle-switch input:focus-visible + .mhbo-toggle-slider,
+.mhbo-toggle input:focus-visible + .mhbo-toggle-slider {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
 }
 
 .mhbo-toggle-switch input:checked + .mhbo-toggle-slider:before,
@@ -9741,10 +9753,21 @@
     .mhbo-group-chip,
     .mhbo-workstation-card .button,
     .mhbo-workstation-card input[type="submit"],
+    .mhbo-access-test-provider,
+    .mhbo-access-setup-guide .button,
+    .mhbo-pin-vis-toggle,
+    .mhbo-room-fetch-devices-btn,
+    .mhbo-access-clear-label,
+    .mhbo-modern-inventory-table .button-small,
     .mhbo-pms-calendar-wrapper .flatpickr-prev-month,
     .mhbo-pms-calendar-wrapper .flatpickr-next-month {
         min-width: 44px;
         min-height: 44px;
+    }
+
+    .mhbo-toggle-switch {
+        padding: 10px 0;
+        background-clip: content-box;
     }
 }
 
@@ -10108,4 +10131,561 @@
 .mhbo-shortcode-row:hover {
     border-color: #93c5fd;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+/* Settings -> Key Access Control Layout & Provider Cards */
+.mhbo-access-settings-body {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.mhbo-access-settings-body.is-hidden,
+.mhbo-access-disabled-banner.is-hidden {
+    display: none;
+}
+
+.mhbo-access-disabled-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 12px;
+    padding: 14px 16px;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-left: 4px solid #d97706;
+    border-radius: 8px;
+    color: #78350f;
+}
+
+.mhbo-access-disabled-banner .dashicons {
+    color: #d97706;
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+.mhbo-access-disabled-banner p {
+    margin: 4px 0 0 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #92400e;
+}
+
+.mhbo-settings-section-card input[type="time"].mhbo-access-time-input {
+    max-width: 180px;
+}
+
+.mhbo-access-providers-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 18px;
+}
+
+@media (max-width: 960px) {
+    .mhbo-access-providers-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.mhbo-access-provider-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.mhbo-access-provider-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.mhbo-access-provider-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.mhbo-access-provider-sub {
+    margin: 3px 0 0 0;
+    font-size: 12px;
+    color: #475569;
+    line-height: 1.4;
+}
+
+.mhbo-access-provider-saved {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+    flex-shrink: 0;
+}
+
+.mhbo-access-provider-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.mhbo-access-provider-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: auto;
+    padding-top: 4px;
+}
+
+.mhbo-access-clear-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: #475569;
+    cursor: pointer;
+}
+
+.mhbo-access-clear-label input[type="checkbox"] {
+    margin: 0;
+}
+
+.mhbo-access-provider-actions .mhbo-access-test-provider,
+.mhbo-access-setup-guide .button {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+}
+
+.mhbo-access-rooms-count-pill {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: #dbeafe;
+    color: #1e40af;
+    vertical-align: middle;
+}
+
+.mhbo-access-rooms-count-pill--warn {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.mhbo-access-mode-change-note {
+    margin-top: 14px;
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.mhbo-access-mode-change-note.is-hidden,
+.mhbo-access-mode-change-note .is-hidden {
+    display: none;
+}
+
+.mhbo-access-settings-wrap .mhbo-settings-grid.mhbo-grid-2col {
+    align-items: stretch;
+}
+
+.mhbo-access-settings-wrap .mhbo-form-group > .mhbo-switch-row {
+    height: 100%;
+    box-sizing: border-box;
+}
+
+.mhbo-access-test-result {
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.mhbo-access-test-result--testing {
+    color: #475569;
+}
+
+.mhbo-access-test-result--ok {
+    color: #15803d;
+}
+
+.mhbo-access-test-result--err {
+    color: #b91c1c;
+}
+
+/* Settings -> Key Access Stepper, Mode Selector Cards & Progressive Disclosure */
+.mhbo-access-conditional.is-hidden {
+    display: none;
+}
+
+.mhbo-access-setup-guide {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 16px 20px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid #2563eb;
+    border-radius: 10px;
+    color: #1e3a8a;
+}
+
+.mhbo-access-setup-guide .dashicons {
+    color: #2563eb;
+    font-size: 22px;
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+}
+
+.mhbo-access-setup-guide-copy {
+    flex: 1 1 360px;
+}
+
+.mhbo-access-setup-guide-copy p {
+    margin: 4px 0 0 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #1e40af;
+}
+
+.mhbo-access-inline-note {
+    padding: 10px 14px;
+    background: #f0fdfa;
+    border: 1px solid #99f6e4;
+    border-radius: 8px;
+    color: #0f766e;
+}
+
+.mhbo-access-mode-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+@media (max-width: 782px) {
+    .mhbo-access-mode-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.mhbo-access-mode-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px;
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    box-sizing: border-box;
+}
+
+.mhbo-access-mode-card--full {
+    grid-column: 1 / -1;
+}
+
+.mhbo-access-mode-card:hover {
+    border-color: #93c5fd;
+    background: #f8fbff;
+}
+
+.mhbo-access-mode-card.is-selected {
+    border-color: #2563eb;
+    background: #eff6ff;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.mhbo-access-mode-card:focus-within,
+.mhbo-access-mode-card:has(input[type="radio"]:focus-visible) {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2);
+}
+
+.mhbo-access-mode-card input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+.mhbo-access-mode-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.mhbo-access-mode-card-title-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mhbo-access-mode-radio-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid #94a3b8;
+    background: #ffffff;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mhbo-access-mode-card.is-selected .mhbo-access-mode-radio-dot {
+    border-color: #2563eb;
+    border-width: 5px;
+}
+
+.mhbo-access-mode-card-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.mhbo-access-mode-tag {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.mhbo-access-mode-card.is-selected .mhbo-access-mode-tag {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.mhbo-access-mode-card-desc {
+    font-size: 12px;
+    line-height: 1.45;
+    color: #475569;
+    padding-left: 24px;
+}
+
+/* Rooms Page & Per-Room Key Lockbox Panel */
+.mhbo-room-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 24px;
+    min-width: 0;
+}
+
+.mhbo-room-form-grid input[type="text"],
+.mhbo-room-form-grid input[type="number"],
+.mhbo-room-form-grid input[type="password"],
+.mhbo-room-form-grid input[type="url"],
+.mhbo-room-form-grid select,
+.mhbo-room-form-grid textarea {
+    width: 100%;
+    max-width: 100%;
+    height: 38px;
+    padding: 0 12px;
+    font-size: 13.5px;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    box-sizing: border-box;
+}
+
+.mhbo-room-form-grid textarea {
+    height: auto;
+    min-height: 76px;
+    padding: 8px 12px;
+    line-height: 1.5;
+}
+
+.wp-admin .mhbo-admin-wrap .mhbo-room-form-grid .mhbo-input-prefix-container {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    height: 38px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+}
+
+.wp-admin .mhbo-admin-wrap .mhbo-room-form-grid .mhbo-input-prefix-container .mhbo-form-input {
+    border: none;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    height: 100%;
+    flex: 1 1 auto;
+}
+
+.wp-admin .mhbo-admin-wrap .mhbo-room-form-grid .mhbo-upload-button {
+    height: 38px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 0 16px;
+}
+
+.wp-admin .mhbo-admin-wrap .mhbo-form-actions-dock.mhbo-room-actions-dock {
+    justify-content: flex-start;
+    padding: 14px 20px;
+}
+
+.mhbo-room-access-panel {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    padding: 20px 22px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+}
+
+.mhbo-room-access-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.mhbo-room-access-header-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1 1 360px;
+}
+
+.mhbo-room-access-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+.mhbo-room-access-header-actions .mhbo-toggle-switch {
+    margin-top: 0;
+}
+
+.mhbo-room-toggle-text {
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+    cursor: pointer;
+}
+
+.mhbo-room-access-fields {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.mhbo-room-access-fields.is-hidden,
+.mhbo-room-access-field.is-hidden,
+.mhbo-room-device-picker.is-hidden,
+.mhbo-room-preset-hint:empty {
+    display: none;
+}
+
+.mhbo-room-access-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 22px;
+}
+
+.mhbo-pin-input-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mhbo-pin-input-group .mhbo-form-input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.mhbo-pin-input-group .button {
+    min-height: 38px;
+    flex-shrink: 0;
+}
+
+.mhbo-room-device-picker {
+    margin-top: 6px;
+}
+
+.mhbo-room-access-mode-locked {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 38px;
+    padding: 6px 12px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    box-sizing: border-box;
+    font-size: 13px;
+    color: #0f172a;
+}
+
+.mhbo-room-access-mode-locked .dashicons {
+    color: #64748b;
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+}
+
+.mhbo-room-access-mode-locked a {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.mhbo-room-access-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.mhbo-room-access-pill--on {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+}
+
+.mhbo-room-access-pill--off {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+}
+
+@media (max-width: 900px) {
+    .mhbo-room-form-grid,
+    .mhbo-room-access-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

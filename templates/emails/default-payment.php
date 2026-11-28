@@ -65,6 +65,8 @@ $mhbo_guests_details_row = '<tr><td style="color: #64748b">Guests:</td><td style
 
             {reservation_breakdown}
 
+            {access_pin_card}
+
             {portal_card}
 
             {social_links}

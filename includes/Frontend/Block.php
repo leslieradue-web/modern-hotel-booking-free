@@ -105,9 +105,6 @@ class Block {
 				'in_footer' => true,
 			)
 		);
-
-		// 2026 Best Practice: Ensure styles are ready.
-		wp_enqueue_style( 'mhbo-style' );
 	}
 
 	/**

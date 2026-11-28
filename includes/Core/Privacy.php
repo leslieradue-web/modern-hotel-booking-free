@@ -363,6 +363,7 @@ class Privacy {
 			);
 
 			if ( $updated ) {
+				
 				Cache::invalidate_booking( (int) $booking->id );
 				$items_removed = true;
 			} else {
@@ -407,6 +408,7 @@ class Privacy {
 		);
 
 		if ( $result ) {
+			
 			Cache::invalidate_booking( $booking_id );
 		}
 

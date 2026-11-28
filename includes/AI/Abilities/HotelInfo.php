@@ -36,6 +36,7 @@ class HotelInfo {
 				'type'       => 'object',
 				'properties' => (object) array(),
 				'required'   => array(),
+				'default'    => array(),
 			),
 			'output_schema'       => array(
 				'type'       => 'object',

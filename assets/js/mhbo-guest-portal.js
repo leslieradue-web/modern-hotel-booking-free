@@ -175,8 +175,11 @@
 					sessionStorage.removeItem('mhbo_portal_token');
 				}
 				sessionStorage.setItem('mhbo_portal_booking_id', b.booking_id || '');
-				window.mhboGuestPortalContext = b;
-				window.dispatchEvent(new CustomEvent('mhbo_guest_logged_in', { detail: b }));
+				var safeCtx = Object.assign({}, b);
+				delete safeCtx.access_control;
+				delete safeCtx.wifi_password;
+				window.mhboGuestPortalContext = safeCtx;
+				window.dispatchEvent(new CustomEvent('mhbo_guest_logged_in', { detail: safeCtx }));
 			} catch(e) {}
 
 			// Hospitality Hero & Monogram Avatar
@@ -601,6 +604,87 @@
 				}
 			}
 
+			// Self Check-In & Key Lockbox Access Card (Pro, 100% opt-in — hidden unless active)
+			var accessCard = document.getElementById('mhbo-access-pin-card');
+			var accessBody = document.getElementById('mhbo-access-pin-body');
+			if (accessCard && accessBody) {
+				var ac = b.access_control;
+				if (ac && ac.state) {
+					accessBody.innerHTML = '';
+					if (ac.state === 'available' && Array.isArray(ac.rooms) && ac.rooms.length > 0) {
+						ac.rooms.forEach(function(rm) {
+							var block = document.createElement('div');
+							block.className = 'mhbo-access-room-block';
+							block.style.cssText = 'padding:12px 0; border-top:1px solid #e2e8f0;';
+							var html = '';
+							if (rm.room_label) {
+								html += '<div style="font-weight:700; color:#0f172a; margin-bottom:6px;">' + escapeHtml(rm.room_label) + '</div>';
+							}
+							html += '<div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">' +
+								'<code style="background:#0f172a; color:#ffffff; font-size:20px; letter-spacing:5px; padding:6px 14px; border-radius:6px; font-weight:700;">' + escapeHtml(rm.pin) + '</code>' +
+								'<button type="button" class="mhbo-copy-btn mhbo-access-copy-pin" data-pin="' + escapeHtml(rm.pin) + '">Copy PIN</button>' +
+								'</div>';
+							if (rm.valid_window) {
+								html += '<div style="font-size:12px; color:#475569; margin-bottom:4px;"><strong>Valid:</strong> ' + escapeHtml(rm.valid_window) + '</div>';
+							}
+							if (rm.location) {
+								html += '<div style="font-size:13px; color:#334155; margin-bottom:6px;"><strong>Location:</strong> ' + escapeHtml(rm.location) + '</div>';
+							}
+							if (rm.unlock_instructions) {
+								html += '<div style="font-size:13px; color:#334155; line-height:1.55; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px; white-space:pre-line;">' + escapeHtml(rm.unlock_instructions) + '</div>';
+							}
+							block.innerHTML = html;
+							accessBody.appendChild(block);
+						});
+					} else if (ac.state === 'blocked_unpaid') {
+						accessBody.innerHTML = '<p style="margin:6px 0; font-size:13px; color:#92400e;">Please settle your required reservation payment to unlock your personal self check-in PIN.</p>';
+					} else if (ac.state === 'scheduled') {
+						accessBody.innerHTML = '<p style="margin:6px 0; font-size:13px; color:#334155;">For your security, your personal Key Access PIN will unlock here automatically on <strong>' + escapeHtml(ac.release_at_display || '') + '</strong>.</p>';
+					} else if (ac.state === 'pending_turnover') {
+						accessBody.innerHTML = '<p style="margin:6px 0; font-size:13px; color:#334155;">Your room is currently being prepared. Your personal Key Access PIN will appear here automatically as soon as turnover is completed.</p>';
+					} else {
+						accessCard.style.display = 'none';
+					}
+
+					// Optional Checkout-Morning Guest Reset Card (only when rotating_guest_reset is active)
+					if (ac.checkout_reset_card && ac.checkout_reset_card.next_pin) {
+						var cr = ac.checkout_reset_card;
+						var crBox = document.createElement('div');
+						crBox.style.cssText = 'margin-top:14px; padding:12px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px;';
+						crBox.innerHTML = '<div style="font-weight:700; color:#92400e; margin-bottom:6px;">Check-Out Keybox Reset Code: <code style="background:#0f172a; color:#fff; padding:2px 8px; border-radius:4px; letter-spacing:3px;">' + escapeHtml(cr.next_pin) + '</code></div>' +
+							(cr.reset_instructions ? '<div style="font-size:12.5px; color:#334155; white-space:pre-line; margin-bottom:8px;">' + escapeHtml(cr.reset_instructions) + '</div>' : '') +
+							(cr.confirmed
+								? '<span style="color:#15803d; font-weight:700; font-size:13px;">&#10003; Thank you — key return &amp; reset confirmed!</span>'
+								: '<a href="' + escapeHtml(cr.confirm_url || '#') + '" class="mhbo-copy-btn" style="display:inline-block; background:#0f766e; color:#fff; text-decoration:none; padding:8px 14px; border-radius:6px; font-weight:700;">Confirm I Have Locked &amp; Reset the Box</a>');
+						accessBody.appendChild(crBox);
+					}
+
+					accessBody.querySelectorAll('.mhbo-access-copy-pin').forEach(function(btn) {
+						btn.addEventListener('click', function() {
+							var val = btn.getAttribute('data-pin') || '';
+							if (navigator.clipboard && val) {
+								if (!btn.dataset.origLabel) {
+									btn.dataset.origLabel = btn.textContent;
+								}
+								navigator.clipboard.writeText(val).then(function() {
+									btn.textContent = 'Copied!';
+									clearTimeout(btn._copyTimer);
+									btn._copyTimer = setTimeout(function() {
+										btn.textContent = btn.dataset.origLabel || 'Copy PIN';
+									}, 1800);
+								});
+							}
+						});
+					});
+
+					if (accessBody.childNodes.length > 0) {
+						accessCard.style.display = 'block';
+					}
+				} else {
+					accessCard.style.display = 'none';
+				}
+			}
+
 			// Digital Guest Compendium & House Rules
 			var guideCard = document.getElementById('mhbo-guide-card');
 			var guideContent = document.getElementById('mhbo-guide-content');
@@ -728,6 +812,156 @@
 				} else {
 					balanceBtn.onclick = null;
 					balanceCta.style.display = 'none';
+				}
+			}
+
+			// Revolut Quick-Pay Card (Pro)
+			var revolutCard = document.getElementById('mhbo-res-revolut-card');
+			if (revolutCard) {
+				var rp = b.revolut_payment;
+				var isPayableRev = (b.status !== 'cancelled' && b.status !== 'refunded' && b.status !== 'pending_payment');
+				var hasRoomUrl = rp && typeof rp.url === 'string' && rp.url.indexOf('https://') === 0;
+				var hasGroupUrl = rp && typeof rp.group_url === 'string' && rp.group_url.indexOf('https://') === 0;
+				if (isPayableRev && rp && (hasRoomUrl || hasGroupUrl)) {
+					var revTitle = document.getElementById('mhbo-res-revolut-title');
+					if (revTitle) revTitle.textContent = rp.revolut_name || 'Revolut Pay';
+
+					var revAmtRow = document.getElementById('mhbo-res-revolut-amt-row');
+					var revAmt = document.getElementById('mhbo-res-revolut-amt');
+					var revCurrBadge = document.getElementById('mhbo-res-revolut-curr');
+					var revAmtCopy = document.getElementById('mhbo-res-revolut-amt-copy');
+					var displayAmt = rp.amount_formatted || rp.group_amount_formatted || '';
+					var copyAmtVal = rp.amount_decimal || rp.group_amount_decimal || '';
+					if (revAmtRow && revAmt) {
+						if (displayAmt) {
+							revAmt.textContent = displayAmt;
+							if (revCurrBadge) {
+								if (rp.currency) {
+									revCurrBadge.textContent = rp.currency;
+									revCurrBadge.style.display = 'inline-block';
+								} else {
+									revCurrBadge.style.display = 'none';
+								}
+							}
+							if (revAmtCopy) {
+								if (copyAmtVal) {
+									revAmtCopy.style.display = 'inline-block';
+									revAmtCopy.onclick = function() {
+										if (navigator.clipboard) {
+											navigator.clipboard.writeText(copyAmtVal);
+											revAmtCopy.textContent = '✓ ' + __t('copied', 'Copied');
+											setTimeout(function() { revAmtCopy.textContent = __t('copy', 'Copy'); }, 2000);
+										}
+									};
+								} else {
+									revAmtCopy.style.display = 'none';
+								}
+							}
+							revAmtRow.style.display = 'flex';
+						} else {
+							revAmtRow.style.display = 'none';
+						}
+					}
+
+					var revWarnEl = document.getElementById('mhbo-res-revolut-currency-warn');
+					if (revWarnEl) {
+						if (rp.currency_mismatch && rp.currency) {
+							revWarnEl.textContent = 'Important: Make sure Revolut is set to ' + rp.currency + ' (Amount: ' + (displayAmt || rp.currency) + ') before confirming, as Revolut may default to ' + (rp.account_currency || 'your local currency') + '.';
+							revWarnEl.style.display = 'block';
+						} else {
+							revWarnEl.style.display = 'none';
+						}
+					}
+
+					var revTagRow = document.getElementById('mhbo-res-revolut-tag-row');
+					var revTag = document.getElementById('mhbo-res-revolut-tag');
+					var revTagCopy = document.getElementById('mhbo-res-revolut-tag-copy');
+					if (revTagRow && revTag) {
+						if (rp.revolut_tag) {
+							revTag.textContent = rp.revolut_tag;
+							revTagRow.style.display = 'flex';
+							if (revTagCopy) {
+								revTagCopy.onclick = function() {
+									if (navigator.clipboard) {
+										navigator.clipboard.writeText(rp.revolut_tag);
+										revTagCopy.textContent = '✓ ' + __t('copied', 'Copied');
+										setTimeout(function() { revTagCopy.textContent = __t('copy', 'Copy'); }, 2000);
+									}
+								};
+							}
+						} else {
+							revTagRow.style.display = 'none';
+						}
+					}
+
+					var revRefRow = document.getElementById('mhbo-res-revolut-ref-row');
+					var revRef = document.getElementById('mhbo-res-revolut-ref');
+					var revRefCopy = document.getElementById('mhbo-res-revolut-ref-copy');
+					var activeRef = rp.reference || rp.group_reference || '';
+					if (revRefRow && revRef) {
+						if (activeRef) {
+							revRef.textContent = activeRef;
+							revRefRow.style.display = 'flex';
+							if (revRefCopy) {
+								revRefCopy.onclick = function() {
+									if (navigator.clipboard) {
+										navigator.clipboard.writeText(activeRef);
+										revRefCopy.textContent = '✓ ' + __t('copied', 'Copied');
+										setTimeout(function() { revRefCopy.textContent = __t('copy', 'Copy'); }, 2000);
+									}
+								};
+							}
+						} else {
+							revRefRow.style.display = 'none';
+						}
+					}
+
+					var revBtn = document.getElementById('mhbo-res-revolut-btn');
+					var revBtnLabel = document.getElementById('mhbo-res-revolut-btn-label');
+					if (revBtn) {
+						if (hasRoomUrl) {
+							revBtn.href = rp.url;
+							if (revBtnLabel) {
+								if (rp.amount_omitted_for_mismatch && rp.amount_formatted) {
+									revBtnLabel.textContent = 'Open Revolut (' + rp.amount_formatted + ' ' + (rp.currency || '') + ')';
+								} else {
+									revBtnLabel.textContent = rp.amount_formatted ? ('Pay ' + rp.amount_formatted + ' via Revolut') : 'Pay via Revolut';
+								}
+							}
+							revBtn.style.display = 'inline-flex';
+						} else {
+							revBtn.style.display = 'none';
+						}
+					}
+
+					var revGroupBtn = document.getElementById('mhbo-res-revolut-group-btn');
+					var revGroupLabel = document.getElementById('mhbo-res-revolut-group-label');
+					if (revGroupBtn) {
+						if (hasGroupUrl && (!hasRoomUrl || rp.group_url !== rp.url)) {
+							revGroupBtn.href = rp.group_url;
+							if (revGroupLabel) {
+								revGroupLabel.textContent = rp.group_amount_formatted ? ('Pay Group (' + rp.group_amount_formatted + ') via Revolut') : 'Pay Group via Revolut';
+							}
+							revGroupBtn.style.display = 'inline-flex';
+						} else {
+							revGroupBtn.style.display = 'none';
+						}
+					}
+
+					var revQrWrap = document.getElementById('mhbo-res-revolut-qr-wrap');
+					var revQrImg = document.getElementById('mhbo-res-revolut-qr');
+					if (revQrWrap && revQrImg) {
+						if (rp.qr_code_url && typeof rp.qr_code_url === 'string' && rp.qr_code_url.indexOf('http') === 0) {
+							revQrImg.src = rp.qr_code_url;
+							revQrWrap.style.display = 'block';
+						} else {
+							revQrWrap.style.display = 'none';
+						}
+					}
+
+					revolutCard.style.display = 'block';
+				} else {
+					revolutCard.style.display = 'none';
 				}
 			}
 

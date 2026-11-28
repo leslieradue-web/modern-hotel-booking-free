@@ -103,6 +103,7 @@ final class Tier {
 		'tablet_mode'               => self::TIER_PRO,
 		'group_folios'              => self::TIER_PRO,
 		'multi_room_bookings'       => self::TIER_PRO,
+		'key_access_control'        => self::TIER_PRO,
 	);
 
 	/**

@@ -94,8 +94,12 @@ class Email {
 
 		if ( in_array( $booking->payment_method, array( 'arrival', 'onsite', 'bank_transfer', 'bank', 'revolut' ), true ) ) {
 			self::send_email( $booking_id, (string) $booking->status );
-		} elseif ( 'payment_link' === $booking->payment_method && class_exists( 'ProRemoved' ) ) {
-			ProRemoved::send_balance_link_email( $booking_id, true );
+		} elseif ( 'payment_link' === $booking->payment_method ) {
+			$dispatched = false;
+			
+			if ( ! $dispatched ) {
+				self::send_email( $booking_id, (string) $booking->status );
+			}
 		}
 	}
 

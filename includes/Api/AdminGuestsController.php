@@ -207,6 +207,31 @@ register_rest_route(
 	}
 
 	/**
+	 * Check if current user has Pro tier + payment-processing permissions (Law 55 / 77).
+	 *
+	 * @param WP_REST_Request|null $request
+	 * @return bool|WP_Error
+	 */
+	public function check_pro_payments_permission( ?WP_REST_Request $request = null ): bool|WP_Error {
+		if ( ! class_exists( '\MHBO\Core\Tier' ) || ! \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) ) {
+			return new WP_Error(
+				'rest_pro_required',
+				__( 'An active Pro license is required for balance payment links.', 'modern-hotel-booking' ),
+				array( 'status' => 403 )
+			);
+		}
+		if ( ! Capabilities::can_process_payments() ) {
+			return new WP_Error(
+				'rest_forbidden',
+				__( 'Payment-processing permissions are required for balance payment links.', 'modern-hotel-booking' ),
+				array( 'status' => 403 )
+			);
+		}
+		unset( $request );
+		return true;
+	}
+
+	/**
 	 * Check if current user has permission to manage guest CRM.
 	 *
 	 * @param WP_REST_Request|null $request

@@ -38,11 +38,18 @@ $mhbo_cron_hooks = array(
 	'mhbo_ai_weekly_deep_sync',
 	'mhbo_marketing_process_queue',
 	'mhbo_purge_stale_tokens',
+	'mhbo_access_hourly_sweep',
+	'mhbo_access_dispatch_pin',
+	'mhbo_access_dispatch_checkout_reset',
+	'mhbo_access_retry_provision',
 	'check_updates-modern-hotel-booking-pro',
 );
 
 $mhbo_clear_crons = static function () use ( $mhbo_cron_hooks ): void {
 	foreach ( $mhbo_cron_hooks as $mhbo_hook ) {
+		if ( function_exists( 'wp_unschedule_hook' ) ) {
+			wp_unschedule_hook( $mhbo_hook );
+		}
 		wp_clear_scheduled_hook( $mhbo_hook );
 	}
 
@@ -55,6 +62,9 @@ $mhbo_clear_crons = static function () use ( $mhbo_cron_hooks ): void {
 				}
 				foreach ( array_keys( $mhbo_cron_entries ) as $mhbo_registered_hook ) {
 					if ( is_string( $mhbo_registered_hook ) && 0 === strpos( $mhbo_registered_hook, 'mhbo_' ) ) {
+						if ( function_exists( 'wp_unschedule_hook' ) ) {
+							wp_unschedule_hook( $mhbo_registered_hook );
+						}
 						wp_clear_scheduled_hook( $mhbo_registered_hook );
 					}
 				}
@@ -68,6 +78,10 @@ $mhbo_clear_crons = static function () use ( $mhbo_cron_hooks ): void {
 		\as_unschedule_all_actions( 'mhbo_recalculate_guest_stats' );
 		\as_unschedule_all_actions( 'mhbo_send_balance_link' );
 		\as_unschedule_all_actions( 'mhbo_ical_sync_async' );
+		\as_unschedule_all_actions( 'mhbo_access_hourly_sweep' );
+		\as_unschedule_all_actions( 'mhbo_access_dispatch_pin' );
+		\as_unschedule_all_actions( 'mhbo_access_dispatch_checkout_reset' );
+		\as_unschedule_all_actions( 'mhbo_access_retry_provision' );
 	}
 };
 
@@ -86,7 +100,7 @@ if ( ! ( function_exists( 'is_multisite' ) && is_multisite() ) && 0 !== $mhbo_sa
 global $wpdb;
 
 $mhbo_purge_single_blog = static function () use ( $wpdb, $mhbo_clear_crons ): void {
-	// Drop custom tables (13 canonical tables + legacy ical feeds)
+	// Drop custom tables (16 canonical tables including 3 Pro Key Lockbox tables + legacy ical feeds)
 	$mhbo_tables = array(
 		$wpdb->prefix . 'mhbo_room_types',
 		$wpdb->prefix . 'mhbo_rooms',
@@ -102,16 +116,47 @@ $mhbo_purge_single_blog = static function () use ( $wpdb, $mhbo_clear_crons ): v
 		$wpdb->prefix . 'mhbo_chat_sessions',
 		$wpdb->prefix . 'mhbo_vector_cache',
 		$wpdb->prefix . 'mhbo_communication_logs',
+		$wpdb->prefix . 'mhbo_room_access_configs',
+		$wpdb->prefix . 'mhbo_booking_access_pins',
+		$wpdb->prefix . 'mhbo_access_audit_log',
 	);
 
 	foreach ( $mhbo_tables as $mhbo_table ) {
-		$wpdb->query( "DROP TABLE IF EXISTS {$mhbo_table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Uninstall cleanup using %i identifier placeholder.
+		$wpdb->query( (string) $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $mhbo_table ) );
+	}
+
+	// Purge any WordPress Core Secrets API entries referenced by mhbo_* options before deleting options.
+	if ( function_exists( 'wp_delete_secret' ) ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup query with esc_like().
+		$mhbo_secret_pointers = $wpdb->get_col(
+			(string) $wpdb->prepare(
+				'SELECT option_value FROM %i WHERE option_name LIKE %s AND option_value LIKE %s',
+				$wpdb->options,
+				$wpdb->esc_like( 'mhbo_' ) . '%',
+				$wpdb->esc_like( 'mhbo_wp_secret:' ) . '%'
+			)
+		);
+		if ( is_array( $mhbo_secret_pointers ) ) {
+			foreach ( $mhbo_secret_pointers as $mhbo_pointer ) {
+				if ( is_string( $mhbo_pointer ) && str_starts_with( $mhbo_pointer, 'mhbo_wp_secret:' ) ) {
+					$mhbo_secret_name = substr( $mhbo_pointer, 15 );
+					if ( '' !== $mhbo_secret_name ) {
+						wp_delete_secret( $mhbo_secret_name );
+					}
+				}
+			}
+		}
 	}
 
 	// Delete ALL mhbo_ options (comprehensive cleanup)
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Cleanup query, hardcoded strings
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup query with esc_like().
 	$wpdb->query(
-		"DELETE FROM {$wpdb->options} WHERE option_name LIKE 'mhbo_%'"
+		(string) $wpdb->prepare(
+			'DELETE FROM %i WHERE option_name LIKE %s',
+			$wpdb->options,
+			$wpdb->esc_like( 'mhbo_' ) . '%'
+		)
 	);
 
 	// Delete widget settings, PUC external update state, and stale rewrite rules
@@ -124,21 +169,37 @@ $mhbo_purge_single_blog = static function () use ( $wpdb, $mhbo_clear_crons ): v
 	$mhbo_clear_crons();
 
 	// Clear any remaining transients and transient timeouts
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Cleanup query, hardcoded strings
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup query with esc_like().
 	$wpdb->query(
-		"DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_mhbo_%' OR option_name LIKE '_site_transient_mhbo_%' OR option_name LIKE '_transient_timeout_mhbo_%' OR option_name LIKE '_site_transient_timeout_mhbo_%'"
+		(string) $wpdb->prepare(
+			'DELETE FROM %i WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s',
+			$wpdb->options,
+			$wpdb->esc_like( '_transient_mhbo_' ) . '%',
+			$wpdb->esc_like( '_site_transient_mhbo_' ) . '%',
+			$wpdb->esc_like( '_transient_timeout_mhbo_' ) . '%',
+			$wpdb->esc_like( '_site_transient_timeout_mhbo_' ) . '%'
+		)
 	);
 
 	// Delete user meta set by plugin (e.g. mhbo_bookings_per_page)
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup query with esc_like().
 	$wpdb->query(
-		"DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE 'mhbo_%'"
+		(string) $wpdb->prepare(
+			'DELETE FROM %i WHERE meta_key LIKE %s',
+			$wpdb->usermeta,
+			$wpdb->esc_like( 'mhbo_' ) . '%'
+		)
 	);
 
 	// Delete post meta set by plugin
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup query with esc_like().
 	$wpdb->query(
-		"DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE 'mhbo_%' OR meta_key LIKE '_mhbo_%'"
+		(string) $wpdb->prepare(
+			'DELETE FROM %i WHERE meta_key LIKE %s OR meta_key LIKE %s',
+			$wpdb->postmeta,
+			$wpdb->esc_like( 'mhbo_' ) . '%',
+			$wpdb->esc_like( '_mhbo_' ) . '%'
+		)
 	);
 
 	// Clean up roles and capabilities
@@ -188,21 +249,25 @@ $mhbo_purge_single_blog = static function () use ( $wpdb, $mhbo_clear_crons ): v
 
 	// Remove marketing email template posts if any exist
 	if ( function_exists( 'get_posts' ) && function_exists( 'wp_delete_post' ) ) {
-		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.get_posts_get_posts -- suppress_filters is false, used for uninstall cleanup.
-		$mhbo_tpl_posts = get_posts(
-			array(
-				'post_type'        => 'mhbo_email_template',
-				'posts_per_page'   => -1,
-				'post_status'      => 'any',
-				'fields'           => 'ids',
-				'suppress_filters' => false,
-			)
-		);
-		if ( is_array( $mhbo_tpl_posts ) ) {
+		do {
+			// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.get_posts_get_posts -- suppress_filters is false, bounded batch for uninstall cleanup.
+			$mhbo_tpl_posts = get_posts(
+				array(
+					'post_type'        => 'mhbo_email_template',
+					'posts_per_page'   => 100,
+					'post_status'      => 'any',
+					'fields'           => 'ids',
+					'suppress_filters' => false,
+				)
+			);
+			if ( ! is_array( $mhbo_tpl_posts ) || array() === $mhbo_tpl_posts ) {
+				break;
+			}
+			$mhbo_batch_count = count( $mhbo_tpl_posts );
 			foreach ( $mhbo_tpl_posts as $mhbo_tpl_id ) {
 				wp_delete_post( (int) $mhbo_tpl_id, true );
 			}
-		}
+		} while ( 100 === $mhbo_batch_count );
 	}
 
 	// Flush persistent object cache groups and options cache so subsequent fresh installs start clean
@@ -232,16 +297,26 @@ if ( function_exists( 'is_multisite' ) && is_multisite() ) {
 		}
 		restore_current_blog();
 	}
-	if ( ! $mhbo_any_blog_preserved && 0 === $mhbo_save_data && isset( $wpdb->sitemeta ) ) {
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+	$mhbo_has_sites = ! empty( $mhbo_sites );
+	$mhbo_allow_network_purge = $mhbo_has_sites ? ( ! $mhbo_any_blog_preserved ) : ( 0 === $mhbo_save_data );
+	if ( $mhbo_allow_network_purge && isset( $wpdb->sitemeta ) ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Multisite network metadata cleanup with esc_like().
 		$wpdb->query(
-			"DELETE FROM {$wpdb->sitemeta} WHERE meta_key LIKE 'mhbo_%' OR meta_key LIKE '_site_transient_mhbo_%' OR meta_key LIKE '_site_transient_timeout_mhbo_%' OR meta_key IN ('external_updates-modern-hotel-booking', 'external_updates-modern-hotel-booking-pro')"
+			(string) $wpdb->prepare(
+				'DELETE FROM %i WHERE meta_key LIKE %s OR meta_key LIKE %s OR meta_key LIKE %s OR meta_key IN (%s, %s)',
+				$wpdb->sitemeta,
+				$wpdb->esc_like( 'mhbo_' ) . '%',
+				$wpdb->esc_like( '_site_transient_mhbo_' ) . '%',
+				$wpdb->esc_like( '_site_transient_timeout_mhbo_' ) . '%',
+				'external_updates-modern-hotel-booking',
+				'external_updates-modern-hotel-booking-pro'
+			)
 		);
 	}
 	if ( function_exists( 'delete_site_transient' ) ) {
 		delete_site_transient( 'update_plugins' );
 	}
-	if ( $mhbo_any_blog_preserved || 0 !== $mhbo_save_data ) {
+	if ( ! $mhbo_allow_network_purge ) {
 		return;
 	}
 } else {

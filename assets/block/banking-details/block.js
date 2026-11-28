@@ -58,6 +58,7 @@
 									showInstructions: val,
 								} );
 							},
+							__nextHasNoMarginBottom: true,
 						} ),
 						el( SelectControl, {
 							label: __( 'Layout', 'modern-hotel-booking' ),
@@ -78,6 +79,8 @@
 							onChange( val ) {
 								props.setAttributes( { layout: val } );
 							},
+							__next40pxDefaultSize: true,
+							__nextHasNoMarginBottom: true,
 						} )
 					)
 				),

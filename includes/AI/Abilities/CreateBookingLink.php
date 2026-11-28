@@ -139,6 +139,10 @@ return array(
 				'properties' => $properties,
 				'required'   => array( 'room_id', 'check_in', 'check_out', 'adults' ),
 			),
+			'output_schema'       => array(
+				'type'                 => 'object',
+				'additionalProperties' => true,
+			),
 			'permission_callback' => '__return_true',
 			'execute_callback'    => array( self::class, 'execute' ),
 			'meta'                => array(

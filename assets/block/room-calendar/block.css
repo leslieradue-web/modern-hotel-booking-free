@@ -63,7 +63,9 @@
 }
 
 .mhbo-preview-overlay .mhbo-block-icon {
-    font-size: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     color: #1a365d;
     margin-bottom: 10px;
 }

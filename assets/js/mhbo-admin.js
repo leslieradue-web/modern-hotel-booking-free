@@ -870,7 +870,7 @@
 		initBroadcastSync();
 	}
 
-	if ( document.readyState === 'loading' ) {
+if ( document.readyState === 'loading' ) {
 		document.addEventListener( 'DOMContentLoaded', onReady );
 	} else {
 		onReady();

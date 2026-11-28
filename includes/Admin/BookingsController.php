@@ -474,6 +474,8 @@ if ( ! $can_override_pricing ) {
 				do_action( 'mhbo_booking_created', $new_id );
 				if ( 'confirmed' === $post_status ) {
 					do_action( 'mhbo_booking_confirmed', $new_id );
+				} elseif ( 'checked_in' === $post_status ) {
+					do_action( 'mhbo_booking_status_changed', $new_id, 'checked_in' );
 				}
 				$view_url = wp_nonce_url( admin_url( 'admin.php?page=mhbo-bookings&action=edit&id=' . $new_id ), 'mhbo_edit_booking_' . $new_id );
 				echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( I18n::get_label( 'msg_manual_booking_added' ) ) . ' <a href="' . esc_url( $view_url ) . '" class="button button-small" style="margin-left:8px;">' . esc_html__( 'Open Reservation Workstation →', 'modern-hotel-booking' ) . '</a></p></div>';
@@ -746,11 +748,13 @@ if ( Capabilities::current_user_can( Capabilities::MANAGE_GUESTS ) && class_exis
 				<?php endif; ?>
 				<?php if ( '' !== $payment_status_filter ) : ?>
 					<?php
-					$pay_filter_label = match ( $payment_status_filter ) {
-						'unpaid'  => I18n::get_label( 'label_outstanding_balance' ),
-						'partial' => I18n::get_label( 'label_status_partially_paid' ),
-						default   => I18n::translate_payment_status( $payment_status_filter ),
-					};
+					if ( 'unpaid' === $payment_status_filter ) {
+						$pay_filter_label = I18n::get_label( 'label_outstanding_balance' );
+					} elseif ( 'partial' === $payment_status_filter ) {
+						$pay_filter_label = I18n::get_label( 'label_status_partially_paid' );
+					} else {
+						$pay_filter_label = I18n::translate_payment_status( $payment_status_filter );
+					}
 					?>
 					<div class="notice notice-info is-dismissible" style="margin-top:15px;">
 						<p>
@@ -881,7 +885,8 @@ if ( Capabilities::current_user_can( Capabilities::MANAGE_GUESTS ) && class_exis
 				$staged_coupon = sanitize_text_field( wp_unslash( $_POST['coupon_code'] ?? '' ) );
 				$old_coupon    = (string) ( $pre_booking->coupon_code ?? '' );
 				$recalc_staged = false;
-				if ( '' !== $staged_coupon && $staged_coupon !== $old_coupon && ! $can_override_pricing ) {
+				$staged_is_new = strtoupper( trim( $staged_coupon ) ) !== strtoupper( trim( $old_coupon ) );
+				if ( '' !== $staged_coupon && $staged_is_new && ! $can_override_pricing ) {
 					$staged_discount_m = Money::fromCents( 0, $curr_code );
 				}
 
@@ -1283,9 +1288,10 @@ $pricing_inputs_changed = $this->did_booking_pricing_inputs_change(
 		// Re-apply existing coupon so the service fee is recalculated on the discounted base.
 		$edit_coupon_code = sanitize_text_field( (string) ( $coupon_code ?? '' ) );
 		$curr_code        = ( isset( $calc['total'] ) && $calc['total'] instanceof Money ) ? $calc['total']->getCurrency() : 'USD';
+		$old_coupon_norm  = strtoupper( trim( (string) ( $old_booking->coupon_code ?? '' ) ) );
+		$new_coupon_norm  = strtoupper( trim( $edit_coupon_code ) );
+		$edit_coupon_new  = ( '' !== $new_coupon_norm && $new_coupon_norm !== $old_coupon_norm );
 		if ( ! $can_override_pricing ) {
-			$old_coupon_norm = strtoupper( trim( (string) ( $old_booking->coupon_code ?? '' ) ) );
-			$new_coupon_norm = strtoupper( trim( $edit_coupon_code ) );
 			if ( $new_coupon_norm !== $old_coupon_norm ) {
 				$discount_amount    = 0.0;
 				$edit_coupon_disc_m = Money::fromCents( 0, $curr_code );
@@ -1569,6 +1575,13 @@ $calc_curr = $curr_code;
 				$bseq = (int) get_option( 'mhbo_bseq_' . $booking_id, 0 );
 				update_option( 'mhbo_bseq_' . $booking_id, $bseq + 1, false );
 				do_action( 'mhbo_booking_dates_updated', $booking_id, $check_in, $check_out );
+				do_action( 'mhbo_booking_dates_changed', $booking_id );
+			}
+			if ( $old_room_id > 0 && $old_room_id !== $room_id ) {
+				do_action( 'mhbo_booking_room_changed', $booking_id, $old_room_id, $room_id );
+			}
+			if ( is_array( $pending_ledger_adj ) ) {
+				do_action( 'mhbo_payment_settled', $booking_id );
 			}
 
 			$status_email_dispatched = false;
@@ -1790,6 +1803,7 @@ $extended_props = array(
 				'crm_url'             => $crm_url,
 				'balance_url'         => $balance_link,
 				'remaining_balance'   => $rem_bal_m->isPositive() ? I18n::format_currency( $rem_bal_m ) : '',
+				'access_enabled'      => class_exists( 'ProRemoved' ) && ProRemoved::is_system_enabled(),
 			);
 
 			// Check if this booking checks out on a Sunday (w === '0')

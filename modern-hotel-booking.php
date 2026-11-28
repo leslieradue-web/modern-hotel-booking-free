@@ -5,7 +5,7 @@
  * Plugin Name:       Modern Hotel Booking — Direct Booking Engine, Availability Calendar & Vacation Rental PMS
  * Plugin URI:        https://modernhotelwp.com/
  * Description:       Hotel booking plugin & availability calendar for vacation rentals, B&Bs & accommodations. Direct booking engine, hotel reservations & guest portal.
- * Version:           3.0.4
+ * Version:           3.0.5
  * Requires at least: 6.6
  * Requires PHP:      8.0
  * Author:            StartMySuccess
@@ -60,7 +60,7 @@ if ( ! extension_loaded( 'bcmath' ) ) {
 	);
 }
 
-define( 'MHBO_VERSION', '3.0.4' );
+define( 'MHBO_VERSION', '3.0.5' );
 define( 'MHBO_IS_PRO', false );
 if ( ! defined( 'MHBO_PRODUCT_TIER' ) ) {
 	define( 'MHBO_PRODUCT_TIER', 'free' );
@@ -107,9 +107,9 @@ if ( defined( 'MHBO_IS_PRO' ) && MHBO_IS_PRO ) {
 }
 
 /**
- * Activation hook.
+ * Run activation tasks for the currently active site.
  */
-function mhbo_activate(): void {
+function mhbo_activate_single_site(): void {
 	$activator_file = MHBO_PLUGIN_DIR . 'includes/Core/Activator.php';
 	if ( file_exists( $activator_file ) ) {
 		// phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable -- Static path to plugin activator.
@@ -122,9 +122,34 @@ function mhbo_activate(): void {
 }
 
 /**
- * Deactivation hook.
+ * Activation hook.
+ *
+ * @param bool $network_wide Whether the plugin is being network-activated on Multisite.
  */
-function mhbo_deactivate(): void {
+function mhbo_activate( bool $network_wide = false ): void {
+	if ( function_exists( 'is_multisite' ) && is_multisite() && $network_wide && function_exists( 'get_sites' ) ) {
+		$site_ids = get_sites(
+			array(
+				'fields' => 'ids',
+				'number' => 0,
+			)
+		);
+		foreach ( $site_ids as $site_id ) {
+			// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.switch_to_blog_switch_to_blog -- Network-wide activation across subsites.
+			switch_to_blog( (int) $site_id );
+			mhbo_activate_single_site();
+			restore_current_blog();
+		}
+		return;
+	}
+
+	mhbo_activate_single_site();
+}
+
+/**
+ * Run deactivation tasks for the currently active site.
+ */
+function mhbo_deactivate_single_site(): void {
 	$deactivator_file = MHBO_PLUGIN_DIR . 'includes/Core/Deactivator.php';
 	if ( file_exists( $deactivator_file ) ) {
 		// phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable -- Static path to plugin deactivator.
@@ -136,8 +161,49 @@ function mhbo_deactivate(): void {
 	do_action( 'mhbo_deactivated' );
 }
 
+/**
+ * Deactivation hook.
+ *
+ * @param bool $network_wide Whether the plugin is being network-deactivated on Multisite.
+ */
+function mhbo_deactivate( bool $network_wide = false ): void {
+	if ( function_exists( 'is_multisite' ) && is_multisite() && $network_wide && function_exists( 'get_sites' ) ) {
+		$site_ids = get_sites(
+			array(
+				'fields' => 'ids',
+				'number' => 0,
+			)
+		);
+		foreach ( $site_ids as $site_id ) {
+			// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.switch_to_blog_switch_to_blog -- Network-wide deactivation across subsites.
+			switch_to_blog( (int) $site_id );
+			mhbo_deactivate_single_site();
+			restore_current_blog();
+		}
+		return;
+	}
+
+	mhbo_deactivate_single_site();
+}
+
 register_activation_hook( __FILE__, 'mhbo_activate' );
 register_deactivation_hook( __FILE__, 'mhbo_deactivate' );
+
+add_action(
+	'wp_initialize_site',
+	static function ( \WP_Site $new_site ): void {
+		if ( ! function_exists( 'is_plugin_active_for_network' ) && defined( 'ABSPATH' ) && file_exists( ABSPATH . 'wp-admin/includes/plugin.php' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		if ( function_exists( 'is_plugin_active_for_network' ) && is_plugin_active_for_network( MHBO_PLUGIN_BASENAME ) ) {
+			// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.switch_to_blog_switch_to_blog -- Initialize schema for newly provisioned Multisite subsite.
+			switch_to_blog( (int) $new_site->blog_id );
+			mhbo_activate_single_site();
+			restore_current_blog();
+		}
+	},
+	20
+);
 
 /**
  * Boot the plugin.
@@ -166,7 +232,7 @@ function mhbo_run(): void {
 		$stored       = get_option( 'mhbo_db_version' );
 		$stored_tier  = get_option( 'mhbo_installed_tier', '' );
 		$current_tier = class_exists( 'MHBO\Core\Tier' ) ? \MHBO\Core\Tier::get_package_tier() : ( defined( 'MHBO_PRODUCT_TIER' ) ? MHBO_PRODUCT_TIER : 'free' );
-		$schema_rev   = 2;
+		$schema_rev   = class_exists( 'MHBO\Core\Activator' ) ? \MHBO\Core\Activator::SCHEMA_REV : 3;
 
 		if ( MHBO_VERSION !== $stored || $current_tier !== $stored_tier || (int) get_option( 'mhbo_schema_rev', 0 ) < $schema_rev ) {
 			if ( class_exists( 'MHBO\Core\Activator' ) ) {

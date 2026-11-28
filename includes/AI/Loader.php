@@ -528,12 +528,18 @@ class Loader {
 		if ( ! file_exists( $block_dir . '/block.json' ) ) {
 			return;
 		}
-		\register_block_type(
+		$block = \register_block_type(
 			$block_dir,
 			array(
 				'render_callback' => array( self::class, 'render_block' ),
-			) 
+			)
 		);
+
+		if ( $block && property_exists( $block, 'editor_script' ) && is_string( $block->editor_script ) && '' !== $block->editor_script ) {
+			if ( ! \function_exists( 'has_translation' ) || \has_translation( 'modern-hotel-booking' ) ) {
+				wp_set_script_translations( $block->editor_script, 'modern-hotel-booking', MHBO_PLUGIN_DIR . 'languages' );
+			}
+		}
 	}
 
 	/**
@@ -723,8 +729,8 @@ $enabled = (int) get_option( 'mhbo_ai_enabled', 0 );
 			return;
 		}
 
-		// Free: WP_DEBUG telemetry only.
-		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+		// Free: WP_DEBUG_LOG telemetry only.
+		if ( defined( 'WP_DEBUG' ) && WP_DEBUG && defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
             // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 			error_log(
 				sprintf(

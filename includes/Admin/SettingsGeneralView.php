@@ -1864,6 +1864,10 @@ class SettingsGeneralView {
                 __( 'Invoices', 'modern-hotel-booking' ),
                 __( 'PDF invoice templates require Modern Hotel Booking Starter or Pro.', 'modern-hotel-booking' ),
             ),
+            'access'      => array(
+                __( 'Key Lockbox & Smart Access Control', 'modern-hotel-booking' ),
+                __( 'Automated self check-in PINs, smart lock integrations, and checkout lockbox resets require Modern Hotel Booking Pro.', 'modern-hotel-booking' ),
+            ),
         );
 
         if ( ! isset( $free_upsell_tabs[ $active_tab ] ) ) {

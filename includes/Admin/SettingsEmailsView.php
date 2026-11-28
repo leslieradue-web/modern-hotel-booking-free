@@ -293,7 +293,7 @@ $statuses = array(
             
         );
 
-        $langs = I18n::get_available_languages();
+$langs = I18n::get_available_languages();
         $is_multilingual = count($langs) > 1;
         ?>
         <?php self::render_email_health_inspector_card(); ?>
@@ -414,20 +414,23 @@ $placeholder_categories = array(
                         '{first_name}'        => __('Guest first name', 'modern-hotel-booking'),
                         '{last_name}'         => __('Guest last name', 'modern-hotel-booking'),
                         '{customer_email}'    => __('Guest email address', 'modern-hotel-booking'),
+                        '{guest_email}'       => __('Guest email address (synonym)', 'modern-hotel-booking'),
                         '{customer_phone}'    => __('Guest phone number', 'modern-hotel-booking'),
+                        '{guest_phone}'       => __('Guest phone number (synonym)', 'modern-hotel-booking'),
                         '{special_requests}'  => __('Special requests submitted at checkout', 'modern-hotel-booking'),
                         '{arrival_time}'      => __('Estimated arrival time', 'modern-hotel-booking'),
                     ),
                     __('Stay & Accommodation Details', 'modern-hotel-booking') => array(
                         '{booking_id}'        => __('Booking ID number (e.g. 1042)', 'modern-hotel-booking'),
                         '{booking_token}'     => __('Secure booking reference token', 'modern-hotel-booking'),
+                        '{booking_reference}' => __('Secure booking reference token (synonym)', 'modern-hotel-booking'),
                         '{view_url}'          => __('Direct link to view / manage reservation', 'modern-hotel-booking'),
                         '{room_name}'         => __('Room type name', 'modern-hotel-booking'),
                         '{room_number}'       => __('Assigned room unit number (e.g. 101, A2)', 'modern-hotel-booking'),
                         '{check_in}'          => __('Check-in date (formatted)', 'modern-hotel-booking'),
                         '{check_out}'         => __('Check-out date (formatted)', 'modern-hotel-booking'),
-                        '{check_in_time}'     => __('Check-in time (e.g. 14:00)', 'modern-hotel-booking'),
-                        '{check_out_time}'    => __('Check-out time (e.g. 11:00)', 'modern-hotel-booking'),
+                        '{check_in_time}'     => __('Check-in time (reflects Early Check-in when enabled in Pro)', 'modern-hotel-booking'),
+                        '{check_out_time}'    => __('Check-out time (reflects Late Check-out when enabled in Pro)', 'modern-hotel-booking'),
                         '{nights}'            => __('Number of nights', 'modern-hotel-booking'),
                         '{guests}'            => __('Adult guest count', 'modern-hotel-booking'),
 
@@ -438,8 +441,10 @@ $placeholder_categories = array(
                         '{payment_amount}'         => __('Amount paid so far (formatted)', 'modern-hotel-booking'),
                         '{payment_method}'         => __('Payment method name (translated)', 'modern-hotel-booking'),
                         '{due_now}'                => __('Current amount due now (formatted)', 'modern-hotel-booking'),
+                        '{amount_due_now}'         => __('Current amount due now (synonym)', 'modern-hotel-booking'),
                         '{due_type}'               => __('Due label (Deposit Required or Balance Due)', 'modern-hotel-booking'),
                         '{remaining_balance}'      => __('Remaining balance amount due (formatted)', 'modern-hotel-booking'),
+                        '{amount_outstanding}'     => __('Remaining balance amount due (synonym)', 'modern-hotel-booking'),
                         '{payment_ledger}'         => __('Itemized payment ledger history (HTML)', 'modern-hotel-booking'),
                         '{payment_transaction_id}' => __('Gateway transaction or charge ID', 'modern-hotel-booking'),
                         '{payment_date}'           => __('Payment timestamp', 'modern-hotel-booking'),
@@ -464,6 +469,7 @@ $placeholder_categories = array(
                         '{admin_booking_url}'   => __('Direct URL to open reservation in WordPress PMS', 'modern-hotel-booking'),
                         '{verification_code}'   => __('6-digit security verification PIN code', 'modern-hotel-booking'),
                         '{verification_expiry}' => __('Verification code validity window (e.g. 20 minutes)', 'modern-hotel-booking'),
+                        
                         '{portal_card}'         => __('Styled Guest Self-Service Portal login card with link & token', 'modern-hotel-booking'),
                         '{security_token_row}'  => __('Table row displaying the security reference token', 'modern-hotel-booking'),
                         '{cancellation_policy}' => __('Property cancellation & modification policy notice', 'modern-hotel-booking'),

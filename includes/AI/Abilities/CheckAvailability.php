@@ -101,7 +101,7 @@ class CheckAvailability {
 					),
 					
 					'room_type'   => array(
-						'type'        => 'string',
+						'type'        => array( 'integer', 'string' ),
 						'description' => 'Optional filter by room type name or ID.',
 					),
 					'guest_name'  => array(

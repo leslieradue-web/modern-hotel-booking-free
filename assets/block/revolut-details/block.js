@@ -54,6 +54,7 @@
 							onChange( val ) {
 								props.setAttributes( { showQR: val } );
 							},
+							__nextHasNoMarginBottom: true,
 						} ),
 						el( ToggleControl, {
 							label: __( 'Show Link', 'modern-hotel-booking' ),
@@ -65,6 +66,7 @@
 							onChange( val ) {
 								props.setAttributes( { showLink: val } );
 							},
+							__nextHasNoMarginBottom: true,
 						} ),
 						el( SelectControl, {
 							label: __( 'Layout', 'modern-hotel-booking' ),
@@ -85,6 +87,8 @@
 							onChange( val ) {
 								props.setAttributes( { layout: val } );
 							},
+							__next40pxDefaultSize: true,
+							__nextHasNoMarginBottom: true,
 						} )
 					)
 				),

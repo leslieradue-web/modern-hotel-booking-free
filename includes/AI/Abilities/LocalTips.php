@@ -39,6 +39,7 @@ class LocalTips {
 						'description' => 'Optional category to filter recommendations.',
 					),
 				),
+				'default'    => array(),
 			),
 			'output_schema'       => array(
 				'type'       => 'object',
@@ -70,7 +71,7 @@ class LocalTips {
 	 * @param array<mixed> $args
 	 * @return array<mixed>
 	 */
-	public static function execute( array $args ): array {
+	public static function execute( array $args = array() ): array {
 		$category = sanitize_text_field( (string) ( $args['category'] ?? 'general' ) );
 		
 		$tips_output = '';

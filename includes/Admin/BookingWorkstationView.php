@@ -506,7 +506,7 @@ class BookingWorkstationView {
 								</div>
 							</div>
 
-						</div>
+</div>
 					</div>
 
 					<!-- Sticky Bottom Action Dock -->
@@ -1491,7 +1491,7 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 								</div>
 							</div>
 
-							<!-- Card 5: Save & Action Dock -->
+<!-- Card 5: Save & Action Dock -->
 							<div class="mhbo-workstation-card">
 								<div class="mhbo-card-body-padded">
 									<input type="submit" name="submit_booking_update" class="button button-primary button-hero" value="<?php esc_attr_e( 'Save Reservation Changes', 'modern-hotel-booking' ); ?>" style="width:100%; text-align:center; justify-content:center; height:44px; font-size:14px; font-weight:700;">
@@ -1934,6 +1934,9 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 										}
 									}
 								}
+								$page_access_pins    = array();
+								$page_access_configs = array();
+								
 								foreach ( $bookings as $bk ) :
 									$sc           = 'mhbo-status-' . esc_attr( $bk->status );
 									$bk_grp_token = trim( (string) ( $bk->multi_room_parent ?? '' ) );
@@ -1990,6 +1993,7 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 										<div class="mhbo-room-info">
 											<span class="mhbo-room-number"><?php echo esc_html( $bk->room_number ); ?></span>
 											<small><?php echo esc_html( (string) ( I18n::decode( $bk->room_type ) ?? '' ) ); ?></small>
+											
 										</div>
 									</td>
 									<td class="mhbo-col-dates" data-colname="<?php esc_attr_e( 'Dates', 'modern-hotel-booking' ); ?>">

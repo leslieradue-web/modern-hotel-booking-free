@@ -586,6 +586,9 @@ class ChatRest {
 			$last_thought           = '';
 			$last_thought_signature = '';
 			$tool_calls_log         = array();
+			$contains_access_pins   = false;
+			/** @var list<string> $access_pins_to_redact */
+			$access_pins_to_redact  = array();
 			$messages               = $history;
 			$loop_start_time        = \microtime( true );
 
@@ -700,6 +703,21 @@ class ChatRest {
 
 					$tool_result = self::execute_tool( $fn_name, $fn_args );
 
+					if ( 'get_access_instructions' === $fn_name && \is_array( $tool_result ) ) {
+						if ( isset( $tool_result['rooms'] ) && \is_array( $tool_result['rooms'] ) ) {
+							foreach ( $tool_result['rooms'] as $rm_entry ) {
+								if ( \is_array( $rm_entry ) && ! empty( $rm_entry['pin'] ) && \is_string( $rm_entry['pin'] ) ) {
+									$contains_access_pins    = true;
+									$access_pins_to_redact[] = $rm_entry['pin'];
+								}
+							}
+						}
+						if ( isset( $tool_result['checkout_reset_card'] ) && \is_array( $tool_result['checkout_reset_card'] ) && ! empty( $tool_result['checkout_reset_card']['next_pin'] ) ) {
+							$contains_access_pins    = true;
+							$access_pins_to_redact[] = (string) $tool_result['checkout_reset_card']['next_pin'];
+						}
+					}
+
 					// Refresh session ID in case OTP verification rotated the active session.
 					if ( 'verify_identity' === $fn_name && ! empty( $tool_result['success'] ) ) {
 						$session_id = ChatSession::get_session_id();
@@ -776,7 +794,9 @@ class ChatRest {
 						}
 					}
 				
-					ChatSession::add_message( $session_id, 'tool', (string) $tc_msg['content'], $tool_meta );
+					$db_tool_content = (string) $tc_msg['content'];
+					
+					ChatSession::add_message( $session_id, 'tool', $db_tool_content, $tool_meta );
 				}
 			}
 
@@ -809,17 +829,21 @@ class ChatRest {
 				return self::respond( I18n::get_label( 'ai_status_cooling_down' ), $session_id, $is_streaming );
 			}
 
-			// 8b. Save assistant response to history (always close tool turns in history even when UI suppresses duplicate card text).
-			$history_response = '' !== $raw_final_response ? $raw_final_response : ( $card_created ? 'Booking card prepared.' : '' );
-			if ( '' !== $history_response ) {
-				$final_meta = array( 'tool_calls_summary' => $tool_calls_log );
-				if ( '' !== $last_thought ) {
-					$final_meta['thought'] = $last_thought;
+			// 8b. Save assistant response to history (redact any disclosed lockbox PINs before DB/transient persistence).
+			$history_response    = '' !== $raw_final_response ? $raw_final_response : ( $card_created ? 'Booking card prepared.' : '' );
+			$db_history_response = $history_response;
+			$db_last_thought     = $last_thought;
+			$db_tool_calls_log   = $tool_calls_log;
+
+if ( '' !== $db_history_response ) {
+				$final_meta = array( 'tool_calls_summary' => $db_tool_calls_log );
+				if ( '' !== $db_last_thought ) {
+					$final_meta['thought'] = $db_last_thought;
 				}
 				if ( '' !== $last_thought_signature ) {
 					$final_meta['thought_signature'] = $last_thought_signature;
 				}
-				ChatSession::add_message( $session_id, 'assistant', $history_response, $final_meta );
+				ChatSession::add_message( $session_id, 'assistant', $db_history_response, $final_meta );
 			}
 
 			// 9. Generate suggestions.
@@ -846,6 +870,10 @@ class ChatRest {
 
 // 11. Handle SSE streaming if requested.
 			if ( $is_streaming ) {
+				if ( $contains_access_pins && ! \headers_sent() ) {
+					\header( 'Pragma: no-cache' );
+					\header( 'X-Robots-Tag: noindex, nofollow' );
+				}
 				self::stream_response( (string) $final_response, $session_id, $client_tool_calls, $suggestions, $intent, $handoff, $tts_token );
 				self::terminate_sse();
 			}
@@ -862,7 +890,13 @@ class ChatRest {
 				$json_response['tts_token'] = $tts_token;
 			}
 
-			return \rest_ensure_response( $json_response );
+			$rest_response = \rest_ensure_response( $json_response );
+			if ( $contains_access_pins && $rest_response instanceof \WP_REST_Response ) {
+				$rest_response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, private' );
+				$rest_response->header( 'Pragma', 'no-cache' );
+				$rest_response->header( 'X-Robots-Tag', 'noindex, nofollow' );
+			}
+			return $rest_response;
 
 		} catch ( Throwable $e ) {
 			if ( \defined( 'WP_DEBUG_LOG' ) && \WP_DEBUG_LOG ) {

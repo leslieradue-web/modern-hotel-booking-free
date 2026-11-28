@@ -68,6 +68,9 @@ class Deactivator {
 );
 
 		foreach ( $crons as $cron_hook ) {
+			if ( function_exists( 'wp_unschedule_hook' ) ) {
+				wp_unschedule_hook( $cron_hook );
+			}
 			$timestamp = wp_next_scheduled( $cron_hook );
 			if ( $timestamp ) {
 				wp_unschedule_event( $timestamp, $cron_hook );
@@ -96,10 +99,12 @@ if ( function_exists( 'as_unschedule_all_actions' ) ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bulk cleanup during deactivation
 		$wpdb->query(
 			$wpdb->prepare(
-				'DELETE FROM %i WHERE option_name LIKE %s OR option_name LIKE %s',
+				'DELETE FROM %i WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s',
 				$wpdb->options,
 				$wpdb->esc_like( '_transient_mhbo_' ) . '%',
-				$wpdb->esc_like( '_site_transient_mhbo_' ) . '%'
+				$wpdb->esc_like( '_site_transient_mhbo_' ) . '%',
+				$wpdb->esc_like( '_transient_timeout_mhbo_' ) . '%',
+				$wpdb->esc_like( '_site_transient_timeout_mhbo_' ) . '%'
 			)
 		);
 	}

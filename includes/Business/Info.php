@@ -85,7 +85,7 @@ class Info {
 		wp_enqueue_style(
 			'mhbo-admin-business',
 			\MHBO\Core\Plugin::asset_url( 'assets/css/mhbo-admin-business.css' ),
-			array(),
+			array( 'dashicons' ),
 			\MHBO\Core\Plugin::asset_ver( 'assets/css/mhbo-admin-business.css' )
 		);
 
@@ -205,11 +205,17 @@ class Info {
 	 *   revolut_link: string,
 	 *   qr_code_id: int,
 	 *   qr_code_url: string,
-	 *   instructions: string
+	 *   instructions: string,
+	 *   prefill_enabled?: int,
+	 *   prefill_format?: string,
+	 *   reference_prefix?: string,
+	 *   show_in_guest_portal?: int,
+	 *   account_currency?: string,
+	 *   currency_mismatch_mode?: string
 	 * }
 	 */
 	public static function get_revolut_defaults(): array {
-		return array(
+		$defaults = array(
 			'enabled'      => 0,
 			'revolut_name' => '',
 			'revolut_tag'  => '',
@@ -219,6 +225,8 @@ class Info {
 			'qr_code_url'  => '',
 			'instructions' => '',
 		);
+		
+		return $defaults;
 	}
 
 /*
@@ -268,9 +276,9 @@ class Info {
 		return $result;
 	}
 
-	/** @return array{enabled: int, revolut_name: string, revolut_tag: string, revolut_iban: string, revolut_link: string, qr_code_id: int, qr_code_url: string, instructions: string} */
+	/** @return array{enabled: int, revolut_name: string, revolut_tag: string, revolut_iban: string, revolut_link: string, qr_code_id: int, qr_code_url: string, instructions: string, prefill_enabled?: int, prefill_format?: string, reference_prefix?: string, show_in_guest_portal?: int, account_currency?: string, currency_mismatch_mode?: string} */
 	public static function get_revolut(): array {
-		/** @var array{enabled: int, revolut_name: string, revolut_tag: string, revolut_iban: string, revolut_link: string, qr_code_id: int, qr_code_url: string, instructions: string} $result */
+		/** @var array{enabled: int, revolut_name: string, revolut_tag: string, revolut_iban: string, revolut_link: string, qr_code_id: int, qr_code_url: string, instructions: string, prefill_enabled?: int, prefill_format?: string, reference_prefix?: string, show_in_guest_portal?: int, account_currency?: string, currency_mismatch_mode?: string} $result */
 		$result                = wp_parse_args( get_option( self::OPT_REVOLUT, array() ), self::get_revolut_defaults() );
 		$result['qr_code_id']  = absint( $result['qr_code_id'] );
 		$result['qr_code_url'] = self::resolve_media_url( $result['qr_code_id'], (string) $result['qr_code_url'] );
@@ -431,7 +439,7 @@ update_option( self::OPT_COMPANY, $clean_data );
 
 		$clean_data['revolut_iban'] = strtoupper( (string) preg_replace( '/\s+/', '', (string) $clean_data['revolut_iban'] ) );
 
-		update_option( self::OPT_REVOLUT, $clean_data );
+update_option( self::OPT_REVOLUT, $clean_data );
 	}
 
 /*
@@ -883,7 +891,8 @@ update_option( self::OPT_COMPANY, $clean_data );
 					</div>
 				</div>
 			</div>
-		</div>
+
+</div>
 		<?php
 	}
 

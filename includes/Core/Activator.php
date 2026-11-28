@@ -10,6 +10,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Activator {
 
+	public const SCHEMA_REV = 3;
+
 	public static function activate(): void {
 		global $wpdb;
 		$charset_collate = $wpdb->get_charset_collate();
@@ -28,7 +30,7 @@ class Activator {
 			max_adults tinyint(4) NOT NULL DEFAULT 2,
 			max_children tinyint(4) NOT NULL DEFAULT 0,
 			child_age_free_limit tinyint(4) NOT NULL DEFAULT 0,
-			child_rate decimal(19,4) NOT NULL DEFAULT 0.0000,
+			child_rate decimal(19,4) NOT NULL DEFAULT '0.0000',
 			total_rooms mediumint(9) NOT NULL DEFAULT 1,
 			amenities text DEFAULT NULL,
 			image_url varchar(255) DEFAULT NULL,
@@ -363,6 +365,11 @@ if ( class_exists( Cache::class ) ) {
 
 		$overrides_table   = $wpdb->prefix . 'mhbo_calendar_overrides';
 		$overrides_columns = array(
+			'min_stay'              => 'tinyint(4) DEFAULT NULL',
+			'max_stay'              => 'tinyint(4) DEFAULT NULL',
+			'cta'                   => 'tinyint(1) DEFAULT NULL',
+			'ctd'                   => 'tinyint(1) DEFAULT NULL',
+			'note'                  => 'varchar(255) DEFAULT NULL',
 			'early_checkin_fee'     => 'decimal(19,4) DEFAULT NULL',
 			'late_checkout_fee'     => 'decimal(19,4) DEFAULT NULL',
 			'early_checkin_allowed' => 'tinyint(1) DEFAULT NULL',
@@ -452,6 +459,7 @@ self::ensure_table_columns_exist( $bookings_table, $bookings_columns );
 				   AND (balance_payment_amount IS NULL OR balance_payment_amount = 0) 
 				   AND (balance_collected_via IS NULL OR balance_collected_via = '') 
 				   AND (payment_transaction_id IS NULL OR payment_transaction_id = '') 
+				   AND (payment_ledger IS NULL OR payment_ledger = '' OR payment_ledger = '[]') 
 				   AND payment_method = 'arrival' 
 				   AND (payment_received = 1 OR balance_status = 'collected' OR remaining_balance = 0 OR remaining_balance IS NULL)",
 				$bookings_table
@@ -472,6 +480,7 @@ self::ensure_table_columns_exist( $bookings_table, $bookings_columns );
 				   AND total_price > COALESCE(payment_amount, 0) 
 				   AND (balance_collected_via IS NULL OR balance_collected_via = '') 
 				   AND (balance_payment_amount IS NULL OR balance_payment_amount = 0) 
+				   AND (payment_ledger IS NULL OR payment_ledger = '' OR payment_ledger = '[]') 
 				   AND (payment_received = 0 OR payment_received IS NULL)",
 				$bookings_table
 			)
@@ -487,14 +496,8 @@ self::ensure_table_columns_exist( $bookings_table, $bookings_columns );
 		add_option( 'mhbo_max_advance_booking_days', 365 );
 		// Guest CRM Options (v2.6.0) - Disabled by default per 2026 BP
 		add_option( 'mhbo_guest_crm_enabled', 0 );
-		add_option( 'mhbo_crm_vip_spend_threshold', 0 );
-		add_option( 'mhbo_crm_vip_stays_threshold', 3 );
 
-add_option( 'mhbo_gateway_stripe_enabled', 0 );
-		add_option( 'mhbo_gateway_paypal_enabled', 0 );
-		add_option( 'mhbo_gateway_onsite_enabled', 0 );
-		add_option( 'mhbo_stripe_mode', 'test' );
-		add_option( 'mhbo_paypal_mode', 'sandbox' );
+add_option( 'mhbo_gateway_onsite_enabled', 0 );
 
 add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 - requires user opt-in
 		add_option( 'mhbo_save_data_on_uninstall', 1 );
@@ -553,18 +556,18 @@ add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 
 // Register custom capabilities
 		if ( class_exists( Capabilities::class ) ) {
 			Capabilities::init_abilities();
-		}
-		$admin = get_role( 'administrator' );
-		if ( $admin ) {
-			$admin->add_cap( 'mhbo_process_payments' );
+			update_option( 'mhbo_caps_version', Capabilities::CAPS_VERSION, true );
 		}
 
 		update_option( 'mhbo_version', MHBO_VERSION );
 		update_option( 'mhbo_db_version', MHBO_VERSION );
-		update_option( 'mhbo_schema_rev', 2 );
+		update_option( 'mhbo_schema_rev', self::SCHEMA_REV );
 
 		$current_tier = class_exists( 'MHBO\Core\Tier' ) ? \MHBO\Core\Tier::get_package_tier() : ( defined( 'MHBO_PRODUCT_TIER' ) ? MHBO_PRODUCT_TIER : 'free' );
 		update_option( 'mhbo_installed_tier', $current_tier );
+		if ( 'pro' !== $current_tier && function_exists( 'get_role' ) && get_role( 'mhbo_ai_guest' ) && function_exists( 'remove_role' ) ) {
+			remove_role( 'mhbo_ai_guest' );
+		}
 
 		// Ensure updated_at column exists for timestamps and sync conflict detection.
 		self::add_bookings_updated_at_column();
@@ -634,19 +637,8 @@ add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 
 	 */
 	private static function migrate_ical_feeds_to_connections(): void {
 		global $wpdb;
-		$db_name = defined( 'DB_NAME' ) ? (string) DB_NAME : (string) ( $wpdb->dbname ?? '' );
 
-		// 2026 BP: MySQL-only existence check via information_schema (no sqlite_master).
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema migration
-		$old_exists = $wpdb->get_var(
-			$wpdb->prepare(
-				'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s LIMIT 1',
-				$db_name,
-				"{$wpdb->prefix}mhbo_ical_feeds"
-			) 
-		);
-
-		if ( ! $old_exists ) {
+		if ( ! class_exists( Cache::class ) || ! Cache::table_exists( "{$wpdb->prefix}mhbo_ical_feeds" ) ) {
 			return;
 		}
 
@@ -690,10 +682,15 @@ add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 
 	private static function add_bookings_updated_at_column(): void {
 		global $wpdb;
 		$bookings_table = $wpdb->prefix . 'mhbo_bookings';
-		$db_name        = defined( 'DB_NAME' ) ? (string) DB_NAME : (string) ( $wpdb->dbname ?? '' );
+
+		if ( ! class_exists( Cache::class ) || ! Cache::table_exists( $bookings_table ) ) {
+			return;
+		}
+
+		$db_name = defined( 'DB_NAME' ) ? (string) DB_NAME : (string) ( $wpdb->dbname ?? '' );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema introspection
-		$has_updated_at = $wpdb->get_var(
+		$has_updated_at = (int) $wpdb->get_var(
 			$wpdb->prepare(
 				'SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND COLUMN_NAME = %s',
 				$db_name,
@@ -702,7 +699,22 @@ add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 
 			)
 		);
 
-		if ( ! (int) $has_updated_at ) {
+		if ( 0 === $has_updated_at ) {
+			// Fallback for environments where DB_NAME != TABLE_SCHEMA (e.g. SQLite Playground).
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema introspection fallback
+			$col_rows = $wpdb->get_results( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $bookings_table ) );
+			if ( is_array( $col_rows ) ) {
+				foreach ( $col_rows as $col_row ) {
+					$field = is_object( $col_row ) ? (string) ( $col_row->Field ?? '' ) : (string) ( $col_row['Field'] ?? '' );
+					if ( 'updated_at' === strtolower( $field ) ) {
+						$has_updated_at = 1;
+						break;
+					}
+				}
+			}
+		}
+
+		if ( 0 === $has_updated_at ) {
 			// phpcs:disable WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- DDL via %i identifier placeholder
 			$wpdb->query(
 				$wpdb->prepare(
@@ -1101,9 +1113,16 @@ $table_signatures = array();
 				'mhbo_ical_scheduled_sync_single',
 				'mhbo_send_balance_link',
 				'mhbo_webhook_deliver',
+				'mhbo_access_hourly_sweep',
+				'mhbo_access_dispatch_pin',
+				'mhbo_access_dispatch_checkout_reset',
+				'mhbo_access_retry_provision',
 				'check_updates-modern-hotel-booking-pro',
 			);
 			foreach ( $pro_crons as $hook ) {
+				if ( function_exists( 'wp_unschedule_hook' ) ) {
+					wp_unschedule_hook( $hook );
+				}
 				if ( function_exists( 'wp_clear_scheduled_hook' ) ) {
 					wp_clear_scheduled_hook( $hook );
 				}
@@ -1112,6 +1131,10 @@ $table_signatures = array();
 				\as_unschedule_all_actions( 'mhbo_analytics_nightly_rollup' );
 				\as_unschedule_all_actions( 'mhbo_ical_sync_async' );
 				\as_unschedule_all_actions( 'mhbo_send_balance_link' );
+				\as_unschedule_all_actions( 'mhbo_access_hourly_sweep' );
+				\as_unschedule_all_actions( 'mhbo_access_dispatch_pin' );
+				\as_unschedule_all_actions( 'mhbo_access_dispatch_checkout_reset' );
+				\as_unschedule_all_actions( 'mhbo_access_retry_provision' );
 			}
 		}
 

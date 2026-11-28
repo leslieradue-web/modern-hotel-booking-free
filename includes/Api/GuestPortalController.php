@@ -1126,7 +1126,8 @@ class GuestPortalController extends WP_REST_Controller {
 		$req_token     = sanitize_text_field( (string) $request->get_param( 'token' ) );
 		$is_token_auth = ( '' !== $req_token && '' !== (string) ( $booking->booking_token ?? '' ) && hash_equals( (string) $booking->booking_token, $req_token ) );
 
-		// Balance link URL if balance due (read-only lookup on GET; new tokens are minted via POST /portal/balance-link)
+		// Balance link URL if balance due AND [mhbo_balance_payment] page is active (read-only on GET; tokens minted via POST /portal/balance-link)
+		$balance_page_active = false;
 		$balance_payment_url = '';
 
 // Extras breakdown
@@ -1371,7 +1372,10 @@ class GuestPortalController extends WP_REST_Controller {
 		$wifi_password    = $is_wifi_eligible ? sanitize_text_field( (string) get_option( 'mhbo_hotel_wifi_password', '' ) ) : '';
 		$guest_guide      = $is_wifi_eligible ? wp_kses_post( (string) get_option( 'mhbo_hotel_guest_instructions', '' ) ) : '';
 
-		// 7. Formal Tax Invoice Download URL (Starter & Pro)
+		// 6b. Self Check-In & Key Lockbox Access PIN (Pro, 100% opt-in, JIT & payment gated)
+		$access_control = null;
+
+// 7. Formal Tax Invoice Download URL (Starter & Pro)
 		$invoice_url = '';
 
 // 8. Communication Log History (Pro & GDPR Audited)
@@ -1514,17 +1518,18 @@ class GuestPortalController extends WP_REST_Controller {
 		$is_balance_payable_status = ! in_array( (string) $booking->status, array( 'cancelled', 'refunded', 'pending_payment' ), true );
 		$group_balance_payment_url = '';
 		$room_balance_payment_url  = '';
-		if ( $is_balance_payable_status && '' !== $balance_payment_url ) {
+		if ( $is_balance_payable_status && $balance_page_active && '' !== $balance_payment_url ) {
 			$room_balance_payment_url = add_query_arg( 'pay_scope', 'room', $balance_payment_url );
 			if ( ! $group_is_paid ) {
 				$group_balance_payment_url = add_query_arg( 'pay_scope', 'group', $balance_payment_url );
 			}
-		} elseif ( $is_balance_payable_status && $is_group_booking && ! $group_is_paid ) {
+		} elseif ( $is_balance_payable_status && $balance_page_active && $is_group_booking && ! $group_is_paid ) {
 			
 		}
 
 		$can_pay_balance       = false;
 		$group_can_pay_balance = false;
+		$revolut_payment       = null;
 
 $attractions = array();
 
@@ -1613,6 +1618,7 @@ $attractions = array();
 			'wifi_ssid'                    => $wifi_ssid,
 			'wifi_password'                => $wifi_password,
 			'guest_guide'                  => $guest_guide,
+			'access_control'               => $access_control,
 			'invoice_url'                  => $invoice_url,
 			'email_history'                => $email_history,
 			'deposit_amount'               => $deposit_amount,
@@ -1648,10 +1654,22 @@ $attractions = array();
 			'room_balance_payment_url'     => $room_balance_payment_url,
 			'can_pay_balance'              => $can_pay_balance,
 			'group_can_pay_balance'        => $group_can_pay_balance,
+			'revolut_payment'              => $revolut_payment,
 			'attractions'                  => $attractions,
 		);
 
-		return new WP_REST_Response( array( 'success' => true, 'booking' => $response_data ), 200 );
+		$response     = new WP_REST_Response( array( 'success' => true, 'booking' => $response_data ), 200 );
+		$has_live_pin = is_array( $access_control ) && (
+			! empty( $access_control['rooms'] )
+			|| ! empty( $access_control['checkout_reset_card']['next_pin'] )
+		);
+		if ( $has_live_pin || '' !== $wifi_password ) {
+			$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, private' );
+			$response->header( 'Pragma', 'no-cache' );
+			$response->header( 'X-Robots-Tag', 'noindex, nofollow' );
+		}
+
+		return $response;
 	}
 
 	/**

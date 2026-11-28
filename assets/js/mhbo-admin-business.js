@@ -57,10 +57,14 @@
 				}
 
 				if ( preview ) {
-					preview.innerHTML =
-						'<img src="' +
-						encodeURI( attachment.url ) +
-						'" style="max-width:150px;height:auto;margin-top:10px;" alt="">';
+					preview.textContent = '';
+					const img = document.createElement( 'img' );
+					img.src = attachment.url;
+					img.alt = '';
+					img.style.maxWidth = '150px';
+					img.style.height = 'auto';
+					img.style.marginTop = '10px';
+					preview.appendChild( img );
 				}
 			} );
 

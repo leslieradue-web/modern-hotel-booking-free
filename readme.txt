@@ -3,26 +3,27 @@ Contributors: leslierad
 Donate link: https://modernhotelwp.com/
 Tags: hotel booking, vacation rental, booking engine, bed and breakfast, accommodation
 Requires at least: 6.6
-Tested up to: 7.1
-Stable tag: 3.0.4
+Tested up to: 7.2
+Stable tag: 3.0.5
 Requires PHP: 8.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Direct hotel booking engine and availability calendar for vacation rentals, B&Bs and boutique hotels. Fast PMS, guest portal and offline payments.
+WordPress hotel booking plugin with live calendar, WhatsApp, Revolut QR/IBAN, Stripe, PayPal (no WooCommerce), 16 languages, GDPR ready.
 
 == Description ==
 
-[✨ Live Preview](https://wordpress.org/plugins/modern-hotel-booking/?preview=1) | [🎬 Video Tour](https://www.youtube.com/watch?v=yaQdFey--68) | [Official Website](https://modernhotelwp.com/) | [Free Support Forum](https://wordpress.org/support/plugin/modern-hotel-booking/) | [WordPress 7.1 Ready](https://wordpress.org/)
+[✨ Live Preview](https://wordpress.org/plugins/modern-hotel-booking/?preview=1) | [🎬 Video Tour](https://www.youtube.com/watch?v=yaQdFey--68) | [Official Website](https://modernhotelwp.com/) | [Free Support Forum](https://wordpress.org/support/plugin/modern-hotel-booking/) | [WordPress 7.2 Ready](https://wordpress.org/)
 
-Stop losing 15% to 25% of your accommodation revenue to third-party travel agent commissions and high booking fees.
+Accept direct room reservations on your own WordPress site with native card checkout, instant WhatsApp inquiries, and European bank or Revolut transfers—without bloated e-commerce carts or mandatory monthly software subscriptions.
 
-**Modern Hotel Booking** is an ultra-fast, self-hosted **hotel booking plugin, direct booking engine, availability calendar and property management system (PMS)** built for independent bed and breakfasts, vacation rentals, boutique hotels, guesthouses, inns, cottages and serviced apartments.
+**Modern Hotel Booking** is a fast, self-hosted **WordPress hotel booking plugin, direct reservation engine, availability calendar, and property management system (PMS)** built by an active coastal property owner for independent bed and breakfasts, vacation rentals, boutique hotels, guesthouses, cottages, and serviced apartments.
 
-* ⚡ **~70% Smaller HTML Payload** — 100% Zero-jQuery Vanilla JS & React engine for instant page loading.
-* 📱 **Mobile-First Accessibility** — WCAG 2.2 AA touch targets (44×44px) so guests book effortlessly on any phone.
-* 🎨 **Theme-Native Styling** — Signature Midnight Navy & Champagne Gold palette or automatic block theme matching.
-* 🔒 **100% Self-Hosted & Commission-Free** — Full data sovereignty with zero transaction fees and no third-party lock-in.
+* 💳 **Native Credit Cards, Revolut QR & IBAN (No WooCommerce)** — Free Revolut QR & IBAN bank transfers out of the box, plus native Stripe (cards, Apple Pay, Google Pay), PayPal, and Braintree in Starter without WooCommerce cart bloat.
+* 💬 **Built-In WhatsApp Booking Button** — Let mobile guests tap `[mhbo_whatsapp]` to send room-specific inquiries in Free Core forever.
+* 🌍 **16 Languages & GDPR / Complianz Ready** — Ships with 15 compiled translations, WPML/Polylang compatibility, local DB storage, self-hosted fonts, and Pro Complianz Auto-Sync.
+* ⚡ **Vanilla JS Speed & Mobile Accessibility** — Zero-jQuery frontend with WCAG 2.2 AA touch targets (44×44px) for rapid mobile checkout.
+* 🔒 **100% Self-Hosted Data Ownership** — All bookings, folios, and guest profiles stay inside your own WordPress MySQL database.
 
 > ★★★★★ *"The plug-in does everything needed for my B&B."* — **@georger1970** (Verified WordPress.org Review)
 
@@ -32,13 +33,13 @@ Stop losing 15% to 25% of your accommodation revenue to third-party travel agent
 
 Experience the direct booking engine, room availability calendar, and guest checkout in real time before installing:
 
-➜ **[Launch the WordPress.org Live Preview](https://wordpress.org/plugins/modern-hotel-booking/?preview=1)** — Instant interactive browser demo running on WordPress Playground with pre-seeded luxury rooms and live date selection.
+➜ **[Launch the WordPress.org Live Preview](https://wordpress.org/plugins/modern-hotel-booking/?preview=1)** — Instant interactive browser demo running on WordPress Playground with pre-seeded rooms and live date selection.
 
 ---
 
-### 🎬 Official Plugin Tour & 0% Commission Walkthrough (3 Mins)
+### 🎬 Official Plugin Tour & Setup Walkthrough (3 Mins)
 
-Watch a complete tour of Modern Hotel Booking in action — from direct guest reservations and availability calendars to front-desk PMS management:
+Watch a complete tour of Modern Hotel Booking in action — from direct guest reservations, card checkout, and availability calendars to front-desk PMS management:
 
 [youtube https://www.youtube.com/watch?v=yaQdFey--68]
 
@@ -54,7 +55,7 @@ Modern Hotel Booking uses **Front-Heavy Progressive Hydration**:
 
 * Renders an immediate 4-month availability window in lightweight HTML for instant First Contentful Paint.
 * Preloads future dates up to 2 years out in the background during idle browser moments (`requestIdleCallback`).
-* With **0 KB of jQuery**, the calendar responds instantly to taps, cutting checkout bounce rates and boosting direct reservations.
+* With zero jQuery dependencies, the calendar responds instantly to taps, reducing mobile drop-off and increasing direct reservations.
 
 ---
 
@@ -63,11 +64,11 @@ Modern Hotel Booking uses **Front-Heavy Progressive Hydration**:
 * 📅 **Accommodation Search** — `[mhbo_booking_form]` (Block: `Booking Form`) — Full search for main reservations pages and homepages.
 * 🗓️ **Direct Room Availability** — `[mhbo_room_calendar room_id="1"]` (Block: `Room Calendar`) — Live availability on individual room or villa pages.
 * 🛏️ **Room Showcase Grid** — `[mhbo_rooms]` — Responsive catalog grid of rooms, suites, and vacation rentals.
-* 🔑 **Guest Self-Service Portal** — `[mhbo_guest_portal]` — Hub for guests to view, print, or modify reservations.
-* 🤖 **Virtual AI Concierge** — `[mhbo_ai_concierge]` (Block: `AI Chat Widget`) — Sitewide drawer or contact page chat assistant.
-* 💬 **WhatsApp Inquiries** — `[mhbo_whatsapp]` (Block: `WhatsApp Button`) — Quick click-to-chat inquiry button.
-* 🏦 **Bank Wire Details** — `[mhbo_banking_details]` (Block: `Banking Details`) — Bank wire instructions for confirmation pages.
+* 💬 **WhatsApp Inquiries** — `[mhbo_whatsapp]` (Block: `WhatsApp Button`) — Quick click-to-chat inquiry button with stay context.
 * 💳 **Revolut Pay QR & Link** — `[mhbo_revolut_details]` (Block: `Revolut Details`) — Direct payment link and QR code.
+* 🏦 **Bank Wire Details** — `[mhbo_banking_details]` (Block: `Banking Details`) — Bank wire instructions (IBAN/BIC) for confirmation pages.
+* 🔑 **Guest Self-Service Portal** — `[mhbo_guest_portal]` — Hub for guests to view, print, or modify reservations.
+* 🤖 **Optional AI Receptionist** — `[mhbo_ai_concierge]` (Block: `AI Chat Widget`) — Optional sitewide drawer or contact page Q&A assistant.
 * 🏢 **Company Profile** — `[mhbo_company_info]` (Block: `Company Info`) — Embed property address, phone, and contact details.
 * 🪪 **Hotel Business Card** — `[mhbo_business_card]` (Block: `Business Card`) — Summary card for sidebars and about pages.
 * 🏷️ **Payment Methods** — `[mhbo_payment_methods]` — Display accepted offline payment options.
@@ -76,36 +77,37 @@ Modern Hotel Booking uses **Front-Heavy Progressive Hydration**:
 
 ### Feature Comparison: Free vs. Commercial Editions
 
-Every core feature needed to accept direct bookings and run your property is **100% free on WordPress.org** — with zero booking caps, no expiration timers, and no forced account signups.
+Every core feature needed to accept direct bookings and run your property is **100% free on WordPress.org** — with unlimited rooms, no expiration timers, and no forced account signups.
 
 **Included in the Free Edition (WordPress.org):**
 
-* ✔ **Direct Bookings** — 100% commission-free direct booking engine with unlimited room types and physical units.
-* ✔ **Progressive Calendar** — 0 KB jQuery availability calendar with smooth slide-out checkout drawer.
-* ✔ **Offline Payments** — Pay on Arrival, Bank Wire Transfer (IBAN/BIC), Revolut Pay, and WhatsApp reservations.
+* ✔ **Direct Booking Engine & Unlimited Rooms** — Manage unlimited room types and physical units on your own site with no booking fees.
+* ✔ **Progressive Calendar** — Zero-jQuery availability calendar with split-triangle changeover dates and smooth slide-out checkout drawer.
+* ✔ **WhatsApp, Revolut QR & IBAN Payments** — Built-in `[mhbo_whatsapp]` booking button, SEPA Bank Wire (IBAN/BIC), Revolut Pay QR, and Pay on Arrival.
+* ✔ **16 Languages & Multilingual Ready** — 15 compiled translations plus native WPML, Polylang, qTranslate-XT, and Bogo compatibility.
+* ✔ **GDPR Ready & Passive Complianz** — Local DB storage, self-hosted fonts, and passive Complianz & WP Consent API whitelisting.
 * ✔ **Guest Self-Service Portal** — Passwordless lookup, stay countdown, USALI billing ledger, and printable travel vouchers.
 * ✔ **Email Health Inspector** — Live 4-tile diagnostic grid checking SMTP mailer, sender domain, SPF, and DMARC records.
-* ✔ **Front-Desk Manual PMS** — 2-column reservation workstation with repeat guest CRM auto-fill and quick cashiering.
-* ✔ **Guest CRM Directory** — React DataViews guest profiles with slide-out dossier drawers and stay histories.
-* ✔ **AI Concierge Core** — 10 WordPress 7.1 abilities, Model Context Protocol (MCP) server, and 30 req/hr capacity.
-* ✔ **Content Integration** — 8 native Gutenberg blocks, 11 shortcodes, 3 Elementor widgets, and 15 native translations.
+* ✔ **Front-Desk Manual PMS & Guest CRM** — 2-column reservation workstation, React DataViews guest CRM dossiers, and quick cashiering.
+* ✔ **Optional AI Receptionist** — Built-in assistant with WordPress 7.2 abilities (30 req/hr) plus 8 Gutenberg blocks and 11 shortcodes.
 
 **Added in Modern Hotel Booking Starter:**
 
-* ➜ **Online Payment Gateways** — Stripe Elements (Cards, Apple Pay, Google Pay, 3DS2), PayPal Smart Buttons, and Braintree Drop-in.
-* ➜ **Dynamic Invoicing & Taxes** — PDF/HTML guest tax invoices, VAT inclusive vs Sales Tax exclusive, and split lodging/extras rates.
-* ➜ **Child Pricing & Buffers** — Age-tiered pricing (ages 1 to 17) and same-day turnover buffers.
-* ➜ **Expanded AI Concierge** — Doubled capacity (60 req/hr) and voice features.
+* ➜ **Native Online Payments (No WooCommerce)** — Stripe Elements (Cards, Apple Pay, Google Pay, 3DS2), PayPal Smart Buttons, and Braintree Drop-in.
+* ➜ **Dynamic Invoicing & Split Taxes** — PDF/HTML guest tax invoices, VAT inclusive vs Sales Tax exclusive, and split lodging/extras tax IDs.
+* ➜ **Child Pricing & Turnover Buffers** — Age-tiered children pricing (ages 1 to 17) and same-day turnaround protection.
+* ➜ **Expanded Optional AI Receptionist** — Doubled capacity (60 req/hr) and voice features.
 
 **Added in Modern Hotel Booking Pro:**
 
-* 🚀 **Automated 2-Way iCal Sync** — Two-way availability sync with external travel channels and personal calendars.
-* 🚀 **Deposits & Balance Links** — Upfront deposit collection and automated scheduled balance payment links.
-* 🚀 **Front-Desk Tablet Kiosk** — Fullscreen operational workstation with live interactive Gantt tape chart.
+* 🚀 **Automated 2-Way iCal Sync** — Bidirectional sync with Airbnb, VRBO, Expedia, Google Calendar and other popular online booking platforms.
+* 🚀 **Smart Access & Stay Timing** — Opt-in lockbox/smart-lock PINs, early/late check-in turnaround buffers and pre-filled `revolut.me` links.
+* 🚀 **Front-Desk Tablet Kiosk** — Fullscreen operational workstation with live interactive Gantt tape chart and 4-tier staff role controls.
+* 🚀 **Deposits & Automated Balance Links** — Upfront partial deposit collection and automated scheduled balance payment links.
+* 🚀 **Full GDPR & Complianz Auto-Sync** — Automated Complianz sync, translated consent checkboxes, and scheduled daily PII retention cleanup.
 * 🚀 **Group Stays & Housekeeping** — Multi-room group bookings with split folios and daily housekeeping turnover manifests.
-* 🚀 **Dynamic Yield Pricing** — Seasonal pricing schedules, interactive visual calendar override editor, and weekend multipliers.
-* 🚀 **Marketing & Analytics** — Automated post-stay review requests, email marketing, and STR revenue analytics (ADR, RevPAR).
-* 🚀 **AI Concierge Pro** — 17 hospitality abilities, Google Hotel Center XML feeds, and ElevenLabs neural voice.
+* 🚀 **Dynamic Yield Pricing & Analytics** — 5-tier seasonal pricing schedules, 400-day bulk override editor, STR analytics (ADR, RevPAR) and post-stay review emails.
+* 🚀 **Multi-Site Agency Licensing** — Business Pro covers 5 client or property websites with full Pro automation.
 
 ---
 
@@ -149,10 +151,10 @@ Every core feature needed to accept direct bookings and run your property is **1
 * **1-Click Test Email Probe** — Send a live test email directly from settings to verify inbox delivery before launching.
 * **14 Transactional Email Templates** — Automated lifecycle notifications with dynamic merge tags, theme override support, admin BCC financial archiving, and multi-language support.
 
-#### 7. 🤖 Optional 24/7 AI Guest Concierge & WordPress 7.1 Abilities
+#### 7. 🤖 Optional 24/7 AI Guest Concierge & WordPress 7.2 Abilities
 * **Virtual Front-Desk Assistant** — Chat assistant answering guest questions about live room availability, nightly rates, check-in policies, amenities, and recommendations.
 * **Connect Your Own AI Key** — Use your own API key from Google Gemini (including free-tier keys), OpenAI, Anthropic, OpenRouter, or the native WordPress 7.0+ AI Connector.
-* **10 WordPress 7.1 Hospitality Abilities** — Registers 10 schema-validated abilities (availability, rooms, pricing), exposes an MCP server, generates `llms.txt` manifests, and supports voice dictation.
+* **10 WordPress 7.2 Hospitality Abilities** — Registers 10 schema-validated abilities (availability, rooms, pricing), exposes an MCP server, generates `llms.txt` manifests, and supports voice dictation.
 
 #### 8. 🧩 Native Blocks, Shortcodes & Page Builders
 * **8 Native Gutenberg Blocks** — Search "Hotel" in the Block Inserter: Booking Form, Room Availability Calendar, Company Info, WhatsApp Button, Banking Details, Revolut Pay Details, Business Card, and AI Chat Widget.
@@ -206,6 +208,7 @@ Modern Hotel Booking is self-hosted. By default, **no guest booking data is sent
 4. **Online Payments (Optional — Starter & Pro Only)**: Processes card payments via Stripe, PayPal, or Braintree directly tokenized by gateway libraries. [Stripe Privacy](https://stripe.com/privacy) | [PayPal Privacy](https://www.paypal.com/privacy).
 5. **External iCal Feeds (Optional — Pro Only)**: Fetches external `.ics` calendar feeds configured by the admin to sync room availability.
 6. **License Verification (Starter & Pro Only)**: Validates licenses and checks updates via [modernhotelwp.com](https://modernhotelwp.com/) in commercial releases only. [Privacy Policy](https://modernhotelwp.com/privacy-policy/).
+7. **Smart Lock APIs (Pro Only; Opt-In)**: Seam, Nuki, TTLock, Igloohome or Tedee only when enabled.
 
 ---
 
@@ -321,7 +324,7 @@ Yes. The Free edition on WordPress.org is a complete, working reservation system
 * 2-column front-desk manual reservation workstation with repeat guest auto-fill
 * Live Email Delivery Health Inspector (SMTP, SPF, DMARC) with 14 notification templates
 * 8 native Gutenberg blocks, 11 universal shortcodes, and 3 Elementor widgets
-* AI Concierge Core with 10 WordPress 7.1 abilities and MCP server
+* AI Concierge Core with 10 WordPress 7.2 abilities and MCP server
 
 **Starter Edition (Commercial Entry):**
 
@@ -335,6 +338,7 @@ Yes. The Free edition on WordPress.org is a complete, working reservation system
 
 * All Starter features plus **Automated 2-Way iCal Calendar Sync** (RFC 5545 channel synchronization)
 * Upfront deposit collection and automated scheduled balance payment links
+* Opt-in key lockbox & smart lock self check-in PINs (Seam, Nuki, TTLock, Igloohome, Tedee), early/late check-in turnaround buffers, and pre-filled `revolut.me` links
 * Fullscreen Front-Desk Tablet Kiosk workstation with live interactive Gantt tape chart
 * Multi-room group reservations with sibling room linking and split folios
 * Daily housekeeping turnover manifests with 1-tap room status toggles
@@ -379,7 +383,7 @@ All booking and guest data is stored locally in your WordPress database. The plu
 4. **Main Hotel Booking Calendar & FullCalendar Hover Popover (GIF)** — Month-grid operational calendar showing multi-room bookings, occupancy status, and an interactive event hover popover displaying stay details, folio totals, and a direct Guest CRM link.
 5. **Guest CRM Directory & Slide-Out Profile Drawer (GIF)** — Powered by native WordPress React DataViews; clicking any guest opens their dossier with Lifetime Spend, stay history timeline, ratings, and staff notes.
 6. **Email Delivery Health Inspector & DNS Diagnostic Probe (GIF)** — Live 4-tile diagnostic grid inspecting SMTP mailer transport, sender domain alignment, SPF DNS records, and DMARC policies with a 1-click test email probe.
-7. **24/7 AI Hotel Concierge with WordPress 7.1 Abilities API (GIF)** — Floating glassmorphic chat widget answering visitor questions in real time using live availability tools and interactive room rate cards.
+7. **24/7 AI Hotel Concierge with WordPress 7.2 Abilities API (GIF)** — Floating glassmorphic chat widget answering visitor questions in real time using live availability tools and interactive room rate cards.
 8. **Executive Hotel Command Center & Live Occupancy Pulse** — Unified operational dashboard with circular Occupancy Pulse gauge, front-desk KPI micro-grid, and quick operational command cards.
 9. **Granular Hospitality Staff Roles & Permission Boundaries** — Built-in operational roles (Hotel Manager, Front Desk Staff, Housekeeping Staff) with a dedicated capability boundary overview.
 10. **Accommodation Showcase & Responsive Room Rates Grid** — Responsive 3-column guest room showcase (`[mhbo_rooms]`) with amenity badges, guest capacity tags, photo galleries, and nightly rates.
@@ -389,6 +393,13 @@ All booking and guest data is stored locally in your WordPress database. The plu
 14. **Quick Start Setup Guide & Live Setup Status Meter** — Onboarding banner at the top of Settings > General tracking Room Types, Physical Rooms, Business Info, and Booking Page readiness, with a 4-step action grid.
 
 == Changelog ==
+
+= 3.0.5 =
+* **Compatibility**: Verified full compatibility with WordPress 7.2 (Abilities API input/output schema validation, native inline SVG admin menu icon, and REST CORS method filtering) and PHP 8.6 (verified across PHP 8.2, 8.4, 8.5, and 8.6).
+* **Abilities API & MCP**: Added top-level `default` input schemas across all zero/optional-argument read-only abilities, `integer|string` union typing for room/booking ID parameters, complete `output_schema` coverage across all 17 abilities, deterministic JSON `{}` serialization via `wp_prepare_json_value_for_client()` / `wp_prepare_json_schema_for_client()`, and scoped `rest_allowed_cors_methods` filtering on MCP routes.
+* **Admin UI**: Registered a private WordPress 7.2 Icons API inline SVG (`mhbo-admin/hotel`, 1.5px stroke style with Forced-Colors support) for the top-level admin sidebar menu with automatic `svg-painter.js` base64 SVG fallback on WordPress 6.6–7.1.
+* **Block & REST Hardening**: Added `blocks/ai-concierge/index.asset.php`, IIFE scope isolation, and `wp_set_script_translations()` for WordPress 7.2 no-concatenation block script loading, and cleanly excluded Pro-only `/bookings` REST routes from Free and Starter builds.
+* **Fix**: Guarded Pro-only idempotency key pruning inside the daily maintenance cron hook (`mhbo_daily_maintenance`) to prevent errors in Free and Starter editions.
 
 = 3.0.4 =
 * **Performance**: Rebuilt the Guest CRM DataViews admin interface (`build/admin/dataviews.js`) on native WordPress Core components (`wp-element` and `wp-components`), eliminating bundled duplicate component/UI frameworks (~98% JS bundle reduction) and removing Webpack bundle-size warnings across WordPress 6.6–7.1.
@@ -411,11 +422,7 @@ All booking and guest data is stored locally in your WordPress database. The plu
 * **Improved**: WordPress.org catalog documentation and parser compliance optimizations.
 * **Improved**: Embedded tutorial and getting started video walkthrough references.
 
-= 3.0.1 =
-* **Fix**: Admin notification email settings in Free & Starter editions.
-* **Improved**: Upgraded FullCalendar engine to v7.1.4 with scoped `mhbo-` asset handles.
-
 == Upgrade Notice ==
 
-= 3.0.4 =
-Major v3.0.4 release: ~98% smaller Guest CRM DataViews assets, modular PSR-4 refactor, USALI folio/analytics/AI pricing parity, per-booking variable tax locks, and least-privilege hospitality role boundaries.
+= 3.0.5 =
+WordPress 7.2 & PHP 8.6 readiness release: full Abilities API & MCP schema hardening, native WP 7.2 inline SVG admin menu icon with WP 6.6–7.1 fallback, and Free/Starter daily cron fix.

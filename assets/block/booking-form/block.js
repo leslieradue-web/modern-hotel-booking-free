@@ -104,9 +104,24 @@
 					el(
 						'div',
 						{ className: 'mhbo-preview-info-overlay' },
-						el( 'span', {
-							className: 'dashicons dashicons-building',
-						} ),
+						el(
+							'svg',
+							{
+								className: 'mhbo-preview-icon',
+								width: 14,
+								height: 14,
+								viewBox: '0 0 24 24',
+								fill: 'none',
+								stroke: 'currentColor',
+								strokeWidth: 2,
+								strokeLinecap: 'round',
+								strokeLinejoin: 'round',
+								'aria-hidden': 'true',
+							},
+							el( 'path', {
+								d: 'M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M9 7h2m4 0h2m-8 4h2m4 0h2m-5 10v-4a1 1 0 0 1 1-1h0a1 1 0 0 1 1 1v4',
+							} )
+						),
 						el(
 							'span',
 							{},
@@ -148,6 +163,8 @@
 								'Leave as 0 to show the general search form.',
 								'modern-hotel-booking'
 							),
+							__next40pxDefaultSize: true,
+							__nextHasNoMarginBottom: true,
 						} ),
 						el( ToggleControl, {
 							label: wp.i18n.__(
@@ -158,6 +175,7 @@
 							onChange( val ) {
 								props.setAttributes( { showTitle: val } );
 							},
+							__nextHasNoMarginBottom: true,
 						} ),
 						el( ToggleControl, {
 							label: wp.i18n.__(
@@ -168,6 +186,7 @@
 							onChange( val ) {
 								props.setAttributes( { showBadge: val } );
 							},
+							__nextHasNoMarginBottom: true,
 						} )
 					)
 				)

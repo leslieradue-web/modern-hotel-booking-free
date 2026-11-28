@@ -35,6 +35,14 @@ class Menu {
 	private const FULLCALENDAR_SCRIPT_HANDLE = 'mhbo-fullcalendar-classic-theme';
 	private const FULLCALENDAR_STYLE_HANDLE  = 'mhbo-fullcalendar-classic-palette';
 
+	/**
+	 * WordPress 7.2+ Icons API identifiers and SVG icon markup for the top-level admin menu.
+	 */
+	private const ADMIN_ICON_COLLECTION        = 'mhbo-admin';
+	private const ADMIN_ICON_NAME              = 'mhbo-admin/hotel';
+	private const ADMIN_ICON_SVG               = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" style="fill: none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.75 19.25h14.5M6.25 19.25V5.75a1 1 0 0 1 1-1h9.5a1 1 0 0 1 1 1v13.5M10.25 19.25v-3.5a.75.75 0 0 1 .75-.75h2a.75.75 0 0 1 .75.75v3.5M9.25 8.25h1.5M13.25 8.25h1.5M9.25 11.75h1.5M13.25 11.75h1.5"/></svg>';
+	private const ADMIN_ICON_FALLBACK_DATA_URI = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iYmxhY2siPjxwYXRoIGQ9Ik00IDIxaDE2di0yaC0xVjRhMSAxIDAgMCAwLTEtMUg2YTEgMSAwIDAgMC0xIDF2MTVINHYyWm0zLTJWNWgxMHYxNGgtM3YtNGgtNHY0SDdabTItMTFoMlY3SDl2MVptNCAwaDJWN2gtMnYxWm0tNCAzaDJ2LTFIOXYxWm00IDBoMnYtMWgtMnYxWm0tNCAzaDJ2LTFIOXYxWm00IDBoMnYtMWgtMnYxWiIvPjwvc3ZnPg==';
+
 	public function init(): void {
 		add_action( 'admin_menu', array( $this, 'add_plugin_admin_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
@@ -195,7 +203,7 @@ public function add_dashboard_widgets(): void {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Screen tab routing check
 		$current_tab   = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
 		$admin_css_ver = \MHBO\Core\Plugin::asset_ver( 'assets/css/mhbo-admin.css' );
-		wp_enqueue_style( 'mhbo-admin-css', \MHBO\Core\Plugin::asset_url( 'assets/css/mhbo-admin.css' ), array(), $admin_css_ver );
+		wp_enqueue_style( 'mhbo-admin-css', \MHBO\Core\Plugin::asset_url( 'assets/css/mhbo-admin.css' ), array( 'dashicons' ), $admin_css_ver );
 		wp_enqueue_script(
 			'mhbo-admin-js',
 			\MHBO\Core\Plugin::asset_url( 'assets/js/mhbo-admin.js' ),
@@ -238,7 +246,7 @@ public function add_dashboard_widgets(): void {
 					wp_enqueue_style(
 						'mhbo-dataviews-css',
 						MHBO_PLUGIN_URL . 'build/admin/style-dataviews.css',
-						array( 'wp-components' ),
+						array( 'wp-components', 'dashicons' ),
 						$asset_file['version']
 					);
 					wp_style_add_data( 'mhbo-dataviews-css', 'rtl', 'replace' );
@@ -266,7 +274,7 @@ public function add_dashboard_widgets(): void {
 			$bookings_css_ver = \MHBO\Core\Plugin::asset_ver( 'assets/css/mhbo-admin.css' );
 			$bookings_js_ver  = \MHBO\Core\Plugin::asset_ver( 'assets/js/mhbo-admin-bookings.js' );
 			wp_deregister_style( 'mhbo-admin-css' );
-			wp_enqueue_style( 'mhbo-admin-css', \MHBO\Core\Plugin::asset_url( 'assets/css/mhbo-admin.css' ), array( self::FULLCALENDAR_STYLE_HANDLE, 'mhbo-flatpickr-css' ), $bookings_css_ver );
+			wp_enqueue_style( 'mhbo-admin-css', \MHBO\Core\Plugin::asset_url( 'assets/css/mhbo-admin.css' ), array( 'dashicons', self::FULLCALENDAR_STYLE_HANDLE, 'mhbo-flatpickr-css' ), $bookings_css_ver );
 
 			// Enqueue admin bookings script (Pure Vanilla JS)
 			wp_enqueue_script(
@@ -324,6 +332,51 @@ public function add_dashboard_widgets(): void {
 
 }
 
+	/**
+	 * Resolve the admin menu icon, registering a native inline SVG via the WP 7.2+ Icons API
+	 * and falling back to a color-scheme-aware base64 SVG data URI on WP 6.6–7.1.
+	 *
+	 * @return string Namespaced icon name (WP 7.2+) or base64 SVG data URI.
+	 */
+	private function get_admin_menu_icon(): string {
+		if (
+			function_exists( 'wp_is_valid_icon_name' )
+			&& function_exists( 'wp_register_icon_collection' )
+			&& function_exists( 'wp_register_icon' )
+			&& class_exists( 'WP_Icon_Collections_Registry' )
+			&& class_exists( 'WP_Icons_Registry' )
+		) {
+			$collections = \WP_Icon_Collections_Registry::get_instance();
+			if ( ! $collections->is_registered( self::ADMIN_ICON_COLLECTION ) ) {
+				\wp_register_icon_collection(
+					self::ADMIN_ICON_COLLECTION,
+					array(
+						'label'       => __( 'Modern Hotel Booking Admin', 'modern-hotel-booking' ),
+						'description' => __( 'Admin interface icons for Modern Hotel Booking.', 'modern-hotel-booking' ),
+						'public'      => false,
+					)
+				);
+			}
+
+			$icons = \WP_Icons_Registry::get_instance();
+			if ( ! $icons->is_registered( self::ADMIN_ICON_NAME ) ) {
+				\wp_register_icon(
+					self::ADMIN_ICON_NAME,
+					array(
+						'label'   => __( 'Hotel Building', 'modern-hotel-booking' ),
+						'content' => self::ADMIN_ICON_SVG,
+					)
+				);
+			}
+
+			if ( $icons->is_registered( self::ADMIN_ICON_NAME ) ) {
+				return self::ADMIN_ICON_NAME;
+			}
+		}
+
+		return self::ADMIN_ICON_FALLBACK_DATA_URI;
+	}
+
 	public function add_plugin_admin_menu(): void {
 		$manage_cap       = Capabilities::MANAGE_LHBO;
 		$view_cap         = Capabilities::VIEW_BOOKINGS;
@@ -333,7 +386,7 @@ public function add_dashboard_widgets(): void {
 		$housekeeping_cap = Capabilities::MANAGE_HOUSEKEEPING;
 		$analytics_cap    = Capabilities::VIEW_ANALYTICS;
 
-		add_menu_page( I18n::get_label( 'menu_main' ), I18n::get_label( 'menu_main' ), $view_cap, 'mhbo-hotel-booking', array( $this, 'display_dashboard_page' ), 'dashicons-building', 26 );
+		add_menu_page( I18n::get_label( 'menu_main' ), I18n::get_label( 'menu_main' ), $view_cap, 'mhbo-hotel-booking', array( $this, 'display_dashboard_page' ), $this->get_admin_menu_icon(), 26 );
 		add_submenu_page( 'mhbo-hotel-booking', I18n::get_label( 'menu_bookings' ), I18n::get_label( 'menu_bookings' ), $view_cap, 'mhbo-bookings', array( $this, 'display_bookings_page' ) );
 		if ( class_exists( GuestManager::class ) && GuestManager::is_enabled() ) {
 			add_submenu_page( 'mhbo-hotel-booking', __( 'Guests', 'modern-hotel-booking' ), __( 'Guests', 'modern-hotel-booking' ), Capabilities::MANAGE_GUESTS, 'mhbo-guests', array( $this, 'display_dataviews_page' ) );

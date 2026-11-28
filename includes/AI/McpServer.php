@@ -26,7 +26,7 @@ use Throwable;
  *
  * @package MHBO\AI
  * @since   2.3.8
- * @version 3.0.4 (Streamable HTTP 2026 Edition)
+ * @version 3.0.5 (Streamable HTTP 2026 Edition)
  */
 class McpServer {
 
@@ -70,6 +70,7 @@ class McpServer {
 		}
 
 		add_action( 'rest_api_init', array( self::class, 'register_rest_routes' ) );
+		add_filter( 'rest_allowed_cors_methods', array( self::class, 'filter_cors_methods' ), 10, 2 );
 
 		// WP 7.0 native Connectors API forward compatibility.
 		$hybrid_enabled = (bool) get_option( 'mhbo_ai_mcp_hybrid_bridge', 0 );
@@ -200,7 +201,7 @@ class McpServer {
 				array(
 					'name'                => 'Modern Hotel Booking MCP Server',
 					'server_id'           => self::SERVER_ID,
-					'version'             => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.4',
+					'version'             => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5',
 					'status'              => 'active',
 					'transport'           => 'Streamable HTTP (JSON-RPC 2.0 over POST)',
 					'supported_protocols' => self::SUPPORTED_VERSIONS,
@@ -319,7 +320,7 @@ class McpServer {
 					),
 					'serverInfo'      => array(
 						'name'    => 'Modern Hotel Booking MCP Server',
-						'version' => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.4',
+						'version' => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5',
 					),
 					'instructions'    => __( 'Official Model Context Protocol server for Modern Hotel Booking. Query real-time room availability, policies, rates, and direct booking links.', 'modern-hotel-booking' ),
 				),
@@ -481,6 +482,7 @@ class McpServer {
 			}
 
 			// 4. Enforce permission checks defined on the ability class.
+			$def = null;
 			if ( method_exists( $class_name, 'get_definition' ) ) {
 				$def = $class_name::get_definition();
 				if ( isset( $def['permission_callback'] ) && is_callable( $def['permission_callback'] ) ) {
@@ -533,7 +535,20 @@ class McpServer {
 			}
 
 			// Formatted successful result.
-			$text_content = is_string( $output ) ? $output : (string) wp_json_encode( $output, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+			$prepared_output = $output;
+			if (
+				is_array( $output )
+				&& is_array( $def )
+				&& isset( $def['output_schema'] )
+				&& is_array( $def['output_schema'] )
+				&& function_exists( 'wp_prepare_json_value_for_client' )
+			) {
+				$prepared_output = \wp_prepare_json_value_for_client( $output, $def['output_schema'] );
+			}
+
+			$text_content = is_string( $prepared_output )
+				? $prepared_output
+				: (string) wp_json_encode( $prepared_output, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
 
 			return new WP_REST_Response(
 				array(
@@ -546,7 +561,7 @@ class McpServer {
 								'text' => $text_content,
 							),
 						),
-						'structuredContent' => is_array( $output ) ? $output : null,
+						'structuredContent' => ( is_array( $prepared_output ) || $prepared_output instanceof \stdClass ) ? $prepared_output : null,
 					),
 				),
 				200
@@ -656,11 +671,23 @@ $all_tools = array_merge( $guest_tools, $operator_tools );
 			$added_classes[] = $class_name;
 
 			if ( method_exists( $class_name, 'get_definition' ) ) {
-				$def = $class_name::get_definition();
+				$def          = $class_name::get_definition();
+				$input_schema = $def['input_schema'] ?? (object) array();
+				if ( is_array( $input_schema ) ) {
+					if ( function_exists( 'wp_prepare_json_schema_for_client' ) ) {
+						$input_schema = \wp_prepare_json_schema_for_client( $input_schema );
+					} elseif (
+						isset( $input_schema['type'], $input_schema['default'] )
+						&& 'object' === $input_schema['type']
+						&& array() === $input_schema['default']
+					) {
+						$input_schema['default'] = (object) array();
+					}
+				}
 				$tools[] = array(
 					'name'        => $slug,
 					'description' => (string) ( $def['description'] ?? '' ),
-					'inputSchema' => $def['input_schema'] ?? (object) array(),
+					'inputSchema' => $input_schema,
 					'annotations' => array(
 						'readOnlyHint'    => ! in_array( $slug, array( 'create_booking_draft', 'modify_booking', 'cancel_booking', 'apply_promo_code' ), true ),
 						'destructiveHint' => in_array( $slug, array( 'cancel_booking', 'modify_booking' ), true ),
@@ -759,7 +786,7 @@ return $map;
 			'info'    => array(
 				'title'       => __( 'Modern Hotel Booking AI Assistant API', 'modern-hotel-booking' ),
 				'description' => __( 'Public machine-readable API for room availability, rates, policies, and direct booking links.', 'modern-hotel-booking' ),
-				'version'     => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.4',
+				'version'     => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5',
 			),
 			'servers' => array(
 				array(
@@ -993,7 +1020,7 @@ return $map;
 				'id'          => self::SERVER_ID,
 				'name'        => I18n::get_label( 'ai_mcp_name' ),
 				'description' => I18n::get_label( 'ai_mcp_description' ),
-				'version'     => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.4',
+				'version'     => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5',
 				'abilities'   => self::get_registered_ability_names(),
 				'resources'   => array( self::SERVER_ID . '/site-knowledge-base' ),
 			)
@@ -1017,7 +1044,7 @@ return $map;
 				self::SERVER_ROUTE,
 				I18n::get_label( 'ai_mcp_name' ),
 				I18n::get_label( 'ai_mcp_description' ),
-				defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.4',
+				defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5',
 				array( 'WP\\MCP\\Transport\\Http\\RestTransport' ),
 				null,
 				null,
@@ -1056,6 +1083,31 @@ return $map;
 		$is_pro = false;
 
 return $is_pro;
+	}
+
+	/**
+	 * Ensure WordPress 7.2+ CORS method filtering preserves MCP's GET/POST/OPTIONS methods.
+	 *
+	 * @since 3.0.5
+	 *
+	 * @param string[]             $methods Allowed CORS HTTP methods.
+	 * @param WP_REST_Request|null $request Current REST request, if available.
+	 * @return string[]
+	 */
+	public static function filter_cors_methods( array $methods, ?WP_REST_Request $request = null ): array {
+		if ( ! $request instanceof WP_REST_Request ) {
+			return $methods;
+		}
+
+		$route = $request->get_route();
+		if (
+			str_starts_with( $route, '/' . self::SERVER_NS . '/mcp' )
+			|| str_starts_with( $route, '/mcp/mcp-adapter-default-server' )
+		) {
+			return array( 'GET', 'POST', 'OPTIONS' );
+		}
+
+		return $methods;
 	}
 
 	/**

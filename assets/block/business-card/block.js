@@ -58,6 +58,8 @@
 							onChange( val ) {
 								props.setAttributes( { sections: val } );
 							},
+							__next40pxDefaultSize: true,
+							__nextHasNoMarginBottom: true,
 						} )
 					)
 				),

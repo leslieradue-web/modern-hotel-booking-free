@@ -9,7 +9,7 @@
  *
  * @package ModernHotelBooking
  * @since 2.0.1
- * @version 3.0.4
+ * @version 3.0.5
  */
 
 ( function () {
@@ -2478,11 +2478,48 @@
 					${phone ? `<div class="mhbo-popover-row"><span class="mhbo-popover-label">Phone:</span> <span>${phone}</span></div>` : ''}
 					<div class="mhbo-popover-row"><span class="mhbo-popover-label">Total:</span> <strong class="mhbo-popover-price">${totalPrice}</strong></div>
 					${balanceHtml}
+					${props.access_enabled ? `<div class="mhbo-popover-row mhbo-popover-access-row" data-booking-id="${bookingId}"><span class="mhbo-popover-label">Key PIN:</span> <span class="mhbo-popover-access-val"><code class="mhbo-popover-pin-code">••••</code> <button type="button" class="button button-small mhbo-popover-pin-reveal" data-booking-id="${bookingId}" style="margin-left:4px;">Reveal</button></span></div>` : ''}
 				</div>
 				<div class="mhbo-popover-actions">
 					${actionButtonsHtml}
 				</div>
 			`;
+
+			const popRevealBtn = popoverEl.querySelector( '.mhbo-popover-pin-reveal' );
+			if ( popRevealBtn ) {
+				popRevealBtn.addEventListener( 'click', function ( e ) {
+					e.stopPropagation();
+					const bId = popRevealBtn.getAttribute( 'data-booking-id' );
+					const codeEl = popoverEl.querySelector( '.mhbo-popover-pin-code' );
+					const nonce = ( config && config.nonce ) || ( window.mhboAdminBookingsConfig && window.mhboAdminBookingsConfig.nonce ) || '';
+					const restRoot = ( window.wpApiSettings && window.wpApiSettings.root ) || '/wp-json/';
+					popRevealBtn.disabled = true;
+					fetch( restRoot + 'mhbo/v1/admin/access/reveal/' + encodeURIComponent( bId ), {
+						method: 'POST',
+						headers: { 'X-WP-Nonce': nonce },
+					} )
+						.then( function ( r ) { return r.json(); } )
+						.then( function ( data ) {
+							if ( codeEl ) {
+								codeEl.textContent = ( data && data.pin ) ? data.pin : 'Not assigned';
+							}
+							popRevealBtn.textContent = ( data && data.pin ) ? 'Copy' : 'Done';
+							if ( data && data.pin ) {
+								popRevealBtn.disabled = false;
+								popRevealBtn.onclick = function ( ev ) {
+									ev.stopPropagation();
+									if ( navigator.clipboard ) {
+										navigator.clipboard.writeText( data.pin );
+										popRevealBtn.textContent = '✓ Copied';
+									}
+								};
+							}
+						} )
+						.catch( function () {
+							if ( codeEl ) { codeEl.textContent = 'Unavailable'; }
+						} );
+				} );
+			}
 
 			const closeBtn = popoverEl.querySelector( '.mhbo-popover-close' );
 			if ( closeBtn ) {
@@ -2954,4 +2991,5 @@ function initPaginationHandlers() {
 		initBulkActions();
 		
 	} );
+
 } )();

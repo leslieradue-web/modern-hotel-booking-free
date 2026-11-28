@@ -68,13 +68,13 @@ class EmailTemplate {
 			return self::get_hardcoded_fallback( (string) ( $args['status'] ?? '' ) );
 		}
 
-		// phpcs:ignore WordPress.PHP.DontExtract.extract_extract -- Explicit template scope extraction
-		extract( $args, EXTR_SKIP );
+		$status = isset( $args['status'] ) && is_scalar( $args['status'] ) ? (string) $args['status'] : '';
 
 		ob_start();
 		include $located;
 		$output = ob_get_clean();
 
+		unset( $status );
 		return false !== $output ? $output : '';
 	}
 

@@ -599,14 +599,203 @@ class Security {
 		return '0.0.0.0';
 	}
 
+	/** Prefix identifying a credential delegated to the WordPress Core Secrets API. */
+	public const WP_SECRET_PREFIX = 'mhbo_wp_secret:';
+
 	/**
-	 * Check whether a stored secret value already uses an authenticated v2 ciphertext envelope.
+	 * Check whether a stored secret value already uses an authenticated v2 ciphertext envelope
+	 * or a WordPress Core Secrets API pointer.
 	 *
 	 * @param string $value Candidate secret string.
 	 * @return bool
 	 */
 	public static function is_encrypted_secret( string $value ): bool {
-		return str_starts_with( $value, 'mhbo_enc_v2:' ) || str_starts_with( $value, 'mhbo_enc_v2m:' );
+		return str_starts_with( $value, 'mhbo_enc_v2:' )
+			|| str_starts_with( $value, 'mhbo_enc_v2m:' )
+			|| str_starts_with( $value, self::WP_SECRET_PREFIX );
+	}
+
+	/**
+	 * Check whether the WordPress Core Secrets API runtime is loaded and writable.
+	 *
+	 * Uses separate early-return guards so strict static analysis does not warn
+	 * on compound conditions against forward-compat stub definitions. Gates writes
+	 * to WordPress Core (`wp-includes/`) by default so plugin polyfills cannot cause
+	 * silent credential loss upon deactivation unless explicitly opted in via filter.
+	 *
+	 * @return bool
+	 */
+	public static function is_wp_secrets_api_available(): bool {
+		if ( ! function_exists( 'wp_set_secret' ) ) {
+			return false;
+		}
+		if ( ! function_exists( 'wp_get_secret' ) ) {
+			return false;
+		}
+		if ( ! function_exists( 'wp_delete_secret' ) ) {
+			return false;
+		}
+		if ( ! class_exists( 'WP_Secret' ) ) {
+			return false;
+		}
+		if ( function_exists( 'wp_secrets_provider_is_writable' ) ) {
+			if ( ! \wp_secrets_provider_is_writable() ) {
+				return false;
+			}
+		}
+		if ( ! self::is_core_wp_secrets_api() ) {
+			$allow_polyfill = function_exists( 'apply_filters' )
+				? (bool) apply_filters( 'mhbo_allow_plugin_secrets_api', false )
+				: false;
+			if ( ! $allow_polyfill ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Verify that `wp_set_secret()` is defined inside WordPress Core (`wp-includes/`)
+	 * rather than a third-party plugin polyfill.
+	 *
+	 * @return bool
+	 */
+	private static function is_core_wp_secrets_api(): bool {
+		if ( ! defined( 'ABSPATH' ) ) {
+			return false;
+		}
+
+		try {
+			$file = ( new \ReflectionFunction( 'wp_set_secret' ) )->getFileName();
+		} catch ( \ReflectionException $e ) {
+			unset( $e );
+			return false;
+		}
+
+		if ( ! is_string( $file ) || '' === $file ) {
+			return false;
+		}
+
+		$wpinc     = defined( 'WPINC' ) ? (string) WPINC : 'wp-includes';
+		$core_dir  = rtrim( (string) ABSPATH, '/\\' ) . '/' . trim( $wpinc, '/\\' );
+		$real_file = realpath( $file );
+		$real_core = realpath( $core_dir );
+
+		$norm_file = str_replace( '\\', '/', false !== $real_file ? $real_file : $file );
+		$norm_core = rtrim( str_replace( '\\', '/', false !== $real_core ? $real_core : $core_dir ), '/' ) . '/';
+
+		if ( DIRECTORY_SEPARATOR === '\\' ) {
+			$norm_file = strtolower( $norm_file );
+			$norm_core = strtolower( $norm_core );
+		}
+
+		return str_starts_with( $norm_file, $norm_core );
+	}
+
+	/**
+	 * Store a named secret using the WordPress Core Secrets API (when available in core,
+	 * with AES-256-GCM fallback on WP 6.6–7.2).
+	 *
+	 * @param string $secret_name   Logical secret name (option key or identifier).
+	 * @param string $value         Plaintext, existing ciphertext, or WP secret pointer.
+	 * @param string $fallback_salt Domain salt for local AES-256-GCM fallback.
+	 * @return string Pointer token, ciphertext envelope, or '' when cleared.
+	 */
+	public static function store_named_secret( string $secret_name, string $value, string $fallback_salt = 'mhbo_payment_secret_key' ): string {
+		$slug           = trim( sanitize_key( $secret_name ), '_-' );
+		$canonical_name = '' !== $slug ? 'mhbo/' . $slug : '';
+
+		if ( '' === $value ) {
+			if ( '' !== $canonical_name ) {
+				self::delete_named_secret( $secret_name );
+			}
+			return '';
+		}
+
+		if ( str_starts_with( $value, self::WP_SECRET_PREFIX ) ) {
+			return $value;
+		}
+
+		$is_ciphertext = str_starts_with( $value, 'mhbo_enc_v2:' ) || str_starts_with( $value, 'mhbo_enc_v2m:' );
+		$plaintext     = $value;
+
+		if ( $is_ciphertext ) {
+			if ( ! self::is_wp_secrets_api_available() || '' === $canonical_name ) {
+				return $value;
+			}
+			$unwrapped = self::decrypt_secret( $value, $fallback_salt );
+			if ( '' === $unwrapped ) {
+				return $value;
+			}
+			$plaintext = $unwrapped;
+		}
+
+		if ( self::is_wp_secrets_api_available() && '' !== $canonical_name && function_exists( 'wp_set_secret' ) ) {
+			$stored = \wp_set_secret( $canonical_name, $plaintext );
+			if ( true === $stored ) {
+				return self::WP_SECRET_PREFIX . $canonical_name;
+			}
+		}
+
+		if ( $is_ciphertext ) {
+			return $value;
+		}
+
+		return self::encrypt_secret( $plaintext, $fallback_salt );
+	}
+
+	/**
+	 * Retrieve a secret value from a WordPress Core Secrets API pointer or encrypted envelope.
+	 *
+	 * Fails closed (`''`) if a `mhbo_wp_secret:` pointer cannot be decrypted so raw pointer
+	 * identifiers are never exposed as usable credentials.
+	 *
+	 * @param mixed  $stored_value  Stored pointer token, ciphertext envelope, or legacy value.
+	 * @param string $fallback_salt Domain salt for local decryption fallback.
+	 * @return string Plaintext credential or '' on failure/empty.
+	 */
+	public static function retrieve_named_secret( mixed $stored_value, string $fallback_salt = 'mhbo_payment_secret_key' ): string {
+		if ( ! is_string( $stored_value ) || '' === $stored_value ) {
+			return '';
+		}
+
+		if ( str_starts_with( $stored_value, self::WP_SECRET_PREFIX ) ) {
+			$name = substr( $stored_value, strlen( self::WP_SECRET_PREFIX ) );
+			if ( '' === $name ) {
+				return '';
+			}
+			if ( ! function_exists( 'wp_get_secret' ) ) {
+				return '';
+			}
+			if ( ! class_exists( 'WP_Secret' ) ) {
+				return '';
+			}
+			$secret = \wp_get_secret( $name );
+			if ( $secret instanceof \WP_Secret ) {
+				return $secret->reveal();
+			}
+			return '';
+		}
+
+		return self::decrypt_secret( $stored_value, $fallback_salt );
+	}
+
+	/**
+	 * Delete a named secret from the WordPress Core Secrets API when available.
+	 *
+	 * @param string $secret_name Logical secret name (option key or identifier).
+	 * @return bool True when deleted via WP Secrets API, false otherwise.
+	 */
+	public static function delete_named_secret( string $secret_name ): bool {
+		$slug = trim( sanitize_key( $secret_name ), '_-' );
+		if ( '' === $slug ) {
+			return false;
+		}
+		if ( ! function_exists( 'wp_delete_secret' ) ) {
+			return false;
+		}
+		$deleted = \wp_delete_secret( 'mhbo/' . $slug );
+		return true === $deleted;
 	}
 
 	/**
@@ -673,6 +862,10 @@ class Security {
 	public static function decrypt_secret( mixed $value, string $salt = 'mhbo_payment_secret_key' ): string {
 		if ( ! is_string( $value ) || '' === $value ) {
 			return '';
+		}
+
+		if ( str_starts_with( $value, self::WP_SECRET_PREFIX ) ) {
+			return self::retrieve_named_secret( $value, $salt );
 		}
 
 		$raw_key = hash( 'sha256', wp_hash( $salt, 'auth' ) . '|' . $salt, true );
@@ -743,8 +936,8 @@ class Security {
 		if ( ! is_string( $value ) || '' === $value ) {
 			return '';
 		}
-		if ( str_starts_with( $value, 'mhbo_enc_v2:' ) || str_starts_with( $value, 'mhbo_enc_v2m:' ) ) {
-			return self::decrypt_secret( $value, 'mhbo_ai_salt' );
+		if ( self::is_encrypted_secret( $value ) ) {
+			return self::retrieve_named_secret( $value, 'mhbo_ai_salt' );
 		}
 		return $value;
 	}
@@ -898,10 +1091,10 @@ class Security {
 			if ( '' === $trimmed || 'REDACTED' === $trimmed ) {
 				continue;
 			}
-			if ( str_starts_with( $trimmed, 'mhbo_enc_v2:' ) || str_starts_with( $trimmed, 'mhbo_enc_v2m:' ) ) {
+			if ( self::is_encrypted_secret( $trimmed ) ) {
 				continue;
 			}
-			$encrypted = self::encrypt_secret( $trimmed, 'mhbo_ai_salt' );
+			$encrypted = self::store_named_secret( $opt, $trimmed, 'mhbo_ai_salt' );
 			if ( '' !== $encrypted && $encrypted !== $trimmed ) {
 				update_option( $opt, $encrypted, false );
 				++$migrated;

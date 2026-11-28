@@ -83,11 +83,14 @@
 
 .mhbo-portal-input {
 	width: 100%;
+	max-width: 100%;
 	box-sizing: border-box;
 	padding: 12px 16px;
 	border: 1px solid #cbd5e1;
 	border-radius: 10px;
+	font-family: inherit;
 	font-size: 14px;
+	line-height: 1.5;
 	background: #ffffff;
 	transition: border-color 0.2s, box-shadow 0.2s;
 	outline: none;
@@ -104,10 +107,13 @@
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
+	box-sizing: border-box;
 	min-height: 44px;
 	padding: 12px 22px;
 	border-radius: 10px;
+	font-family: inherit;
 	font-size: 14px;
+	line-height: 1.25;
 	font-weight: 600;
 	cursor: pointer;
 	border: 1px solid transparent;

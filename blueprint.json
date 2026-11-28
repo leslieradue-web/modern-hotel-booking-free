@@ -19,7 +19,7 @@
       "step": "unzip",
       "zipFile": {
         "resource": "url",
-        "url": "https://raw.githubusercontent.com/leslieradue-web/modern-hotel-booking-free/5793357/playground.zip"
+        "url": "https://raw.githubusercontent.com/leslieradue-web/modern-hotel-booking-free/54e8b1e/playground.zip"
       },
       "extractToPath": "/wordpress"
     }

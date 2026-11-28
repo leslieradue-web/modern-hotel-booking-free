@@ -75,6 +75,8 @@
 								'Enter the ID of the room to display the calendar for.',
 								'modern-hotel-booking'
 							),
+							__next40pxDefaultSize: true,
+							__nextHasNoMarginBottom: true,
 						} ),
 						el( ToggleControl, {
 							label: __(
@@ -85,6 +87,7 @@
 							onChange( val ) {
 								props.setAttributes( { showTitle: val } );
 							},
+							__nextHasNoMarginBottom: true,
 						} ),
 						el( ToggleControl, {
 							label: __(
@@ -95,6 +98,7 @@
 							onChange( val ) {
 								props.setAttributes( { showBadge: val } );
 							},
+							__nextHasNoMarginBottom: true,
 						} )
 					)
 				),
@@ -131,10 +135,37 @@
 					el(
 						'div',
 						{ className: 'mhbo-preview-overlay' },
-						el( 'div', {
-							className:
-								'mhbo-block-icon dashicons dashicons-calendar-alt',
-						} ),
+						el(
+							'div',
+							{
+								className: 'mhbo-block-icon',
+								'aria-hidden': 'true',
+							},
+							el(
+								'svg',
+								{
+									width: 32,
+									height: 32,
+									viewBox: '0 0 24 24',
+									fill: 'none',
+									stroke: 'currentColor',
+									strokeWidth: 1.75,
+									strokeLinecap: 'round',
+									strokeLinejoin: 'round',
+									'aria-hidden': 'true',
+								},
+								el( 'rect', {
+									x: 3,
+									y: 4,
+									width: 18,
+									height: 18,
+									rx: 2,
+								} ),
+								el( 'path', {
+									d: 'M16 2v4M8 2v4M3 10h18',
+								} )
+							)
+						),
 						el(
 							'p',
 							{},

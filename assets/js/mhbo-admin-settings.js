@@ -1556,10 +1556,11 @@
 		initTaxModeToggle();
 		initConflictModeControls();
 		initPortalSelfServiceControls();
+		
 		initDirtyFormTracking();
 	}
 
-	if ( document.readyState === 'loading' ) {
+if ( document.readyState === 'loading' ) {
 		document.addEventListener( 'DOMContentLoaded', initAll );
 	} else {
 		initAll();
