@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Activator {
 
-	public const SCHEMA_REV = 3;
+	public const SCHEMA_REV = 4;
 
 	public static function activate(): void {
 		global $wpdb;
@@ -26,11 +26,11 @@ class Activator {
 			id mediumint(9) NOT NULL AUTO_INCREMENT,
 			name varchar(255) NOT NULL,
 			description text,
-			base_price decimal(19,4) NOT NULL DEFAULT '0.0000',
+			base_price decimal(19,4) NOT NULL DEFAULT 0.0000,
 			max_adults tinyint(4) NOT NULL DEFAULT 2,
 			max_children tinyint(4) NOT NULL DEFAULT 0,
 			child_age_free_limit tinyint(4) NOT NULL DEFAULT 0,
-			child_rate decimal(19,4) NOT NULL DEFAULT '0.0000',
+			child_rate decimal(19,4) NOT NULL DEFAULT 0.0000,
 			total_rooms mediumint(9) NOT NULL DEFAULT 1,
 			amenities text DEFAULT NULL,
 			image_url varchar(255) DEFAULT NULL,
@@ -66,7 +66,7 @@ class Activator {
 			booking_language varchar(10) DEFAULT 'en',
 			admin_notes text DEFAULT NULL,
 			booking_extras text DEFAULT NULL,
-			discount_amount decimal(19,4) DEFAULT '0.0000',
+			discount_amount decimal(19,4) DEFAULT 0.0000,
 			deposit_amount decimal(19,4) DEFAULT NULL,
 			deposit_received tinyint(1) DEFAULT 0,
 			payment_type varchar(20) DEFAULT 'full',
@@ -127,7 +127,7 @@ class Activator {
 			multi_room_parent varchar(64) DEFAULT NULL,
 			balance_expected_amount decimal(19,4) DEFAULT NULL,
 			coupon_code varchar(50) DEFAULT NULL,
-			coupon_discount decimal(19,4) NOT NULL DEFAULT '0.0000',
+			coupon_discount decimal(19,4) NOT NULL DEFAULT 0.0000,
 			PRIMARY KEY  (id),
 			KEY room_id (room_id),
 			KEY guest_id (guest_id),
@@ -244,7 +244,7 @@ class Activator {
 			internal_notes text DEFAULT NULL,
 			caution_flag tinyint(1) NOT NULL DEFAULT 0,
 			total_stays int(11) NOT NULL DEFAULT 0,
-			total_spend decimal(19,4) NOT NULL DEFAULT '0.0000',
+			total_spend decimal(19,4) NOT NULL DEFAULT 0.0000,
 			status varchar(20) NOT NULL DEFAULT 'active',
 			merged_into_guest_id mediumint(9) DEFAULT NULL,
 			marketing_optin tinyint(1) NOT NULL DEFAULT 1,
@@ -284,7 +284,7 @@ if ( class_exists( Cache::class ) ) {
 			'booking_language'          => "varchar(10) DEFAULT 'en'",
 			'admin_notes'               => 'text DEFAULT NULL',
 			'booking_extras'            => 'text DEFAULT NULL',
-			'discount_amount'           => "decimal(19,4) DEFAULT '0.0000'",
+			'discount_amount'           => 'decimal(19,4) DEFAULT 0.0000',
 			'payment_method'            => "varchar(50) DEFAULT 'arrival'",
 			'payment_received'          => 'tinyint(1) DEFAULT 0',
 			'payment_status'            => "varchar(20) DEFAULT 'pending'",
@@ -305,7 +305,7 @@ if ( class_exists( Cache::class ) ) {
 			'multi_room_parent'         => 'varchar(64) DEFAULT NULL',
 			'balance_expected_amount'   => 'decimal(19,4) DEFAULT NULL',
 			'coupon_code'               => 'varchar(50) DEFAULT NULL',
-			'coupon_discount'           => "decimal(19,4) NOT NULL DEFAULT '0.0000'",
+			'coupon_discount'           => 'decimal(19,4) NOT NULL DEFAULT 0.0000',
 			'guest_id'                  => 'mediumint(9) DEFAULT NULL',
 			'guest_rating'              => 'tinyint(4) DEFAULT NULL',
 			'payment_ledger'            => 'text DEFAULT NULL',
@@ -350,7 +350,7 @@ if ( class_exists( Cache::class ) ) {
 		$room_types_columns = array(
 			'max_children'         => 'tinyint(4) NOT NULL DEFAULT 0',
 			'child_age_free_limit' => 'tinyint(4) NOT NULL DEFAULT 0',
-			'child_rate'           => "decimal(19,4) NOT NULL DEFAULT '0.0000'",
+			'child_rate'           => 'decimal(19,4) NOT NULL DEFAULT 0.0000',
 			'total_rooms'          => 'mediumint(9) NOT NULL DEFAULT 1',
 			'amenities'            => 'text DEFAULT NULL',
 			'image_url'            => 'varchar(255) DEFAULT NULL',
@@ -744,7 +744,8 @@ add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 
 			return;
 		}
 
-		$db_name = defined( 'DB_NAME' ) ? (string) DB_NAME : (string) ( $wpdb->dbname ?? '' );
+		$is_sqlite = defined( 'SQLITE_DB_DROPIN_VERSION' ) || ( is_object( $wpdb ) && false !== stripos( get_class( $wpdb ), 'sqlite' ) );
+		$db_name   = defined( 'DB_NAME' ) ? (string) DB_NAME : (string) ( $wpdb->dbname ?? '' );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema introspection
 		$existing = $wpdb->get_col(
@@ -755,23 +756,45 @@ add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 
 			)
 		);
 
-		if ( empty( $existing ) || ! is_array( $existing ) ) {
-			// Fallback for edge cases or testing environments where DB_NAME != TABLE_SCHEMA
+		$default_lookup = array();
+		if ( $is_sqlite || empty( $existing ) || ! is_array( $existing ) ) {
+			// Fallback for SQLite or environments where DB_NAME != TABLE_SCHEMA; also gathers column defaults on SQLite.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema introspection fallback
 			$col_rows = $wpdb->get_results( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $table_name ) );
 			if ( ! empty( $col_rows ) && is_array( $col_rows ) ) {
-				$existing = array_map(
-					static fn( $row ) => is_object( $row ) ? (string) $row->Field : (string) ( $row['Field'] ?? '' ),
-					$col_rows
-				);
+				$fallback_cols = array();
+				foreach ( $col_rows as $row ) {
+					$field_name = is_object( $row ) ? (string) ( $row->Field ?? '' ) : (string) ( $row['Field'] ?? '' );
+					$field_key  = strtolower( $field_name );
+					if ( '' === $field_key ) {
+						continue;
+					}
+					$fallback_cols[] = $field_key;
+					if ( $is_sqlite ) {
+						$default_lookup[ $field_key ] = is_object( $row ) ? ( $row->Default ?? null ) : ( $row['Default'] ?? null );
+					}
+				}
+				if ( empty( $existing ) || ! is_array( $existing ) ) {
+					$existing = $fallback_cols;
+				}
 			}
 		}
 
 		$existing_lookup = array_fill_keys( array_map( 'strtolower', (array) $existing ), true );
 
 		foreach ( $columns as $col_name => $col_definition ) {
-			if ( ! isset( $existing_lookup[ strtolower( $col_name ) ] ) ) {
+			$col_key = strtolower( $col_name );
+			if ( ! isset( $existing_lookup[ $col_key ] ) ) {
 				self::add_column_ddl( $table_name, $col_name, $col_definition );
+			} elseif (
+				$is_sqlite
+				&& array_key_exists( $col_key, $default_lookup )
+				&& is_string( $default_lookup[ $col_key ] )
+				&& 'NULL' === strtoupper( $default_lookup[ $col_key ] )
+				&& str_ends_with( $col_definition, 'DEFAULT NULL' )
+			) {
+				// Heal historical SQLite STRICT migrations that stored literal string 'NULL' defaults on nullable columns.
+				self::modify_column_ddl( $table_name, $col_name, $col_definition );
 			}
 		}
 	}
@@ -833,8 +856,9 @@ add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 
 			case "decimal(19,4) DEFAULT '0.0000'":
 				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i decimal(19,4) DEFAULT 0.0000', $table_name, $col_name ) );
 				break;
+			case 'decimal(19,4) NOT NULL DEFAULT 0.0000':
 			case "decimal(19,4) NOT NULL DEFAULT '0.0000'":
-				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i decimal(19,4) NOT NULL DEFAULT %s', $table_name, $col_name, '0.0000' ) );
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i decimal(19,4) NOT NULL DEFAULT 0.0000', $table_name, $col_name ) );
 				break;
 			case 'decimal(7,4) DEFAULT 0.0000':
 				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i decimal(7,4) DEFAULT 0.0000', $table_name, $col_name ) );
@@ -892,6 +916,59 @@ add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 
 				break;
 			case 'date DEFAULT NULL':
 				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i date DEFAULT NULL', $table_name, $col_name ) );
+				break;
+		}
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	}
+
+	/**
+	 * Execute a strictly literal prepared ALTER TABLE MODIFY COLUMN statement.
+	 *
+	 * Repairs nullable columns that inherited a literal string 'NULL' default
+	 * from older SQLite translation passes so STRICT tables accept omitted NULLs.
+	 *
+	 * @param string $table_name     Full table name.
+	 * @param string $col_name       Column identifier.
+	 * @param string $col_definition Canonical column definition key.
+	 * @return void
+	 */
+	private static function modify_column_ddl( string $table_name, string $col_name, string $col_definition ): void {
+		global $wpdb;
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Intentional SQLite schema default repair using %i identifier placeholders.
+		switch ( $col_definition ) {
+			case 'tinyint(1) DEFAULT NULL':
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY COLUMN %i tinyint(1) DEFAULT NULL', $table_name, $col_name ) );
+				break;
+			case 'tinyint(4) DEFAULT NULL':
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY COLUMN %i tinyint(4) DEFAULT NULL', $table_name, $col_name ) );
+				break;
+			case 'mediumint(9) DEFAULT NULL':
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY COLUMN %i mediumint(9) DEFAULT NULL', $table_name, $col_name ) );
+				break;
+			case 'decimal(19,4) DEFAULT NULL':
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY COLUMN %i decimal(19,4) DEFAULT NULL', $table_name, $col_name ) );
+				break;
+			case 'varchar(20) DEFAULT NULL':
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY COLUMN %i varchar(20) DEFAULT NULL', $table_name, $col_name ) );
+				break;
+			case 'varchar(50) DEFAULT NULL':
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY COLUMN %i varchar(50) DEFAULT NULL', $table_name, $col_name ) );
+				break;
+			case 'varchar(64) DEFAULT NULL':
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY COLUMN %i varchar(64) DEFAULT NULL', $table_name, $col_name ) );
+				break;
+			case 'varchar(255) DEFAULT NULL':
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY COLUMN %i varchar(255) DEFAULT NULL', $table_name, $col_name ) );
+				break;
+			case 'text DEFAULT NULL':
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY COLUMN %i text DEFAULT NULL', $table_name, $col_name ) );
+				break;
+			case 'datetime DEFAULT NULL':
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY COLUMN %i datetime DEFAULT NULL', $table_name, $col_name ) );
+				break;
+			case 'date DEFAULT NULL':
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY COLUMN %i date DEFAULT NULL', $table_name, $col_name ) );
 				break;
 		}
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching

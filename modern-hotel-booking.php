@@ -232,7 +232,7 @@ function mhbo_run(): void {
 		$stored       = get_option( 'mhbo_db_version' );
 		$stored_tier  = get_option( 'mhbo_installed_tier', '' );
 		$current_tier = class_exists( 'MHBO\Core\Tier' ) ? \MHBO\Core\Tier::get_package_tier() : ( defined( 'MHBO_PRODUCT_TIER' ) ? MHBO_PRODUCT_TIER : 'free' );
-		$schema_rev   = class_exists( 'MHBO\Core\Activator' ) ? \MHBO\Core\Activator::SCHEMA_REV : 3;
+		$schema_rev   = class_exists( 'MHBO\Core\Activator' ) ? \MHBO\Core\Activator::SCHEMA_REV : 4;
 
 		if ( MHBO_VERSION !== $stored || $current_tier !== $stored_tier || (int) get_option( 'mhbo_schema_rev', 0 ) < $schema_rev ) {
 			if ( class_exists( 'MHBO\Core\Activator' ) ) {
