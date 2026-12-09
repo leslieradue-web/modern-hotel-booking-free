@@ -94,6 +94,10 @@ if ( class_exists( 'MHBO\Api\PaymentsController' ) ) {
 					( new \MHBO\Api\GuestPortalController() )->register_routes();
 				}
 
+				if ( class_exists( 'MHBO\Api\EmailVerificationController' ) ) {
+					( new \MHBO\Api\EmailVerificationController() )->register_routes();
+				}
+
 }
 		);
 
@@ -199,8 +203,10 @@ if ( is_admin() ) {
 		}
 
 		add_action( 'mhbo_cache_flushed', array( Pricing::class, 'reset_runtime_cache' ) );
+		add_action( 'mhbo_cache_flushed', array( SeasonalRates::class, 'reset_runtime_cache' ) );
+		add_action( 'mhbo_cache_flushed', array( Tier::class, 'flush_runtime_cache' ) );
 
-		$this->schedule_cron();
+$this->schedule_cron();
 	}
 
 	private function load_admin(): void {
@@ -239,7 +245,7 @@ if ( is_admin() ) {
 			return;
 		}
 
-		$target_version = defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5';
+		$target_version = defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6';
 		if (
 			get_option( 'mhbo_cron_version', '' ) !== $target_version
 			|| false === get_transient( 'mhbo_cron_verified' )
@@ -261,7 +267,7 @@ if ( is_admin() ) {
 			wp_schedule_event( time(), 'hourly', 'mhbo_hourly_maintenance' );
 		}
 
-		update_option( 'mhbo_cron_version', defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5', false );
+		update_option( 'mhbo_cron_version', defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6', false );
 		set_transient( 'mhbo_cron_verified', '1', 12 * HOUR_IN_SECONDS );
 	}
 
@@ -376,7 +382,7 @@ if ( is_admin() ) {
 			}
 		}
 
-		return defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5';
+		return defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6';
 	}
 
 	/**

@@ -702,8 +702,14 @@ class Cache {
 			return 0;
 		}
 
+		$rt_key = 'rt_' . self::get_version( self::TABLE_ROOMS ) . '_' . $room_id;
+		if ( isset( self::$runtime_cache[ $rt_key ] ) ) {
+			return (int) self::$runtime_cache[ $rt_key ];
+		}
+
 		$cached = self::get_row( 'room_type_id_' . $room_id, self::TABLE_ROOMS );
 		if ( false !== $cached && is_numeric( $cached ) ) {
+			self::$runtime_cache[ $rt_key ] = (int) $cached;
 			return (int) $cached;
 		}
 
@@ -717,6 +723,7 @@ class Cache {
 			)
 		);
 
+		self::$runtime_cache[ $rt_key ] = $type_id;
 		self::set_row( 'room_type_id_' . $room_id, $type_id, self::TABLE_ROOMS, 3600 );
 		return $type_id;
 	}

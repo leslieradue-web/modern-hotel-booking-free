@@ -218,6 +218,7 @@
 				const rawDisabledDates = []; // Track backend disabled dates (ignoring dynamic min-stay blocks)
 				let isHydrated = false;
 				let isHydrating = false;
+				let hydrationArmed = false;
 				let calendarAbortController = null;
 				let hydrationAbortController = null;
 
@@ -229,24 +230,60 @@
 					selectionBox.setAttribute( 'aria-live', 'polite' );
 				}
 
+				function hydrateRemainingIfNeeded() {
+					if ( isHydrated || isHydrating ) {
+						return;
+					}
+					const initialDays = getInitialCalendarDays();
+					const maxDays = getMaxAdvanceDays();
+					if ( initialDays < maxDays ) {
+						fetchRemainingCalendarData(
+							initialDays,
+							maxDays - initialDays
+						);
+					}
+				}
+
 				function scheduleHydration( offsetDays, totalDays ) {
 					if (
 						isHydrated ||
 						isHydrating ||
+						hydrationArmed ||
 						offsetDays >= totalDays
 					) {
 						return;
 					}
-					const scheduleFn =
-						window.requestIdleCallback ||
-						function ( cb ) {
-							return setTimeout( cb, 800 );
-						};
-					scheduleFn( function () {
+					hydrationArmed = true;
+					const triggerHydration = function () {
+						hydrationArmed = false;
+						wrapper.removeEventListener(
+							'pointerdown',
+							triggerHydration
+						);
+						wrapper.removeEventListener(
+							'keydown',
+							triggerHydration
+						);
+						wrapper.removeEventListener(
+							'focusin',
+							triggerHydration
+						);
 						fetchRemainingCalendarData(
 							offsetDays,
 							totalDays - offsetDays
 						);
+					};
+					wrapper.addEventListener( 'pointerdown', triggerHydration, {
+						once: true,
+						passive: true,
+					} );
+					wrapper.addEventListener( 'keydown', triggerHydration, {
+						once: true,
+						passive: true,
+					} );
+					wrapper.addEventListener( 'focusin', triggerHydration, {
+						once: true,
+						passive: true,
 					} );
 				}
 
@@ -438,6 +475,7 @@ if ( preloadedData && Array.isArray( preloadedData ) ) {
 				function resetCalendarState() {
 					isHydrated = false;
 					isHydrating = false;
+					hydrationArmed = false;
 					disabledDates.length = 0;
 					rawDisabledDates.length = 0;
 					for ( const key in priceData ) {
@@ -514,6 +552,9 @@ if ( preloadedData && Array.isArray( preloadedData ) ) {
 						offset_days: 0,
 						days_limit: initialDays || getInitialCalendarDays(),
 					} );
+					if ( currentHash ) {
+						params.set( 'known_hash', currentHash );
+					}
 					const fetchOpts = {
 						method: 'GET',
 						headers: {
@@ -2041,17 +2082,11 @@ if ( preloadedData && Array.isArray( preloadedData ) ) {
 								}
 							}
 						},
-						onMonthChange( selectedDates, dateStr, instance ) {
-							if ( ! isHydrated && ! isHydrating ) {
-								const initialDays = getInitialCalendarDays();
-								const maxDays = getMaxAdvanceDays();
-								if ( initialDays < maxDays ) {
-									fetchRemainingCalendarData(
-										initialDays,
-										maxDays - initialDays
-									);
-								}
-							}
+						onMonthChange() {
+							hydrateRemainingIfNeeded();
+						},
+						onYearChange() {
+							hydrateRemainingIfNeeded();
 						},
 						onDayCreate( dObj, dStr, fp, dayElem ) {
 							const date = fp.formatDate(

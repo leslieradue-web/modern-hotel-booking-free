@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 use MHBO\Core\Cache;
+use MHBO\Core\EmailVerificationService;
 use MHBO\Core\HotelTime;
 use MHBO\Core\I18n;
 use MHBO\Core\Money;
@@ -240,6 +241,8 @@ if (isset($data['mhbo_trusted_proxies'])) {
             'mhbo_powered_by_link',
             'mhbo_save_data_on_uninstall',
             'mhbo_guest_crm_enabled',
+            EmailVerificationService::OPTION_ENABLED,
+            EmailVerificationService::OPTION_LIMIT_BOOKINGS,
         );
 
 foreach ($bool_fields as $field) {
@@ -334,6 +337,20 @@ foreach ($bool_fields as $field) {
         }
         if (isset($data['mhbo_max_advance_booking_days'])) {
             update_option('mhbo_max_advance_booking_days', $this->settings->sanitize_advance_booking_days(wp_unslash($data['mhbo_max_advance_booking_days'])));
+        }
+
+        // Pay-on-Arrival Email Verification Limits
+        if (isset($data[ EmailVerificationService::OPTION_TTL_MINUTES ])) {
+            update_option(EmailVerificationService::OPTION_TTL_MINUTES, EmailVerificationService::sanitize_ttl(wp_unslash($data[ EmailVerificationService::OPTION_TTL_MINUTES ])));
+        }
+        if (isset($data[ EmailVerificationService::OPTION_MAX_SENDS ])) {
+            update_option(EmailVerificationService::OPTION_MAX_SENDS, EmailVerificationService::sanitize_max_sends(wp_unslash($data[ EmailVerificationService::OPTION_MAX_SENDS ])));
+        }
+        if (isset($data[ EmailVerificationService::OPTION_MAX_BOOKINGS ])) {
+            update_option(EmailVerificationService::OPTION_MAX_BOOKINGS, EmailVerificationService::sanitize_max_bookings(wp_unslash($data[ EmailVerificationService::OPTION_MAX_BOOKINGS ])));
+        }
+        if (isset($data[ EmailVerificationService::OPTION_BOOKING_WINDOW_HRS ])) {
+            update_option(EmailVerificationService::OPTION_BOOKING_WINDOW_HRS, EmailVerificationService::sanitize_booking_window_hours(wp_unslash($data[ EmailVerificationService::OPTION_BOOKING_WINDOW_HRS ])));
         }
 
         add_settings_error('mhbo_settings', 'saved', I18n::get_label('msg_general_saved'), 'success');

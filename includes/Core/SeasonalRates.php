@@ -21,6 +21,162 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class SeasonalRates {
 
+	private const RULESET_CACHE_KEY = 'seasonal_rules_all_v1';
+
+	/**
+	 * Per-request memoized ruleset and room-filtered rules.
+	 *
+	 * @var array{epoch: string, rules: list<object>|null, by_room: array<int, list<object>>}
+	 */
+	private static array $runtime = array(
+		'epoch'   => '',
+		'rules'   => null,
+		'by_room' => array(),
+	);
+
+	/** @var array{raw: mixed, map: array<string, bool>} */
+	private static array $weekend_days_memo = array(
+		'raw' => null,
+		'map' => array(),
+	);
+
+	/** @var array{raw: string|null, map: array<string, bool>} */
+	private static array $holiday_dates_memo = array(
+		'raw' => null,
+		'map' => array(),
+	);
+
+	/**
+	 * Reset per-request static caches (called on mhbo_cache_flushed and tests).
+	 */
+	public static function reset_runtime_cache(): void {
+		self::$runtime            = array(
+			'epoch'   => '',
+			'rules'   => null,
+			'by_room' => array(),
+		);
+		self::$weekend_days_memo  = array(
+			'raw' => null,
+			'map' => array(),
+		);
+		self::$holiday_dates_memo = array(
+			'raw' => null,
+			'map' => array(),
+		);
+	}
+
+	/**
+	 * Ensure static runtime caches match the current pricing/rooms version epoch.
+	 */
+	private static function ensure_epoch(): void {
+		$epoch = Cache::get_version( Cache::TABLE_PRICING_RULES ) . ':' . Cache::get_version( Cache::TABLE_ROOMS );
+		if ( self::$runtime['epoch'] !== $epoch ) {
+			self::$runtime = array(
+				'epoch'   => $epoch,
+				'rules'   => null,
+				'by_room' => array(),
+			);
+		}
+	}
+
+	/**
+	 * Load the complete pricing ruleset once per request (memory -> versioned query cache -> DB).
+	 *
+	 * @return list<object>
+	 */
+	private static function load_ruleset(): array {
+		self::ensure_epoch();
+
+		if ( null !== self::$runtime['rules'] ) {
+			return self::$runtime['rules'];
+		}
+
+		$cached = Cache::get_query( self::RULESET_CACHE_KEY, Cache::TABLE_PRICING_RULES );
+		if ( is_array( $cached ) ) {
+			$normalized             = array_values( array_filter( $cached, 'is_object' ) );
+			self::$runtime['rules'] = $normalized;
+			return $normalized;
+		}
+
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table query; caching handled by Cache::get_query()/set_query() and per-request memoization above.
+		$results = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT * FROM %i ORDER BY priority ASC, id ASC',
+				$wpdb->prefix . 'mhbo_pricing_rules'
+			)
+		);
+
+		$rules                  = is_array( $results ) ? array_values( array_filter( $results, 'is_object' ) ) : array();
+		self::$runtime['rules'] = $rules;
+		Cache::set_query( self::RULESET_CACHE_KEY, $rules, Cache::TABLE_PRICING_RULES, 3600 );
+
+		return $rules;
+	}
+
+	/**
+	 * Resolve rules matching a specific room (global, room-type, or room-specific).
+	 *
+	 * @param int $room_id Room ID.
+	 * @return list<object>
+	 */
+	private static function get_room_rules( int $room_id ): array {
+		self::ensure_epoch();
+
+		if ( isset( self::$runtime['by_room'][ $room_id ] ) ) {
+			return self::$runtime['by_room'][ $room_id ];
+		}
+
+		$ruleset = self::load_ruleset();
+		if ( array() === $ruleset ) {
+			self::$runtime['by_room'][ $room_id ] = array();
+			return array();
+		}
+
+		$room_type = Cache::get_room_type_id( $room_id );
+		$matched   = array();
+
+		foreach ( $ruleset as $rule ) {
+			$rid = $rule->room_id ?? null;
+			if ( null === $rid || ( 0 !== (int) $rid && (int) $rid !== $room_id ) ) {
+				continue;
+			}
+
+			$tid = $rule->type_id ?? null;
+			if ( null === $tid || ( 0 !== (int) $tid && ( $room_type <= 0 || (int) $tid !== $room_type ) ) ) {
+				continue;
+			}
+
+			$matched[] = $rule;
+		}
+
+		self::$runtime['by_room'][ $room_id ] = $matched;
+		return $matched;
+	}
+
+	/**
+	 * Resolve active rules for a specific room and date (Y-m-d).
+	 *
+	 * @param int    $room_id Room ID.
+	 * @param string $date    Date string (YYYY-MM-DD).
+	 * @return list<object>
+	 */
+	private static function get_rules_for_room_date( int $room_id, string $date ): array {
+		$d          = substr( $date, 0, 10 );
+		$room_rules = self::get_room_rules( $room_id );
+		$active     = array();
+
+		foreach ( $room_rules as $rule ) {
+			$start = substr( (string) ( $rule->start_date ?? '' ), 0, 10 );
+			$end   = substr( (string) ( $rule->end_date ?? '' ), 0, 10 );
+			if ( '' !== $start && '' !== $end && $start <= $d && $end >= $d ) {
+				$active[] = $rule;
+			}
+		}
+
+		return $active;
+	}
+
 	/**
 	 * Wire up pricing hooks.
 	 */
@@ -46,34 +202,7 @@ class SeasonalRates {
 	 * @return Money Modified price.
 	 */
 	public function apply_seasonal_rules_money( Money $price, int $room_id, string $date ): Money {
-		// Cache key is room+date specific; the query already resolves global and type-targeted rules.
-		$cache_key = sprintf( 'seasonal_rules_%d_%s', $room_id, $date );
-		$rules     = Cache::get_query( $cache_key, Cache::TABLE_PRICING_RULES );
-
-		if ( false === $rules || ! is_array( $rules ) ) {
-			global $wpdb;
-			// JOIN resolves the room's type_id so we can match:
-			// - room-specific rules  (pr.room_id = this room)
-			// - type-targeted rules  (pr.room_id = 0, pr.type_id = room's type)
-			// - global rules         (pr.room_id = 0, pr.type_id = 0)
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table query; caching handled by Cache::get_query()/set_query() above.
-			$results = $wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT pr.* FROM {$wpdb->prefix}mhbo_pricing_rules pr
-                 LEFT JOIN {$wpdb->prefix}mhbo_rooms r ON r.id = %d
-                 WHERE (pr.room_id = 0 OR pr.room_id = %d)
-                   AND (pr.type_id = 0 OR (r.type_id IS NOT NULL AND pr.type_id = r.type_id))
-                   AND pr.start_date <= DATE(%s) AND pr.end_date >= DATE(%s)
-                 ORDER BY pr.priority ASC",
-					(int) $room_id,
-					(int) $room_id,
-					$date,
-					$date
-				)
-			);
-			$rules   = is_array( $results ) ? $results : array();
-			Cache::set_query( $cache_key, $rules, Cache::TABLE_PRICING_RULES, 3600 );
-		}
+		$rules = self::get_rules_for_room_date( $room_id, $date );
 
 		foreach ( $rules as $rule ) {
 			// Only process seasonal rules (the default rule_type for all admin-created rules).
@@ -141,23 +270,36 @@ class SeasonalRates {
 
 		// Check weekend match.
 		if ( $weekend_enabled ) {
-			$weekend_days = get_option( 'mhbo_weekend_days', array( 'friday', 'saturday', 'sunday' ) );
-			if ( ! is_array( $weekend_days ) ) {
-				$weekend_days = ( is_string( $weekend_days ) && '' !== $weekend_days )
-					? explode( ',', $weekend_days )
-					: array();
+			$weekend_days_raw = get_option( 'mhbo_weekend_days', array( 'friday', 'saturday', 'sunday' ) );
+			if ( $weekend_days_raw !== self::$weekend_days_memo['raw'] ) {
+				$weekend_days = $weekend_days_raw;
+				if ( ! is_array( $weekend_days ) ) {
+					$weekend_days = ( is_string( $weekend_days ) && '' !== $weekend_days )
+						? explode( ',', $weekend_days )
+						: array();
+				}
+				self::$weekend_days_memo = array(
+					'raw' => $weekend_days_raw,
+					'map' => array_fill_keys( array_map( 'strval', $weekend_days ), true ),
+				);
 			}
 			$day_name   = HotelTime::day_name( $date );
-			$is_weekend = in_array( $day_name, $weekend_days, true );
+			$is_weekend = isset( self::$weekend_days_memo['map'][ $day_name ] );
 		}
 
 		// Check holiday match.
 		if ( $holiday_enabled ) {
 			$holiday_dates_raw = (string) get_option( 'mhbo_holiday_dates', '' );
-			if ( '' !== $holiday_dates_raw ) {
-				$holiday_dates = array_filter( array_map( 'trim', explode( ',', $holiday_dates_raw ) ), static fn( $date ): bool => '' !== $date );
-				$is_holiday    = in_array( $date, $holiday_dates, true );
+			if ( $holiday_dates_raw !== self::$holiday_dates_memo['raw'] ) {
+				$parsed_holidays          = '' !== $holiday_dates_raw
+					? array_filter( array_map( 'trim', explode( ',', $holiday_dates_raw ) ), static fn( string $d ): bool => '' !== $d )
+					: array();
+				self::$holiday_dates_memo = array(
+					'raw' => $holiday_dates_raw,
+					'map' => array_fill_keys( $parsed_holidays, true ),
+				);
 			}
+			$is_holiday = isset( self::$holiday_dates_memo['map'][ $date ] );
 		}
 
 		if ( ! $is_weekend && ! $is_holiday ) {

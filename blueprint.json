@@ -7,7 +7,7 @@
   },
   "preferredVersions": {
     "php": "8.2",
-    "wp": "7.1.5"
+    "wp": "7.2"
   },
   "features": {
     "networking": true
@@ -19,7 +19,7 @@
       "step": "unzip",
       "zipFile": {
         "resource": "url",
-        "url": "https://raw.githubusercontent.com/leslieradue-web/modern-hotel-booking-free/4be3cbe/playground.zip"
+        "url": "https://raw.githubusercontent.com/leslieradue-web/modern-hotel-booking-free/main/playground.zip"
       },
       "extractToPath": "/wordpress"
     }

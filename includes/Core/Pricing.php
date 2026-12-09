@@ -41,18 +41,35 @@ class Pricing {
 	private static array $payment_amounts_cache = array();
 
 	/**
+	 * Per-request runtime static cache for room pricing data keyed by versions + room ID.
+	 *
+	 * @var array<string, \stdClass>
+	 */
+	private static array $room_data_runtime = array();
+
+	/**
 	 * Get room pricing data with caching.
 	 *
 	 * @param int $room_id Room ID.
 	 * @return \stdClass|null Room data object.
 	 */
 	public static function get_room_pricing_data( int $room_id ): ?\stdClass {
-		$version   = Cache::get_prices_version();
+		$version = Cache::get_prices_version();
+		$rt_key  = $version . ':' . Cache::get_version( Cache::TABLE_ROOMS ) . ':' . $room_id;
+
+		if ( isset( self::$room_data_runtime[ $rt_key ] ) ) {
+			return self::$room_data_runtime[ $rt_key ];
+		}
+
 		$cache_key = 'mhbo_room_policy_' . $room_id . '_' . $version;
 		$cached    = Cache::is_enabled() ? wp_cache_get( $cache_key, 'mhbo' ) : false;
 
 		if ( false !== $cached ) {
-			return ( $cached instanceof \stdClass ) ? $cached : null;
+			if ( $cached instanceof \stdClass ) {
+				self::$room_data_runtime[ $rt_key ] = $cached;
+				return $cached;
+			}
+			return null;
 		}
 
 		global $wpdb;
@@ -67,11 +84,14 @@ class Pricing {
 			)
 		);
 
-		if ( $row && Cache::is_enabled() ) {
-			wp_cache_set( $cache_key, $row, 'mhbo', 86400 );
+		if ( $row instanceof \stdClass ) {
+			self::$room_data_runtime[ $rt_key ] = $row;
+			if ( Cache::is_enabled() ) {
+				wp_cache_set( $cache_key, $row, 'mhbo', 86400 );
+			}
 		}
 
-		return $row;
+		return ( $row instanceof \stdClass ) ? $row : null;
 	}
 
 	/**
@@ -196,6 +216,7 @@ class Pricing {
 	 */
 	public static function reset_runtime_cache(): void {
 		self::$payment_amounts_cache = array();
+		self::$room_data_runtime     = array();
 	}
 
 	/**
@@ -296,24 +317,49 @@ class Pricing {
 	 */
 	public static function prime_room_cache( array $room_ids ): void {
 		global $wpdb;
-		if ( array() === $room_ids || ! Cache::is_enabled() ) {
+		if ( array() === $room_ids ) {
 			return;
 		}
 
-		$room_ids = array_map( 'absint', $room_ids );
-		$version  = Cache::get_prices_version();
+		$room_ids  = array_values( array_unique( array_filter( array_map( 'absint', $room_ids ), static fn( int $id ): bool => $id > 0 ) ) );
+		$version   = Cache::get_prices_version();
+		$rooms_ver = Cache::get_version( Cache::TABLE_ROOMS );
+
+		$to_fetch = array();
+		foreach ( $room_ids as $rid ) {
+			$rt_key = $version . ':' . $rooms_ver . ':' . $rid;
+			if ( ! isset( self::$room_data_runtime[ $rt_key ] ) ) {
+				$to_fetch[] = $rid;
+			}
+		}
+
+		if ( array() === $to_fetch ) {
+			return;
+		}
 
 		// 2026 BP: Rule 13 - No dynamic SQL templates. Use placeholders for the IN clause.
-		$in_clause = implode( ',', array_fill( 0, count( $room_ids ), '%d' ) );
+		$in_clause = implode( ',', array_fill( 0, count( $to_fetch ), '%d' ) );
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $in_clause is a deterministic '%d' token string via array_fill.
-		$query = $wpdb->prepare( 'SELECT r.*, t.base_price, t.max_adults, t.max_children, t.child_age_free_limit, t.child_rate FROM ' . $wpdb->prefix . 'mhbo_rooms r JOIN ' . $wpdb->prefix . 'mhbo_room_types t ON r.type_id = t.id WHERE r.id IN (' . $in_clause . ')', ...$room_ids );
+		$query = $wpdb->prepare( 'SELECT r.*, t.base_price, t.max_adults, t.max_children, t.child_age_free_limit, t.child_rate FROM ' . $wpdb->prefix . 'mhbo_rooms r JOIN ' . $wpdb->prefix . 'mhbo_room_types t ON r.type_id = t.id WHERE r.id IN (' . $in_clause . ')', ...$to_fetch );
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
 		$results = $wpdb->get_results( $query );
+		if ( ! is_array( $results ) ) {
+			return;
+		}
 
+		$cache_enabled = Cache::is_enabled();
 		foreach ( $results as $room ) {
-			$key = 'mhbo_room_policy_' . $room->id . '_' . $version;
-			wp_cache_set( $key, $room, 'mhbo', 86400 );
+			if ( ! $room instanceof \stdClass ) {
+				continue;
+			}
+			$rid                                = (int) ( $room->id ?? 0 );
+			$rt_key                             = $version . ':' . $rooms_ver . ':' . $rid;
+			self::$room_data_runtime[ $rt_key ] = $room;
+			if ( $cache_enabled ) {
+				$key = 'mhbo_room_policy_' . $rid . '_' . $version;
+				wp_cache_set( $key, $room, 'mhbo', 86400 );
+			}
 		}
 	}
 

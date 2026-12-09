@@ -36,6 +36,18 @@ final class Tier {
 	public const ACCOUNT_URL = 'https://modernhotelwp.com/account/';
 
 	/**
+	 * Per-request memoized effective tier (disabled in test suite).
+	 */
+	private static ?string $runtime_effective_tier = null;
+
+	/**
+	 * Flush per-request memoized tier state.
+	 */
+	public static function flush_runtime_cache(): void {
+		self::$runtime_effective_tier = null;
+	}
+
+	/**
 	 * Numeric rank for deterministic tier hierarchy comparison.
 	 */
 	public const ORDER = array(
@@ -222,6 +234,10 @@ if ( defined( 'MHBO_PRODUCT_TIER' ) ) {
 	 * @return string 'free' | 'starter' | 'pro'
 	 */
 	public static function get_effective_tier(): string {
+		if ( ! self::is_test_environment() && null !== self::$runtime_effective_tier ) {
+			return self::$runtime_effective_tier;
+		}
+
 		$package_tier = self::get_package_tier();
 
 		if ( self::TIER_FREE === $package_tier ) {
@@ -250,7 +266,11 @@ if ( defined( 'MHBO_PRODUCT_TIER' ) ) {
 		
 		// phpcs:enable Squiz.Commenting.BlockComment.NoNewLine
 
-return $effective;
+if ( ! self::is_test_environment() ) {
+			self::$runtime_effective_tier = $effective;
+		}
+
+		return $effective;
 	}
 
 	/**
@@ -417,6 +437,8 @@ if ( function_exists( 'apply_filters' ) ) {
 	 * Targeted invalidation (does NOT use aggressive wp_cache_flush).
 	 */
 	public static function flush_cache(): void {
+		self::flush_runtime_cache();
+		
 		if ( function_exists( 'delete_transient' ) ) {
 			delete_transient( 'mhbo_effective_tier' );
 			

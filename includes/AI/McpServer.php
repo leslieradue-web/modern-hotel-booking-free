@@ -26,7 +26,7 @@ use Throwable;
  *
  * @package MHBO\AI
  * @since   2.3.8
- * @version 3.0.5 (Streamable HTTP 2026 Edition)
+ * @version 3.0.6 (Streamable HTTP 2026 Edition)
  */
 class McpServer {
 
@@ -201,7 +201,7 @@ class McpServer {
 				array(
 					'name'                => 'Modern Hotel Booking MCP Server',
 					'server_id'           => self::SERVER_ID,
-					'version'             => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5',
+					'version'             => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6',
 					'status'              => 'active',
 					'transport'           => 'Streamable HTTP (JSON-RPC 2.0 over POST)',
 					'supported_protocols' => self::SUPPORTED_VERSIONS,
@@ -320,7 +320,7 @@ class McpServer {
 					),
 					'serverInfo'      => array(
 						'name'    => 'Modern Hotel Booking MCP Server',
-						'version' => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5',
+						'version' => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6',
 					),
 					'instructions'    => __( 'Official Model Context Protocol server for Modern Hotel Booking. Query real-time room availability, policies, rates, and direct booking links.', 'modern-hotel-booking' ),
 				),
@@ -786,7 +786,7 @@ return $map;
 			'info'    => array(
 				'title'       => __( 'Modern Hotel Booking AI Assistant API', 'modern-hotel-booking' ),
 				'description' => __( 'Public machine-readable API for room availability, rates, policies, and direct booking links.', 'modern-hotel-booking' ),
-				'version'     => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5',
+				'version'     => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6',
 			),
 			'servers' => array(
 				array(
@@ -1020,7 +1020,7 @@ return $map;
 				'id'          => self::SERVER_ID,
 				'name'        => I18n::get_label( 'ai_mcp_name' ),
 				'description' => I18n::get_label( 'ai_mcp_description' ),
-				'version'     => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5',
+				'version'     => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6',
 				'abilities'   => self::get_registered_ability_names(),
 				'resources'   => array( self::SERVER_ID . '/site-knowledge-base' ),
 			)
@@ -1044,7 +1044,7 @@ return $map;
 				self::SERVER_ROUTE,
 				I18n::get_label( 'ai_mcp_name' ),
 				I18n::get_label( 'ai_mcp_description' ),
-				defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.5',
+				defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6',
 				array( 'WP\\MCP\\Transport\\Http\\RestTransport' ),
 				null,
 				null,

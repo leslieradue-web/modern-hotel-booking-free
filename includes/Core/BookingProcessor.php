@@ -69,9 +69,12 @@ class BookingProcessor {
 	 *                                               internal caller (e.g. manual admin creation) can persist
 	 *                                               post-insert overrides and ledger writes before notifying once.
 	 *                                               MUST only be set via this parameter — never via $data.
+	 * @param bool                 $bypass_email_verification When true, skips public Pay-on-Arrival email OTP
+	 *                                                        enforcement (reserved for authenticated server-side API-key
+	 *                                                        integrations). MUST only be set via this parameter — never via $data.
 	 * @return array<string, mixed>|\WP_Error Result array on success, WP_Error on failure.
 	 */
-	public static function process( array $data, bool $bypass_lock = false, bool $trusted_internal = false, bool $defer_hooks = false ): array|\WP_Error {
+	public static function process( array $data, bool $bypass_lock = false, bool $trusted_internal = false, bool $defer_hooks = false, bool $bypass_email_verification = false ): array|\WP_Error {
 		global $wpdb;
 
 		// 1. Sanitize Inputs
@@ -90,8 +93,9 @@ class BookingProcessor {
 		$is_public_source = in_array( strtolower( $source ), array( 'public', 'ai_concierge' ), true );
 		$external_id      = sanitize_text_field( $data['external_id'] ?? '' );
 		$parent_token     = sanitize_text_field( $data['parent_token'] ?? '' );
-		$raw_bypass_past  = ! empty( $data['bypass_past'] );
-		$session_token    = sanitize_text_field( $data['session_token'] ?? $data['mhbo_session_token'] ?? '' );
+		$raw_bypass_past          = ! empty( $data['bypass_past'] );
+		$session_token            = sanitize_text_field( $data['session_token'] ?? $data['mhbo_session_token'] ?? '' );
+		$email_verification_token = sanitize_text_field( (string) ( $data['email_verification_token'] ?? $data['mhbo_email_verification_token'] ?? '' ) );
 
 if ( 0 === $update_id && '' !== $session_token ) {
 			$session_meta = get_transient( 'mhbo_booking_session_' . $session_token ) ?: get_transient( 'mhbo_session_' . $session_token );
@@ -190,7 +194,11 @@ if ( 0 === $update_id && '' !== $session_token ) {
 			unset( $data['is_multi_room'] );
 		}
 
-		// Resolve room_id from type_id if it's 0 (category booking)
+if ( ! $is_privileged ) {
+			$payment_method = 'arrival';
+		}
+
+// Resolve room_id from type_id if it's 0 (category booking)
 		if ( 0 === $room_id && 0 !== $type_id && '' !== $check_in && '' !== $check_out ) {
 			$resolved_room = Pricing::find_available_room( $type_id, $check_in, $check_out, $guests );
 			if ( $resolved_room ) {
@@ -237,6 +245,24 @@ if ( ! $bypass_past ) {
 		}
 		if ( $check_out <= $check_in ) {
 			return new \WP_Error( 'mhbo_invalid_range', I18n::get_label( 'label_check_out_after' ) );
+		}
+
+		// Opt-in public frontend Pay-on-Arrival email verification gate (Free, Starter & Pro).
+		// Staff, Tablet Mode, iCal/OTA, AI Concierge (ChatSession OTP), API-key integrations,
+		// and verified online payments bypass this check completely.
+		$requires_email_verification = EmailVerificationService::is_required_for_booking(
+			$payment_method,
+			$source,
+			$is_privileged,
+			0,
+			'pending',
+			$bypass_email_verification
+		);
+		if ( $requires_email_verification ) {
+			$proof_check = EmailVerificationService::validate_proof( $email_verification_token, $customer_email );
+			if ( is_wp_error( $proof_check ) ) {
+				return $proof_check;
+			}
 		}
 
 		// 3. Pro Features Check
@@ -517,6 +543,13 @@ $raw_admin_notes = (string) ( $data['admin_notes'] ?? ( $data['notes'] ?? '' ) )
 				$insert_data['payment_ledger'] = null;
 			}
 
+			if ( $requires_email_verification ) {
+				$claim_result = EmailVerificationService::claim_proof_atomically( $email_verification_token, $customer_email );
+				if ( is_wp_error( $claim_result ) ) {
+					return $claim_result;
+				}
+			}
+
 			if ( $update_id > 0 ) {
                 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write; cache invalidated via Cache::invalidate_booking() below.
 				$wpdb->update( "{$wpdb->prefix}mhbo_bookings", $insert_data, array( 'id' => $update_id ) );
@@ -533,6 +566,10 @@ $raw_admin_notes = (string) ( $data['admin_notes'] ?? ( $data['notes'] ?? '' ) )
 
 			// 7. Post-Processing
 			Cache::invalidate_booking( $booking_id, $room_id );
+
+			if ( $requires_email_verification ) {
+				EmailVerificationService::record_pending_booking( $customer_email );
+			}
 
 // Clean up transients
 			if ( isset( $data['stripe_pi'] ) ) {

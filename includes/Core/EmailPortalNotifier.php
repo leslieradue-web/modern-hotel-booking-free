@@ -19,11 +19,12 @@ class EmailPortalNotifier {
 	 * Uses template-driven layout, multilingual translation, customizable subject and message,
 	 * and standard Law 58 transactional headers.
 	 *
-	 * @param string $to   Guest email.
-	 * @param string $code 6-digit verification code.
+	 * @param string $to             Guest email.
+	 * @param string $code           6-digit verification code.
+	 * @param int    $expiry_minutes Code validity window in minutes (default 20).
 	 * @return bool True if sent, false otherwise.
 	 */
-	public static function send_verification_email( string $to, string $code ): bool {
+	public static function send_verification_email( string $to, string $code, int $expiry_minutes = 20 ): bool {
 		$to = sanitize_email( $to );
 		if ( ! is_email( $to ) ) {
 			return false;
@@ -48,11 +49,15 @@ class EmailPortalNotifier {
 		$subject = (string) ( I18n::decode( $template_subject, $lang ) ?? '' );
 		$message = (string) ( I18n::decode( $template_message, $lang ) ?? '' );
 
+		$mins = max( 1, $expiry_minutes );
+		/* translators: %d: number of minutes until the verification code expires */
+		$expiry_label = sprintf( _n( '%d minute', '%d minutes', $mins, 'modern-hotel-booking' ), $mins );
+
 		// Merge verification-specific and business placeholders
 		$business_placeholders     = EmailPlaceholderBuilder::get_business_placeholders( $lang );
 		$verification_placeholders = array(
 			'{verification_code}'   => esc_html( $code ),
-			'{verification_expiry}' => esc_html__( '20 minutes', 'modern-hotel-booking' ),
+			'{verification_expiry}' => esc_html( $expiry_label ),
 			'{customer_email}'      => esc_html( $to ),
 			'{guest_email}'         => esc_html( $to ),
 		);

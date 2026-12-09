@@ -199,7 +199,20 @@ class Client {
 	 * @param string $option Option name.
 	 */
 	public static function maybe_flush_on_option_change( string $option ): void {
-		if ( str_starts_with( $option, 'connectors_ai_' ) || in_array( $option, array( 'mhbo_ai_provider', 'mhbo_ai_model', 'mhbo_ai_api_key' ), true ) ) {
+		if (
+			str_starts_with( $option, 'connectors_ai_' )
+			|| in_array(
+				$option,
+				array(
+					'mhbo_ai_provider',
+					'mhbo_ai_model',
+					'mhbo_ai_api_key',
+					'wpai_feature_key-encryption_enabled',
+					'wpai_connector_approvals',
+				),
+				true
+			)
+		) {
 			self::flush_native_availability();
 		}
 	}
@@ -1313,6 +1326,10 @@ return $result;
 
 		$provider_id = (string) $result->getProviderMetadata()->getId();
 		$model_id    = (string) $result->getModelMetadata()->getId();
+		$error       = null;
+		if ( '' === trim( $text ) && array() === $tool_calls && in_array( $finish_reason, array( 'error', 'content_filter', 'length' ), true ) ) {
+			$error = sprintf( 'AI provider returned no content (finish_reason: %s).', $finish_reason );
+		}
 
 		return array(
 			'content'           => $text,
@@ -1320,7 +1337,7 @@ return $result;
 			'thought_signature' => $text_signature,
 			'tool_calls'        => $tool_calls,
 			'finish_reason'     => $finish_reason,
-			'error'             => null,
+			'error'             => $error,
 			'model'             => '' !== $provider_id && '' !== $model_id ? "{$provider_id}:{$model_id}" : $model_id,
 		);
 	}

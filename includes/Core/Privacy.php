@@ -36,6 +36,7 @@ class Privacy {
 					$content .= '<p>' . esc_html__( 'We use functional cookies and browser storage strictly necessary for managing guest room reservations, checkout flows, and user preferences:', 'modern-hotel-booking' ) . '</p>';
 					$content .= '<ul>';
 					$content .= '<li><strong>mhbo_session (Cookie)</strong>: ' . esc_html__( 'Maintains your room reservation cart, dates, and checkout session (Duration: 1 hour).', 'modern-hotel-booking' ) . '</li>';
+					$content .= '<li><strong>mhbo_bv_sid (Cookie)</strong>: ' . esc_html__( 'Binds one-time email verification codes to your browser session for Pay-on-Arrival anti-spam protection when enabled (Duration: 24 hours).', 'modern-hotel-booking' ) . '</li>';
 					$content .= '<li><strong>mhbo_ai_session (Cookie)</strong>: ' . esc_html__( 'Preserves AI Concierge conversation state during your visit (Duration: 24 hours).', 'modern-hotel-booking' ) . '</li>';
 					$content .= '<li><strong>mhbo_check_in / mhbo_check_out (LocalStorage)</strong>: ' . esc_html__( 'Remembers selected travel dates between page navigations.', 'modern-hotel-booking' ) . '</li>';
 					$content .= '<li><strong>mhbo_currency (LocalStorage)</strong>: ' . esc_html__( 'Preserves selected display currency for room rate pricing.', 'modern-hotel-booking' ) . '</li>';

@@ -27,6 +27,9 @@ class HotelTime {
 	/** @var \DateTimeZone|null Runtime-cached timezone object (process-scoped). */
 	private static ?\DateTimeZone $tz = null;
 
+	/** @var array<string, string> Per-request day-name lookup cache keyed by timezone + Y-m-d. */
+	private static array $day_name_cache = array();
+
 	/**
 	 * Initialize automatic hook listeners for timezone invalidation.
 	 */
@@ -92,7 +95,8 @@ class HotelTime {
 	 * Invalidate the cached timezone object.
 	 */
 	public static function reset(): void {
-		self::$tz = null;
+		self::$tz             = null;
+		self::$day_name_cache = array();
 	}
 
 	/**
@@ -221,7 +225,13 @@ class HotelTime {
 	 * @return string Lowercase English day name ('monday'…'sunday').
 	 */
 	public static function day_name( string $ymd ): string {
-		return strtolower( self::date( 'l', self::midnight( $ymd ) ) );
+		$key = self::timezone()->getName() . ':' . $ymd;
+		if ( isset( self::$day_name_cache[ $key ] ) ) {
+			return self::$day_name_cache[ $key ];
+		}
+		$name                         = strtolower( self::date( 'l', self::midnight( $ymd ) ) );
+		self::$day_name_cache[ $key ] = $name;
+		return $name;
 	}
 
 	/**

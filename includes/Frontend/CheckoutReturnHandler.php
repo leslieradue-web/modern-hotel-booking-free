@@ -442,8 +442,9 @@ $calc_preview = Pricing::calculate_booking_money( $room_id, $check_in, $check_ou
 			'booking_token'       => isset( $_POST['mhbo_booking_token'] ) ? sanitize_text_field( wp_unslash( $_POST['mhbo_booking_token'] ) ) : '',
 			'resume_nonce'        => isset( $_POST['mhbo_resume_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['mhbo_resume_nonce'] ) ) : '',
 			'page_url'            => $this->shortcode->get_booking_page_url(),
-			'language'            => isset( $_POST['booking_language'] ) ? sanitize_key( wp_unslash( $_POST['booking_language'] ) ) : I18n::get_current_language(),
-			'consent'             => isset( $_POST['mhbo_consent'] ) ? (bool) sanitize_text_field( wp_unslash( $_POST['mhbo_consent'] ) ) : false,
+			'language'                 => isset( $_POST['booking_language'] ) ? sanitize_key( wp_unslash( $_POST['booking_language'] ) ) : I18n::get_current_language(),
+			'email_verification_token' => isset( $_POST['mhbo_email_verification_token'] ) ? sanitize_text_field( wp_unslash( $_POST['mhbo_email_verification_token'] ) ) : '',
+			'consent'                  => isset( $_POST['mhbo_consent'] ) ? (bool) sanitize_text_field( wp_unslash( $_POST['mhbo_consent'] ) ) : false,
 			'terms_accepted'      => isset( $_POST['mhbo_terms_accepted'] ) ? (bool) sanitize_text_field( wp_unslash( $_POST['mhbo_terms_accepted'] ) ) : false,
 			
 		);

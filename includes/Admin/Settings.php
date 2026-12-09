@@ -3,6 +3,7 @@
 namespace MHBO\Admin;
 
 use MHBO\Core\Capabilities;
+use MHBO\Core\EmailVerificationService;
 use MHBO\Core\HotelTime;
 
 use MHBO\Core\Security;
@@ -135,6 +136,12 @@ class Settings {
 
 // Security Settings
         register_setting('mhbo_settings_group', 'mhbo_trusted_proxies', array('default' => '', 'sanitize_callback' => array(Security::class, 'sanitize_trusted_proxies')));
+        register_setting('mhbo_settings_group', EmailVerificationService::OPTION_ENABLED, array('type' => 'integer', 'default' => 0, 'sanitize_callback' => 'absint'));
+        register_setting('mhbo_settings_group', EmailVerificationService::OPTION_TTL_MINUTES, array('type' => 'integer', 'default' => 10, 'sanitize_callback' => array(EmailVerificationService::class, 'sanitize_ttl')));
+        register_setting('mhbo_settings_group', EmailVerificationService::OPTION_MAX_SENDS, array('type' => 'integer', 'default' => 5, 'sanitize_callback' => array(EmailVerificationService::class, 'sanitize_max_sends')));
+        register_setting('mhbo_settings_group', EmailVerificationService::OPTION_LIMIT_BOOKINGS, array('type' => 'integer', 'default' => 0, 'sanitize_callback' => 'absint'));
+        register_setting('mhbo_settings_group', EmailVerificationService::OPTION_MAX_BOOKINGS, array('type' => 'integer', 'default' => 3, 'sanitize_callback' => array(EmailVerificationService::class, 'sanitize_max_bookings')));
+        register_setting('mhbo_settings_group', EmailVerificationService::OPTION_BOOKING_WINDOW_HRS, array('type' => 'integer', 'default' => 24, 'sanitize_callback' => array(EmailVerificationService::class, 'sanitize_booking_window_hours')));
 
         // Display Settings
         register_setting('mhbo_settings_group', 'mhbo_powered_by_link', array('default' => 0, 'sanitize_callback' => 'absint'));

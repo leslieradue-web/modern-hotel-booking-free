@@ -165,6 +165,13 @@ class Complianz {
 				'purpose'   => __( 'Stores the guest reservation session, selected room dates, and checkout progress.', 'modern-hotel-booking' ),
 			),
 			array(
+				'name'      => $prefix . 'bv_sid',
+				'type'      => 'Cookie',
+				'category'  => 'Functional / Strictly Necessary',
+				'retention' => '24 hours',
+				'purpose'   => __( 'Binds one-time email verification codes to the guest browser session to prevent spam and calendar-blocking abuse on Pay-on-Arrival bookings (set only when email verification is enabled).', 'modern-hotel-booking' ),
+			),
+			array(
 				'name'      => $prefix . 'ai_session',
 				'type'      => 'Cookie',
 				'category'  => 'Functional',

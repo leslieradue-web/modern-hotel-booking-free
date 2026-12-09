@@ -6,6 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use MHBO\Core\EmailVerificationService;
 use MHBO\Core\HotelTime;
 use MHBO\Core\I18n;
 use MHBO\Core\Tier;
@@ -280,8 +281,14 @@ class SettingsGeneralView {
         $terms_page_help        = __( 'Automatically linked from the Terms checkbox when [terms_and_conditions] is used.', 'modern-hotel-booking' );
 
 // 10. Security & System
-        $proxies    = (string) get_option('mhbo_trusted_proxies', '');
-        $keep_data  = (int) get_option('mhbo_save_data_on_uninstall', 1);
+        $proxies           = (string) get_option('mhbo_trusted_proxies', '');
+        $keep_data         = (int) get_option('mhbo_save_data_on_uninstall', 1);
+        $ev_enabled        = EmailVerificationService::is_enabled() ? 1 : 0;
+        $ev_ttl            = EmailVerificationService::get_ttl_minutes();
+        $ev_max_sends      = EmailVerificationService::get_max_sends_per_browser();
+        $ev_limit_bookings = EmailVerificationService::is_booking_limit_enabled() ? 1 : 0;
+        $ev_max_bookings   = EmailVerificationService::get_max_pending_bookings();
+        $ev_window_hours   = EmailVerificationService::get_booking_window_hours();
         ?>
 
         <?php
@@ -1315,12 +1322,90 @@ class SettingsGeneralView {
                         <div class="mhbo-settings-section-icon"><span class="dashicons dashicons-shield"></span></div>
                         <div>
                             <h3 class="mhbo-settings-section-title"><?php echo esc_html(I18n::get_label('settings_section_security')); ?></h3>
-                            <p class="mhbo-settings-section-desc"><?php echo esc_html(__('Reverse proxy trust list for client IP detection and plugin data retention.', 'modern-hotel-booking')); ?></p>
+                            <p class="mhbo-settings-section-desc"><?php echo esc_html(__('Frontend Pay-on-Arrival email verification, reverse proxy trust list for client IP detection, and plugin data retention.', 'modern-hotel-booking')); ?></p>
                         </div>
                     </div>
                 </div>
 
                 <div class="mhbo-settings-grid mhbo-grid-2col">
+                    <div class="mhbo-form-group mhbo-span-full">
+                        <div class="mhbo-switch-row">
+                            <div class="mhbo-switch-info">
+                                <span id="mhbo_require_email_verification_title" class="mhbo-switch-title"><?php echo esc_html(__('Require Email Verification Code for Pay-on-Arrival Bookings', 'modern-hotel-booking')); ?></span>
+                                <p class="mhbo-switch-desc"><?php echo esc_html(__('Optional anti-spam & anti-calendar-blocking protection. Sends a 6-digit verification PIN to confirm the guest email address before creating a pending public frontend booking. Backend staff, Tablet Mode, iCal/OTA imports, and paid online checkouts are unaffected.', 'modern-hotel-booking')); ?></p>
+                            </div>
+                            <label class="mhbo-toggle-switch">
+                                <input type="hidden" name="mhbo_require_email_verification" value="0">
+                                <input type="checkbox" id="mhbo_require_email_verification" name="mhbo_require_email_verification" value="1" aria-labelledby="mhbo_require_email_verification_title" <?php checked(1, $ev_enabled); ?>>
+                                <span class="mhbo-toggle-slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="mhbo-conditional-child" data-parent-toggle="mhbo_require_email_verification" style="<?php echo $ev_enabled ? '' : 'display:none;'; ?>">
+                            <div class="mhbo-settings-grid mhbo-grid-2col" style="margin-top: 12px;">
+                                <div class="mhbo-form-group">
+                                    <label class="mhbo-form-label" for="mhbo_email_verification_ttl"><?php echo esc_html(__('Verification Code Expiry (Minutes)', 'modern-hotel-booking')); ?></label>
+                                    <input type="number" id="mhbo_email_verification_ttl" name="mhbo_email_verification_ttl" value="<?php echo esc_attr( (string) $ev_ttl ); ?>" min="5" max="30" class="mhbo-form-input">
+                                    <p class="mhbo-form-help"><?php echo esc_html(__('How long each single-use 6-digit code remains valid (5–30 minutes; recommended: 10).', 'modern-hotel-booking')); ?></p>
+                                </div>
+                                <div class="mhbo-form-group">
+                                    <label class="mhbo-form-label" for="mhbo_email_verification_max_sends"><?php echo esc_html(__('Max Codes per Browser (15 Minutes)', 'modern-hotel-booking')); ?></label>
+                                    <input type="number" id="mhbo_email_verification_max_sends" name="mhbo_email_verification_max_sends" value="<?php echo esc_attr( (string) $ev_max_sends ); ?>" min="2" max="15" class="mhbo-form-input">
+                                    <p class="mhbo-form-help"><?php echo esc_html(__('Maximum verification emails a single browser session can request within 15 minutes (2–15; 60s resend cooldown applies).', 'modern-hotel-booking')); ?></p>
+                                </div>
+
+                                <div class="mhbo-form-group mhbo-span-full">
+                                    <div class="mhbo-switch-row">
+                                        <div class="mhbo-switch-info">
+                                            <span id="mhbo_email_verification_limit_bookings_title" class="mhbo-switch-title"><?php echo esc_html(__('Limit Unpaid Pending Bookings per Browser / Email', 'modern-hotel-booking')); ?></span>
+                                            <p class="mhbo-switch-desc"><?php echo esc_html(__('Optional. Prevent a single browser or email address (including +alias variations) from creating repeated unpaid pending reservations to block calendar availability.', 'modern-hotel-booking')); ?></p>
+                                        </div>
+                                        <label class="mhbo-toggle-switch">
+                                            <input type="hidden" name="mhbo_email_verification_limit_bookings" value="0">
+                                            <input type="checkbox" id="mhbo_email_verification_limit_bookings" name="mhbo_email_verification_limit_bookings" value="1" aria-labelledby="mhbo_email_verification_limit_bookings_title" <?php checked(1, $ev_limit_bookings); ?>>
+                                            <span class="mhbo-toggle-slider"></span>
+                                        </label>
+                                    </div>
+
+                                    <div class="mhbo-conditional-child" data-parent-toggle="mhbo_email_verification_limit_bookings" style="<?php echo $ev_limit_bookings ? '' : 'display:none;'; ?>">
+                                        <div class="mhbo-settings-grid mhbo-grid-2col" style="margin-top: 10px;">
+                                            <div class="mhbo-form-group">
+                                                <label class="mhbo-form-label" for="mhbo_email_verification_max_bookings"><?php echo esc_html(__('Max Unpaid Pending Bookings', 'modern-hotel-booking')); ?></label>
+                                                <input type="number" id="mhbo_email_verification_max_bookings" name="mhbo_email_verification_max_bookings" value="<?php echo esc_attr( (string) $ev_max_bookings ); ?>" min="1" max="50" class="mhbo-form-input">
+                                                <p class="mhbo-form-help"><?php echo esc_html(__('Maximum verified Pay-on-Arrival bookings allowed per browser or email within the configured window (1–50).', 'modern-hotel-booking')); ?></p>
+                                            </div>
+                                            <div class="mhbo-form-group">
+                                                <label class="mhbo-form-label" for="mhbo_email_verification_booking_window_hours"><?php echo esc_html(__('Limit Window (Hours)', 'modern-hotel-booking')); ?></label>
+                                                <input type="number" id="mhbo_email_verification_booking_window_hours" name="mhbo_email_verification_booking_window_hours" value="<?php echo esc_attr( (string) $ev_window_hours ); ?>" min="1" max="168" class="mhbo-form-input">
+                                                <p class="mhbo-form-help"><?php echo esc_html(__('Time window in hours before the pending-booking allowance resets (1–168 hours).', 'modern-hotel-booking')); ?></p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mhbo-form-group mhbo-span-full">
+                                    <p class="mhbo-form-help" style="margin: 0;">
+                                        <?php
+                                        $emails_tab_url = admin_url('admin.php?page=mhbo-settings&tab=emails');
+                                        echo wp_kses(
+                                            sprintf(
+                                                /* translators: %s: URL to Emails settings tab */
+                                                __('Tip: Ensure outgoing WordPress email (SMTP) is working before enabling this option. You can customize the PIN email or send a test email in the <a href="%s">Emails tab</a> ("Guest: Identity Verification PIN").', 'modern-hotel-booking'),
+                                                esc_url($emails_tab_url)
+                                            ),
+                                            array(
+                                                'a' => array(
+                                                    'href' => true,
+                                                ),
+                                            )
+                                        );
+                                        ?>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="mhbo-form-group mhbo-span-full">
                         <label class="mhbo-form-label" for="mhbo_trusted_proxies"><?php echo esc_html(I18n::get_label('settings_label_proxies')); ?></label>
                         <textarea id="mhbo_trusted_proxies" name="mhbo_trusted_proxies" rows="3" class="large-text code" placeholder="127.0.0.1&#10;10.0.0.0/8&#10;172.16.0.0/12"><?php echo esc_textarea($proxies); ?></textarea>

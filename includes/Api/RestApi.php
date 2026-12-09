@@ -113,6 +113,10 @@ register_rest_route(
 						'sanitize_callback' => 'absint',
 						'default'           => 0,
 					),
+					'known_hash'  => array(
+						'required'          => false,
+						'sanitize_callback' => 'sanitize_key',
+					),
 				),
 			)
 		);
@@ -261,13 +265,20 @@ register_rest_route(
 						'sanitize_callback' => 'absint',
 						'default'           => 1,
 					),
-					'payment_method' => array(
+					'payment_method'           => array(
 						'required'          => false,
 						'validate_callback' => function ( $value ) {
 							return in_array( $value, array( 'arrival', 'stripe', 'paypal', 'braintree' ), true );
 						},
 						'sanitize_callback' => 'sanitize_key',
 						'default'           => 'arrival',
+					),
+					'email_verification_token' => array(
+						'required'          => false,
+						'type'              => 'string',
+						'maxLength'         => 64,
+						'sanitize_callback' => 'sanitize_text_field',
+						'default'           => '',
 					),
 				),
 			)
@@ -619,14 +630,32 @@ return implode( '_', $parts );
 			Cache::bump( Cache::TABLE_SETTINGS );
 		}
 		$version_hash = self::get_calendar_version_hash();
-		
-		$transient_key  = 'mhbo_cal_payload_' . $room_id . '_' . $year . '_' . $month . '_o' . $offset_days . '_l' . $days_limit . '_v' . md5( $version_hash );
+		$current_hash = md5( $version_hash );
+		$known_hash   = sanitize_key( (string) ( $request->get_param( 'known_hash' ) ?: '' ) );
+
+		if ( '' !== $known_hash && hash_equals( $current_hash, $known_hash ) ) {
+			$unchanged_response = new \WP_REST_Response(
+				array(
+					'unchanged' => true,
+					'hash'      => $current_hash,
+				),
+				200
+			);
+			
+			$unchanged_response->header( 'X-MHBO-Calendar-Hash', $current_hash );
+			$unchanged_response->header( 'X-MHBO-Cache', 'NOT_MODIFIED' );
+			return $unchanged_response;
+		}
+
+		$transient_key  = 'mhbo_cal_payload_' . $room_id . '_' . $year . '_' . $month . '_o' . $offset_days . '_l' . $days_limit . '_v' . $current_hash;
 		$cached_payload = Cache::is_enabled() ? get_transient( $transient_key ) : false;
 
 		if ( false !== $cached_payload ) {
 			$cached_response = rest_ensure_response( $cached_payload );
 			if ( $cached_response instanceof \WP_REST_Response ) {
-				$cached_response->header( 'X-MHBO-Calendar-Hash', md5( $version_hash ) );
+				
+				$cached_response->header( 'X-MHBO-Calendar-Hash', $current_hash );
+				$cached_response->header( 'X-MHBO-Cache', 'HIT' );
 			}
 			return $cached_response;
 		}
@@ -635,7 +664,8 @@ return implode( '_', $parts );
 		if ( 0 === $room_id ) {
 			$data     = self::generate_aggregated_calendar_payload( $year, $month, $days_limit, $offset_days );
 			$response = rest_ensure_response( $data );
-			$response->header( 'X-MHBO-Calendar-Hash', md5( $version_hash ) );
+			$response->header( 'X-MHBO-Calendar-Hash', $current_hash );
+			$response->header( 'X-MHBO-Cache', 'MISS' );
 
 			if ( Cache::is_enabled() && is_array( $data ) && array() !== $data ) {
 				set_transient( $transient_key, $data, 12 * HOUR_IN_SECONDS );
@@ -654,7 +684,8 @@ $data = self::generate_calendar_payload( $room_id, $year, $month, $days_limit, $
 
 // BP 2026: Emit version hash header for Stale-While-Revalidate.
 		// The JS reads this to detect whether preloaded DOM data is still valid.
-		$response->header( 'X-MHBO-Calendar-Hash', md5( $version_hash ) );
+		$response->header( 'X-MHBO-Calendar-Hash', $current_hash );
+		$response->header( 'X-MHBO-Cache', 'MISS' );
 		
 		// Save to transient for caching ONLY if caching is enabled and payload is a non-empty array
 		if ( Cache::is_enabled() && is_array( $data ) && array() !== $data ) {
@@ -1918,7 +1949,14 @@ if ( ! $calc ) {
 					$status = 409;
 					break;
 				case 'mhbo_unauthorized':
+				case 'mhbo_email_verification_required':
 					$status = 403;
+					break;
+				case 'mhbo_pending_booking_limit':
+				case 'mhbo_verification_rate_limited':
+				case 'mhbo_verification_cooldown':
+				case 'mhbo_verification_attempts_exceeded':
+					$status = 429;
 					break;
 			}
 			return new \WP_Error( $result->get_error_code(), $result->get_error_message(), array( 'status' => $status ) );

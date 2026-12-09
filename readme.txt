@@ -4,7 +4,7 @@ Donate link: https://modernhotelwp.com/
 Tags: hotel booking, vacation rental, booking engine, bed and breakfast, accommodation
 Requires at least: 6.6
 Tested up to: 7.2
-Stable tag: 3.0.5
+Stable tag: 3.0.6
 Requires PHP: 8.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -394,6 +394,11 @@ All booking and guest data is stored locally in your WordPress database. The plu
 
 == Changelog ==
 
+= 3.0.6 =
+* **New (Opt-In — Free, Starter & Pro)**: Added optional **Pay-on-Arrival Email Verification (6-Digit OTP)** under **Hotel Booking > Settings > General > Security** (disabled by default) to stop automated spam and fake calendar-blocking reservations before a pending public frontend booking is created.
+* **Security & Rate Limiting**: Added a signed `HttpOnly; SameSite=Lax` browser verification cookie (`mhbo_bv_sid`), HMAC-SHA256 hashed OTP storage, 5-attempt lockout, 60-second resend cooldown, configurable browser/email/IP send caps, hidden anti-bot honeypot, atomic single-use proof claiming (TOCTOU protection), and an optional configurable pending-booking limit per browser/email (with `+alias` normalization).
+* **WordPress 7.2 & UX**: Added schema-validated REST endpoints (`/mhbo/v1/booking/email-verification/send` and `/verify`) with `Cache-Control: no-store`, `X-Robots-Tag: noindex`, `Retry-After` headers on HTTP `429`, cached-page anonymous nonce tolerance with same-origin checks, accessible inline OTP verification with paste cleanup, 6-digit auto-submit, Dark Mode styling, and Privacy Policy Guide / Complianz cookie catalog parity. Backend staff, Tablet Mode, iCal/OTA sync, AI Concierge, authenticated API calls, and paid online checkouts remain unaffected.
+
 = 3.0.5 =
 * **Compatibility**: Verified full compatibility with WordPress 7.2 (Abilities API input/output schema validation, native inline SVG admin menu icon, and REST CORS method filtering) and PHP 8.6 (verified across PHP 8.2, 8.4, 8.5, and 8.6).
 * **Abilities API & MCP**: Added top-level `default` input schemas across all zero/optional-argument read-only abilities, `integer|string` union typing for room/booking ID parameters, complete `output_schema` coverage across all 17 abilities, deterministic JSON `{}` serialization via `wp_prepare_json_value_for_client()` / `wp_prepare_json_schema_for_client()`, and scoped `rest_allowed_cors_methods` filtering on MCP routes.
@@ -423,6 +428,9 @@ All booking and guest data is stored locally in your WordPress database. The plu
 * **Improved**: Embedded tutorial and getting started video walkthrough references.
 
 == Upgrade Notice ==
+
+= 3.0.6 =
+Optional Pay-on-Arrival Email Verification (6-digit OTP) anti-spam protection for Free, Starter, and Pro (disabled by default — enable anytime under Settings > General > Security).
 
 = 3.0.5 =
 WordPress 7.2 & PHP 8.6 readiness release: full Abilities API & MCP schema hardening, native WP 7.2 inline SVG admin menu icon with WP 6.6–7.1 fallback, and Free/Starter daily cron fix.

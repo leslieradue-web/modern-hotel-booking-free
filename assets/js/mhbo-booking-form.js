@@ -1422,6 +1422,491 @@
 		// Initial visibility
 		updateDepositVisibility();
 
+		// ── Pay-on-Arrival Email Verification (OTP) ──────────────────────────
+		const evRequired = !! (
+			typeof mhbo_vars !== 'undefined' &&
+			mhbo_vars &&
+			mhbo_vars.email_verification_required
+		);
+		const evPanel = wrapper.querySelector( '.mhbo-email-verify-panel' );
+		const evSubmitContainer = wrapper.querySelector(
+			'.mhbo-submit-container'
+		);
+		const evTokenInput = form.querySelector(
+			'input[name="mhbo_email_verification_token"]'
+		);
+		const evEmailInput = form.querySelector( 'input[name="customer_email"]' );
+		const evHpInput = form.querySelector( 'input[name="mhbo_hp_website"]' );
+		const ownerWin =
+			( form.ownerDocument && form.ownerDocument.defaultView ) || window;
+
+		let evChallengeToken = '';
+		let evCooldownTimer = null;
+		let evStartCooldownFn = null;
+		let evBusy = false;
+
+		function setSubmitContainerVisible( visible ) {
+			if ( evSubmitContainer ) {
+				evSubmitContainer.style.display = visible ? '' : 'none';
+			}
+		}
+
+		function clearEvCooldown() {
+			if ( evCooldownTimer !== null ) {
+				ownerWin.clearInterval( evCooldownTimer );
+				evCooldownTimer = null;
+			}
+		}
+
+		function resetEvState( hidePanel ) {
+			clearEvCooldown();
+			evChallengeToken = '';
+			evStartCooldownFn = null;
+			if ( evTokenInput ) {
+				evTokenInput.value = '';
+			}
+			if ( hidePanel && evPanel ) {
+				evPanel.style.display = 'none';
+				evPanel.textContent = '';
+				setSubmitContainerVisible( true );
+			}
+		}
+
+		function setEvStatus( statusEl, msg, isError ) {
+			if ( ! statusEl ) {
+				return;
+			}
+			statusEl.textContent = msg || '';
+			statusEl.className = isError
+				? 'mhbo-email-verify-status is-error'
+				: 'mhbo-email-verify-status is-info';
+			statusEl.style.display = msg ? '' : 'none';
+		}
+
+		function renderEvPanel( maskedEmail, cooldownSeconds ) {
+			if ( ! evPanel ) {
+				return;
+			}
+			clearEvCooldown();
+			evPanel.textContent = '';
+
+			const card = document.createElement( 'div' );
+			card.className = 'mhbo-email-verify-card';
+
+			const header = document.createElement( 'div' );
+			header.className = 'mhbo-email-verify-header';
+
+			const title = document.createElement( 'strong' );
+			title.className = 'mhbo-email-verify-title';
+			title.textContent =
+				( mhbo_vars && mhbo_vars.msg_ev_title ) ||
+				'Verify your email address';
+			header.appendChild( title );
+
+			const desc = document.createElement( 'p' );
+			desc.className = 'mhbo-email-verify-desc';
+			const sentTpl =
+				( mhbo_vars && mhbo_vars.msg_ev_sent_to ) ||
+				'Enter the 6-digit verification code sent to %s to complete your Pay-on-Arrival booking.';
+			desc.textContent = sentTpl.replace( '%s', maskedEmail );
+
+			const fieldWrap = document.createElement( 'div' );
+			fieldWrap.className = 'mhbo-email-verify-field';
+
+			const codeId =
+				'mhbo-ev-code-' + Math.random().toString( 36 ).slice( 2, 8 );
+			const label = document.createElement( 'label' );
+			label.className = 'mhbo-email-verify-label';
+			label.setAttribute( 'for', codeId );
+			label.textContent =
+				( mhbo_vars && mhbo_vars.msg_ev_code_label ) ||
+				'6-Digit Verification Code';
+
+			const codeInput = document.createElement( 'input' );
+			codeInput.type = 'text';
+			codeInput.id = codeId;
+			codeInput.className = 'mhbo-email-verify-input';
+			codeInput.inputMode = 'numeric';
+			codeInput.autocomplete = 'one-time-code';
+			codeInput.maxLength = 12;
+			codeInput.pattern = '[0-9]{6}';
+			codeInput.placeholder =
+				( mhbo_vars && mhbo_vars.msg_ev_code_placeholder ) || '123456';
+
+			fieldWrap.appendChild( label );
+			fieldWrap.appendChild( codeInput );
+
+			const statusEl = document.createElement( 'div' );
+			statusEl.className = 'mhbo-email-verify-status';
+			statusEl.setAttribute( 'aria-live', 'polite' );
+			statusEl.style.display = 'none';
+
+			const actions = document.createElement( 'div' );
+			actions.className = 'mhbo-email-verify-actions';
+
+			const verifyBtn = document.createElement( 'button' );
+			verifyBtn.type = 'button';
+			verifyBtn.className = 'mhbo-btn mhbo-email-verify-btn';
+			verifyBtn.textContent =
+				( mhbo_vars && mhbo_vars.msg_ev_verify_btn ) ||
+				'Verify & Complete Booking';
+
+			const resendBtn = document.createElement( 'button' );
+			resendBtn.type = 'button';
+			resendBtn.className = 'mhbo-email-verify-link';
+
+			const changeBtn = document.createElement( 'button' );
+			changeBtn.type = 'button';
+			changeBtn.className = 'mhbo-email-verify-link';
+			changeBtn.textContent =
+				( mhbo_vars && mhbo_vars.msg_ev_change_email ) ||
+				'Change email';
+
+			actions.appendChild( verifyBtn );
+			actions.appendChild( resendBtn );
+			actions.appendChild( changeBtn );
+
+			card.appendChild( header );
+			card.appendChild( desc );
+			card.appendChild( fieldWrap );
+			card.appendChild( statusEl );
+			card.appendChild( actions );
+			evPanel.appendChild( card );
+			evPanel.style.display = '';
+			setSubmitContainerVisible( false );
+
+			let lastAutoSubmittedCode = '';
+
+			function startCooldown( secs ) {
+				clearEvCooldown();
+				let remaining = parseInt( secs, 10 ) || 60;
+				const waitTpl =
+					( mhbo_vars && mhbo_vars.msg_ev_resend_wait ) ||
+					'Resend in %ds';
+				const resendLabel =
+					( mhbo_vars && mhbo_vars.msg_ev_resend_btn ) ||
+					'Resend code';
+
+				function tick() {
+					if ( ! form.isConnected ) {
+						clearEvCooldown();
+						return;
+					}
+					if ( remaining > 0 ) {
+						resendBtn.disabled = true;
+						resendBtn.textContent = waitTpl.replace(
+							'%d',
+							String( remaining )
+						);
+						remaining -= 1;
+					} else {
+						clearEvCooldown();
+						resendBtn.disabled = false;
+						resendBtn.textContent = resendLabel;
+					}
+				}
+				tick();
+				evCooldownTimer = ownerWin.setInterval( tick, 1000 );
+			}
+
+			evStartCooldownFn = startCooldown;
+			startCooldown( cooldownSeconds || 60 );
+
+			function submitOtpVerification() {
+				if ( evBusy ) {
+					return;
+				}
+				const rawCode = codeInput.value.replace( /\D+/g, '' );
+				if ( rawCode.length !== 6 ) {
+					setEvStatus(
+						statusEl,
+						( mhbo_vars && mhbo_vars.msg_ev_enter_code ) ||
+							'Please enter the 6-digit code from your email.',
+						true
+					);
+					codeInput.focus();
+					return;
+				}
+				const currentEmail = evEmailInput
+					? evEmailInput.value.trim()
+					: '';
+				evBusy = true;
+				verifyBtn.disabled = true;
+				verifyBtn.textContent =
+					( mhbo_vars && mhbo_vars.msg_ev_verifying ) ||
+					'Verifying...';
+				setEvStatus( statusEl, '', false );
+
+				fetch( mhbo_vars.api_base + '/booking/email-verification/verify', {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: {
+						'Content-Type': 'application/json',
+						'X-WP-Nonce': mhbo_vars.nonce,
+					},
+					body: JSON.stringify( {
+						challenge_token: evChallengeToken,
+						email: currentEmail,
+						code: rawCode,
+					} ),
+				} )
+					.then( function ( resp ) {
+						return resp.json().then( function ( data ) {
+							return { ok: resp.ok, data };
+						} );
+					} )
+					.then( function ( res ) {
+						evBusy = false;
+						verifyBtn.disabled = false;
+						verifyBtn.textContent =
+							( mhbo_vars && mhbo_vars.msg_ev_verify_btn ) ||
+							'Verify & Complete Booking';
+
+						if (
+							res.ok &&
+							res.data &&
+							res.data.verified &&
+							res.data.verification_token
+						) {
+							clearEvCooldown();
+							if ( evTokenInput ) {
+								evTokenInput.value =
+									res.data.verification_token;
+							}
+							evPanel.textContent = '';
+							const badge = document.createElement( 'div' );
+							badge.className = 'mhbo-email-verify-verified';
+							badge.textContent =
+								'✓ ' +
+								( ( mhbo_vars &&
+									mhbo_vars.msg_ev_verified_badge ) ||
+									'Email verified' );
+							evPanel.appendChild( badge );
+							setSubmitContainerVisible( true );
+
+							if ( typeof form.requestSubmit === 'function' ) {
+								form.requestSubmit();
+							} else {
+								form.dispatchEvent(
+									new Event( 'submit', {
+										bubbles: true,
+										cancelable: true,
+									} )
+								);
+							}
+						} else {
+							const errMsg =
+								( res.data && res.data.message ) ||
+								( mhbo_vars && mhbo_vars.label_generic_error ) ||
+								'Verification failed. Please try again.';
+							setEvStatus( statusEl, errMsg, true );
+							if (
+								res.data &&
+								( res.data.code === 'mhbo_verification_expired' ||
+									res.data.code ===
+										'mhbo_verification_attempts_exceeded' )
+							) {
+								evChallengeToken = '';
+								clearEvCooldown();
+								resendBtn.disabled = false;
+								resendBtn.textContent =
+									( mhbo_vars &&
+										mhbo_vars.msg_ev_resend_btn ) ||
+									'Resend code';
+							}
+						}
+					} )
+					.catch( function () {
+						evBusy = false;
+						verifyBtn.disabled = false;
+						verifyBtn.textContent =
+							( mhbo_vars && mhbo_vars.msg_ev_verify_btn ) ||
+							'Verify & Complete Booking';
+						setEvStatus(
+							statusEl,
+							( mhbo_vars && mhbo_vars.label_network_error ) ||
+								'A network error occurred. Please try again.',
+							true
+						);
+					} );
+			}
+
+			verifyBtn.addEventListener( 'click', submitOtpVerification );
+			codeInput.addEventListener( 'input', function () {
+				const digits = codeInput.value.replace( /\D+/g, '' ).slice( 0, 6 );
+				if ( codeInput.value !== digits ) {
+					codeInput.value = digits;
+				}
+				if ( digits.length < 6 ) {
+					lastAutoSubmittedCode = '';
+					return;
+				}
+				if ( ! evBusy && digits !== lastAutoSubmittedCode ) {
+					lastAutoSubmittedCode = digits;
+					submitOtpVerification();
+				}
+			} );
+			codeInput.addEventListener( 'keydown', function ( keyEvt ) {
+				if ( keyEvt.key === 'Enter' ) {
+					keyEvt.preventDefault();
+					submitOtpVerification();
+				}
+			} );
+
+			resendBtn.addEventListener( 'click', function () {
+				if ( resendBtn.disabled || evBusy ) {
+					return;
+				}
+				requestEvChallenge( statusEl );
+			} );
+
+			changeBtn.addEventListener( 'click', function () {
+				resetEvState( true );
+				if ( evEmailInput ) {
+					evEmailInput.focus();
+				}
+			} );
+
+			codeInput.focus();
+		}
+
+		function requestEvChallenge( existingStatusEl ) {
+			if ( evBusy ) {
+				return;
+			}
+			const guestEmail = evEmailInput ? evEmailInput.value.trim() : '';
+			if ( ! guestEmail || guestEmail.indexOf( '@' ) === -1 ) {
+				showInstanceError(
+					( mhbo_vars && mhbo_vars.msg_ev_invalid_email ) ||
+						'Please enter a valid email address first.'
+				);
+				if ( evEmailInput ) {
+					evEmailInput.focus();
+				}
+				return;
+			}
+
+			evBusy = true;
+			const prevText = submitBtn ? submitBtn.textContent : '';
+			if ( submitBtn ) {
+				submitBtn.disabled = true;
+				submitBtn.classList.add( 'loading' );
+				submitBtn.textContent =
+					( mhbo_vars && mhbo_vars.msg_ev_sending ) ||
+					'Sending verification code...';
+			}
+
+			fetch( mhbo_vars.api_base + '/booking/email-verification/send', {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: {
+					'Content-Type': 'application/json',
+					'X-WP-Nonce': mhbo_vars.nonce,
+				},
+				body: JSON.stringify( {
+					email: guestEmail,
+					mhbo_hp_website: evHpInput ? evHpInput.value : '',
+				} ),
+			} )
+				.then( function ( resp ) {
+					return resp.json().then( function ( data ) {
+						return { ok: resp.ok, data };
+					} );
+				} )
+				.then( function ( res ) {
+					evBusy = false;
+					if ( submitBtn ) {
+						submitBtn.disabled = false;
+						submitBtn.classList.remove( 'loading' );
+						submitBtn.textContent =
+							prevText ||
+							( mhbo_vars && mhbo_vars.confirm ) ||
+							'Confirm Booking';
+					}
+
+					if ( res.ok && res.data && res.data.challenge_token ) {
+						evChallengeToken = res.data.challenge_token;
+						renderEvPanel(
+							res.data.masked_email || guestEmail,
+							res.data.cooldown_seconds || 60
+						);
+						if ( evPanel ) {
+							evPanel.scrollIntoView( {
+								behavior: 'smooth',
+								block: 'nearest',
+							} );
+						}
+					} else {
+						const errMsg =
+							( res.data && res.data.message ) ||
+							( mhbo_vars && mhbo_vars.label_generic_error ) ||
+							'Could not send verification code. Please try again.';
+						const retryAfter =
+							res.data &&
+							res.data.data &&
+							res.data.data.retry_after
+								? parseInt( res.data.data.retry_after, 10 )
+								: 0;
+						if ( retryAfter > 0 && evStartCooldownFn ) {
+							evStartCooldownFn( retryAfter );
+						}
+						if ( existingStatusEl ) {
+							setEvStatus( existingStatusEl, errMsg, true );
+						} else {
+							showInstanceError( errMsg );
+						}
+					}
+				} )
+				.catch( function () {
+					evBusy = false;
+					if ( submitBtn ) {
+						submitBtn.disabled = false;
+						submitBtn.classList.remove( 'loading' );
+						submitBtn.textContent =
+							prevText ||
+							( mhbo_vars && mhbo_vars.confirm ) ||
+							'Confirm Booking';
+					}
+					const netErr =
+						( mhbo_vars && mhbo_vars.label_network_error ) ||
+						'A network error occurred. Please try again.';
+					if ( existingStatusEl ) {
+						setEvStatus( existingStatusEl, netErr, true );
+					} else {
+						showInstanceError( netErr );
+					}
+				} );
+		}
+
+		if ( evEmailInput ) {
+			evEmailInput.addEventListener( 'input', function () {
+				if ( evRequired ) {
+					resetEvState( true );
+				}
+			} );
+		}
+
+		wrapper.addEventListener( 'change', function ( evt ) {
+			const pmInput = evt.target.closest(
+				'input[name="mhbo_payment_method"]'
+			);
+			if ( pmInput && pmInput.value !== 'arrival' && evPanel ) {
+				evPanel.style.display = 'none';
+				setSubmitContainerVisible( true );
+			} else if (
+				pmInput &&
+				pmInput.value === 'arrival' &&
+				evPanel &&
+				evChallengeToken &&
+				( ! evTokenInput || ! evTokenInput.value )
+			) {
+				evPanel.style.display = '';
+				setSubmitContainerVisible( false );
+			}
+		} );
+
+		document.addEventListener( 'mhboModalClosed', clearEvCooldown );
+
 		/**
 		 * Form submission validation
 		 */
@@ -1515,6 +2000,16 @@
 
 			// [2026 BP] REST API intercept for all remaining payment methods (arrival, bank transfer, etc.)
 			e.preventDefault();
+
+			// Opt-in Pay-on-Arrival email verification gate (before submitting /booking/complete)
+			if (
+				evRequired &&
+				methodValue === 'arrival' &&
+				( ! evTokenInput || ! evTokenInput.value )
+			) {
+				requestEvChallenge( null );
+				return;
+			}
 
 			// Clear ALL previous error boxes in wrapper/form/modal before processing
 			const searchCtx =
@@ -1694,10 +2189,12 @@
 					);
 					return el ? el.value.trim() : '';
 				} )(),
+				email_verification_token: evTokenInput ? evTokenInput.value : '',
 			};
 
 			fetch( mhbo_vars.api_base + '/booking/complete', {
 				method: 'POST',
+				credentials: 'same-origin',
 				headers: {
 					'Content-Type': 'application/json',
 					'X-WP-Nonce': mhbo_vars.nonce,
@@ -1747,6 +2244,13 @@
 							window.location.href = successData.redirect_url;
 						}
 					} else {
+						if (
+							successData &&
+							successData.code ===
+								'mhbo_email_verification_required'
+						) {
+							resetEvState( true );
+						}
 						const msg =
 							successData.message ||
 							mhbo_vars.label_generic_error ||

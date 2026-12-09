@@ -5,7 +5,7 @@
  * Plugin Name:       Modern Hotel Booking — Direct Booking Engine, Availability Calendar & Vacation Rental PMS
  * Plugin URI:        https://modernhotelwp.com/
  * Description:       Hotel booking plugin & availability calendar for vacation rentals, B&Bs & accommodations. Direct booking engine, hotel reservations & guest portal.
- * Version:           3.0.5
+ * Version:           3.0.6
  * Requires at least: 6.6
  * Requires PHP:      8.0
  * Author:            StartMySuccess
@@ -60,7 +60,7 @@ if ( ! extension_loaded( 'bcmath' ) ) {
 	);
 }
 
-define( 'MHBO_VERSION', '3.0.5' );
+define( 'MHBO_VERSION', '3.0.6' );
 define( 'MHBO_IS_PRO', false );
 if ( ! defined( 'MHBO_PRODUCT_TIER' ) ) {
 	define( 'MHBO_PRODUCT_TIER', 'free' );

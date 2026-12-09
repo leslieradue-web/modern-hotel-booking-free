@@ -2,7 +2,7 @@
     "$schema": "https://schemas.wp.org/trunk/block.json",
     "apiVersion": 3,
     "name": "modern-hotel-booking/company-info",
-    "version": "3.0.5",
+    "version": "3.0.6",
     "title": "Hotel: Company Info",
     "category": "hotel-booking",
     "icon": "id-alt",

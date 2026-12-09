@@ -6,6 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use MHBO\Core\EmailVerificationService;
 use MHBO\Core\I18n;
 use MHBO\Core\Pricing;
 use MHBO\Core\Tax;
@@ -286,6 +287,7 @@ add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 			'is_admin'                        => ( function_exists( 'is_user_logged_in' ) && is_user_logged_in() && ( current_user_can( 'manage_options' ) || current_user_can( Capabilities::MANAGE_LHBO ) || current_user_can( Capabilities::VIEW_BOOKINGS ) ) ),
 		);
 
+		$localized_data = array_merge( $localized_data, EmailVerificationService::get_frontend_localized_config() );
 		$localized_data = apply_filters( 'mhbo_frontend_localized_data', $localized_data );
 		wp_add_inline_script( 'mhbo-frontend', 'var mhbo_vars = ' . wp_json_encode( $localized_data ) . ';' );
 	}
@@ -600,8 +602,8 @@ $nights = 0;
 			$client_ip = Security::get_client_ip();
 			$key       = 'mhbo_err_' . ( $user_id ? $user_id : md5( (string) $client_ip ) );
 			$error     = get_transient( $key );
-			if ( '' !== $error ) {
-				echo wp_kses_post( (string) $error );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Content already escaped in process_booking branches
+			if ( is_string( $error ) && '' !== $error ) {
+				echo wp_kses_post( $error );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Content already escaped in process_booking branches
 				delete_transient( $key );
 				// Scroll to error notice via WordPress inline script API.
 				if ( function_exists( 'wp_add_inline_script' ) && wp_script_is( 'mhbo-booking-form', 'enqueued' ) ) {

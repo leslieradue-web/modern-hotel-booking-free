@@ -243,7 +243,7 @@ $statuses = array(
                 'icon'      => 'dashicons-shield-alt',
                 'pro'       => false,
                 'recipient' => _x('Guest', 'Email template recipient role', 'modern-hotel-booking'),
-                'desc'      => __('One-time verification PIN sent to guest email to verify reservation ownership and concierge access.', 'modern-hotel-booking'),
+                'desc'      => __('One-time verification PIN sent to guest email to verify Pay-on-Arrival booking requests, reservation ownership, and concierge access.', 'modern-hotel-booking'),
             ),
             'admin_new_booking' => array(
                 'label'     => I18n::get_label('email_status_admin_new_booking'),

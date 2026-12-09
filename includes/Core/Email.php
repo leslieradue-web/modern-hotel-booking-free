@@ -1052,12 +1052,13 @@ $headers = self::get_transactional_headers( true, (string) $to );
 	/**
 	 * Send guest identity verification OTP email.
 	 *
-	 * @param string $to   Guest email.
-	 * @param string $code 6-digit verification code.
+	 * @param string $to             Guest email.
+	 * @param string $code           6-digit verification code.
+	 * @param int    $expiry_minutes Code validity window in minutes (default 20).
 	 * @return bool True if sent, false otherwise.
 	 */
-	public static function send_verification_email( string $to, string $code ): bool {
-		return EmailPortalNotifier::send_verification_email( $to, $code );
+	public static function send_verification_email( string $to, string $code, int $expiry_minutes = 20 ): bool {
+		return EmailPortalNotifier::send_verification_email( $to, $code, $expiry_minutes );
 	}
 
 	/**

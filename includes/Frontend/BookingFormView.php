@@ -6,6 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use MHBO\Core\EmailVerificationService;
 use MHBO\Core\I18n;
 use MHBO\Core\Money;
 use MHBO\Core\Pricing;
@@ -810,6 +811,13 @@ $ec_preselected  = ! empty( $calc_extras['_early_checkin'] ) && '' !== $ec_time_
 				<input type="hidden" name="total_price" value="<?php echo esc_attr( $total->toDecimal() ); ?>">
 				<input type="hidden" name="booking_language" value="<?php echo esc_attr( I18n::get_current_language() ); ?>">
 				<input type="hidden" name="mhbo_page_url" value="<?php echo esc_attr( get_permalink() ?: ( isset( $_SERVER['REQUEST_URI'] ) ? home_url( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) ) : home_url( '/' ) ) ); ?>">
+				<input type="hidden" name="mhbo_email_verification_token" value="">
+				<?php if ( EmailVerificationService::is_enabled() ) : ?>
+					<div class="mhbo-hp-field" aria-hidden="true">
+						<label for="mhbo-hp-website-<?php echo esc_attr( (string) $room_id ); ?>"><?php esc_html_e( 'Leave this field blank', 'modern-hotel-booking' ); ?></label>
+						<input type="text" id="mhbo-hp-website-<?php echo esc_attr( (string) $room_id ); ?>" name="mhbo_hp_website" value="" tabindex="-1" autocomplete="off">
+					</div>
+				<?php endif; ?>
 
 				<div class="mhbo-form-group"><label><?php echo esc_html( I18n::get_label( 'label_name' ) ); ?> <span
 							class="required">*</span></label><input type="text" name="customer_name" value="<?php echo esc_attr( $customer_name ); ?>" required></div>
@@ -914,7 +922,11 @@ $init_meta = array(
 				// VAT notes removed from booking page per user request.
 				?>
 
-<div class="mhbo-submit-container">
+<?php if ( EmailVerificationService::is_enabled() ) : ?>
+					<div class="mhbo-email-verify-panel" style="display:none;" role="region" aria-live="polite" aria-label="<?php esc_attr_e( 'Email verification', 'modern-hotel-booking' ); ?>"></div>
+				<?php endif; ?>
+
+				<div class="mhbo-submit-container">
 					<button type="submit" name="mhbo_confirm_booking" class="mhbo-btn mhbo-submit-btn">
 						<?php echo esc_html( I18n::get_label( 'btn_confirm_booking' ) ); ?>
 					</button>

@@ -638,6 +638,11 @@ class Security {
 		if ( ! class_exists( 'WP_Secret' ) ) {
 			return false;
 		}
+		if ( function_exists( 'wp_is_secrets_api_available' ) ) {
+			if ( ! \wp_is_secrets_api_available() ) {
+				return false;
+			}
+		}
 		if ( function_exists( 'wp_secrets_provider_is_writable' ) ) {
 			if ( ! \wp_secrets_provider_is_writable() ) {
 				return false;
@@ -772,7 +777,10 @@ class Security {
 			}
 			$secret = \wp_get_secret( $name );
 			if ( $secret instanceof \WP_Secret ) {
-				return $secret->reveal();
+				$revealed = $secret->reveal();
+				if ( is_string( $revealed ) ) {
+					return $revealed;
+				}
 			}
 			return '';
 		}

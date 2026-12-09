@@ -2,14 +2,14 @@
 # This file is distributed under the GPL v2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Modern Hotel Booking 3.0.5\n"
+"Project-Id-Version: Modern Hotel Booking 3.0.6\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/modern-hotel-booking\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-28T19:35:36+00:00\n"
+"POT-Creation-Date: 2026-12-08T12:12:45+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: modern-hotel-booking\n"
@@ -231,8 +231,8 @@ msgstr ""
 
 #: includes/Admin/AiSettings.php:1490
 #: includes/Admin/PricingController.php:318
-#: includes/Admin/SettingsGeneralView.php:1513
-#: includes/Admin/SettingsGeneralView.php:1515
+#: includes/Admin/SettingsGeneralView.php:1520
+#: includes/Admin/SettingsGeneralView.php:1522
 #: includes/Core/I18nLabels.php:3451
 #: includes/Core/I18nLabels.php:4336
 #: includes/Core/I18nLabels.php:4667
@@ -783,7 +783,7 @@ msgstr ""
 #: includes/Admin/AiSettings.php:2511
 #: includes/Admin/AiSettings.php:2540
 #: includes/Admin/InventoryController.php:878
-#: includes/Admin/SettingsGeneralView.php:172
+#: includes/Admin/SettingsGeneralView.php:173
 #: includes/Core/I18nLabels.php:1160
 #: includes/Core/I18nLabels.php:4041
 #: includes/Frontend/GuestPortalShortcode.php:102
@@ -1415,14 +1415,14 @@ msgstr ""
 
 #: includes/Admin/BookingWorkstationView.php:1589
 #: includes/Api/GuestPortalController.php:1825
-#: includes/Api/RestApi.php:2869
+#: includes/Api/RestApi.php:2876
 #: includes/Core/I18nLabels.php:244
 #: includes/Core/I18nLabels.php:3639
 #: includes/Core/Pricing.php:2311
 #: includes/Core/Pricing.php:2506
 #: includes/Core/Tax.php:1298
-#: includes/Frontend/BookingFormView.php:850
-#: includes/Frontend/BookingFormView.php:1511
+#: includes/Frontend/BookingFormView.php:851
+#: includes/Frontend/BookingFormView.php:1523
 #: includes/Frontend/GuestPortalShortcode.php:361
 msgid "Service Fee"
 msgstr ""
@@ -1499,8 +1499,8 @@ msgstr ""
 #: includes/Core/EmailHtmlRenderer.php:162
 #: includes/Core/EmailHtmlRenderer.php:630
 #: includes/Core/I18nLabels.php:3066
-#: includes/Frontend/BookingFormView.php:804
-#: includes/Frontend/BookingFormView.php:1464
+#: includes/Frontend/BookingFormView.php:805
+#: includes/Frontend/BookingFormView.php:1476
 msgid "Amount"
 msgstr ""
 
@@ -1714,13 +1714,13 @@ msgstr ""
 #: includes/Admin/BookingWorkstationView.php:2128
 #: includes/Admin/BookingWorkstationView.php:2139
 #: includes/Admin/BookingWorkstationView.php:2192
-#: includes/Admin/SettingsGeneralView.php:41
 #: includes/Admin/SettingsGeneralView.php:42
-#: includes/Admin/SettingsGeneralView.php:49
+#: includes/Admin/SettingsGeneralView.php:43
 #: includes/Admin/SettingsGeneralView.php:50
-#: includes/Admin/SettingsGeneralView.php:68
-#: includes/Admin/SettingsGeneralView.php:142
-#: includes/Admin/SettingsGeneralView.php:146
+#: includes/Admin/SettingsGeneralView.php:51
+#: includes/Admin/SettingsGeneralView.php:69
+#: includes/Admin/SettingsGeneralView.php:143
+#: includes/Admin/SettingsGeneralView.php:147
 #: includes/Core/I18nLabels.php:4329
 #: includes/Core/I18nLabels.php:4410
 #: includes/Frontend/GuestPortalShortcode.php:544
@@ -2116,7 +2116,7 @@ msgstr ""
 #: includes/Core/I18nLabels.php:35
 #: includes/Core/I18nLabels.php:3380
 #: includes/Core/I18nLabels.php:3467
-#: includes/Core/Privacy.php:169
+#: includes/Core/Privacy.php:170
 #: includes/Frontend/GuestPortalShortcode.php:334
 #: assets/block/booking-form/block.js:91
 msgid "Guests"
@@ -2139,7 +2139,7 @@ msgstr ""
 #: includes/Admin/DashboardController.php:1143
 #: includes/Admin/DashboardController.php:1210
 #: includes/Admin/DashboardController.php:1278
-#: includes/Admin/SettingsGeneralView.php:119
+#: includes/Admin/SettingsGeneralView.php:120
 #: includes/Core/I18nLabels.php:3481
 msgid "Action"
 msgstr ""
@@ -2245,7 +2245,7 @@ msgstr ""
 #: includes/Core/I18nLabels.php:1735
 #: includes/Core/I18nLabels.php:2989
 #: includes/Core/I18nLabels.php:4125
-#: includes/Core/Privacy.php:165
+#: includes/Core/Privacy.php:166
 msgid "Room Name"
 msgstr ""
 
@@ -2379,7 +2379,7 @@ msgstr ""
 #: includes/Core/I18nLabels.php:2938
 #: includes/Core/I18nLabels.php:2945
 #: includes/Core/I18nLabels.php:4781
-#: includes/Core/Privacy.php:173
+#: includes/Core/Privacy.php:174
 msgid "Children"
 msgstr ""
 
@@ -2926,7 +2926,7 @@ msgid "Guest CRM & Profiles"
 msgstr ""
 
 #: includes/Admin/Menu.php:993
-#: includes/Admin/Settings.php:380
+#: includes/Admin/Settings.php:387
 msgid "Centralize guest profiles, lifetime stay history, staff ratings, and customer intelligence."
 msgstr ""
 
@@ -2978,66 +2978,66 @@ msgstr ""
 msgid "Upcoming"
 msgstr ""
 
-#: includes/Admin/Settings.php:309
+#: includes/Admin/Settings.php:316
 msgid "Additional Notification Email"
 msgstr ""
 
-#: includes/Admin/Settings.php:326
+#: includes/Admin/Settings.php:333
 msgid "Hotel Timezone"
 msgstr ""
 
-#: includes/Admin/Settings.php:337
-#: includes/Admin/SettingsGeneralView.php:267
-#: includes/Frontend/BookingFormView.php:1648
+#: includes/Admin/Settings.php:344
+#: includes/Admin/SettingsGeneralView.php:268
+#: includes/Frontend/BookingFormView.php:1660
 msgid "Make Another Booking"
 msgstr ""
 
-#: includes/Admin/Settings.php:348
+#: includes/Admin/Settings.php:355
 msgid "Enable Inline Booking Modal"
 msgstr ""
 
-#: includes/Admin/Settings.php:351
+#: includes/Admin/Settings.php:358
 msgid "Open the booking form in a slide-in drawer instead of navigating to a separate booking page."
 msgstr ""
 
-#: includes/Admin/Settings.php:377
-#: includes/Admin/SettingsGeneralView.php:1256
+#: includes/Admin/Settings.php:384
+#: includes/Admin/SettingsGeneralView.php:1263
 msgid "Enable Guest CRM & Profiles"
 msgstr ""
 
-#: includes/Admin/Settings.php:770
+#: includes/Admin/Settings.php:777
 msgid "Optional secondary email address(es) copied (CC) on every admin booking alert. Multiple addresses can be separated by commas."
 msgstr ""
 
 #. translators: %s: WordPress site timezone string (e.g. UTC, Europe/London)
-#: includes/Admin/Settings.php:782
-#: includes/Admin/SettingsGeneralView.php:601
+#: includes/Admin/Settings.php:789
+#: includes/Admin/SettingsGeneralView.php:608
 #, php-format
 msgid "— Same as WordPress site (%s) —"
 msgstr ""
 
-#: includes/Admin/Settings.php:787
+#: includes/Admin/Settings.php:794
 msgid "All calendar dates, pricing rules, and iCal events use this timezone. Leave blank to inherit the WordPress site timezone."
 msgstr ""
 
-#: includes/Admin/Settings.php:1065
+#: includes/Admin/Settings.php:1072
 msgid "Settings sections"
 msgstr ""
 
-#: includes/Admin/Settings.php:1096
-#: includes/Admin/SettingsGeneralView.php:2344
+#: includes/Admin/Settings.php:1103
+#: includes/Admin/SettingsGeneralView.php:2429
 msgid "Invoices"
 msgstr ""
 
-#: includes/Admin/Settings.php:1258
+#: includes/Admin/Settings.php:1265
 msgid "You have unsaved changes"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:569
+#: includes/Admin/SettingsGeneralView.php:576
 msgid "Guest CRM"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2348
+#: includes/Admin/SettingsGeneralView.php:2433
 msgid "Key Lockbox & Smart Access Control"
 msgstr ""
 
@@ -3053,7 +3053,7 @@ msgstr ""
 msgid "Housekeeping Suite"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2336
+#: includes/Admin/SettingsGeneralView.php:2421
 #: includes/Core/I18nLabels.php:978
 #: includes/Core/I18nLabels.php:2079
 #: includes/Core/I18nLabels.php:4399
@@ -3066,7 +3066,7 @@ msgstr ""
 msgid "Dynamic Pricing Rules"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2308
+#: includes/Admin/SettingsGeneralView.php:2393
 msgid "REST API & Webhooks"
 msgstr ""
 
@@ -3199,7 +3199,7 @@ msgid "Security alert dispatched to old and new email addresses, as well as prop
 msgstr ""
 
 #: includes/Admin/SettingsEmailsView.php:254
-msgid "One-time verification PIN sent to guest email to verify reservation ownership and concierge access."
+msgid "One-time verification PIN sent to guest email to verify Pay-on-Arrival booking requests, reservation ownership, and concierge access."
 msgstr ""
 
 #: includes/Admin/SettingsEmailsView.php:262
@@ -3516,852 +3516,906 @@ msgstr ""
 msgid "Click to copy"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:32
+#: includes/Admin/SettingsGeneralView.php:33
 msgid "Publishing calendars and booking flows across your WordPress pages using Gutenberg blocks or shortcodes."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:39
+#: includes/Admin/SettingsGeneralView.php:40
 msgid "1. Full Accommodation Search Form"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:40
+#: includes/Admin/SettingsGeneralView.php:41
 msgid "Searches all available room categories by dates and party size. Best for your primary Booking / Reservations page."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:41
-#: includes/Admin/SettingsGeneralView.php:49
+#: includes/Admin/SettingsGeneralView.php:42
+#: includes/Admin/SettingsGeneralView.php:50
 msgid "Shortcode:"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:41
+#: includes/Admin/SettingsGeneralView.php:42
 msgid "Copy shortcode"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:42
-#: includes/Admin/SettingsGeneralView.php:50
+#: includes/Admin/SettingsGeneralView.php:43
+#: includes/Admin/SettingsGeneralView.php:51
 msgid "Block Code:"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:42
+#: includes/Admin/SettingsGeneralView.php:43
 msgid "Copy block markup"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:47
+#: includes/Admin/SettingsGeneralView.php:48
 msgid "2. Direct Room Availability Calendar"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:48
+#: includes/Admin/SettingsGeneralView.php:49
 msgid "Displays a direct visual calendar for a specific room with daily rates and open/booked dates. Replace X with numeric Room ID."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:49
+#: includes/Admin/SettingsGeneralView.php:50
 msgid "Copy sample shortcode"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:50
+#: includes/Admin/SettingsGeneralView.php:51
 msgid "Copy sample block markup"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:54
+#: includes/Admin/SettingsGeneralView.php:55
 msgid "Guest portal for viewing reservations, arrival cards, Wi-Fi info, and modification requests."
 msgstr ""
 
 #. translators: %d: number of available shortcodes
-#: includes/Admin/SettingsGeneralView.php:62
+#: includes/Admin/SettingsGeneralView.php:63
 #, php-format
 msgid "View Full %d-Shortcode Directory &rarr;"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:66
+#: includes/Admin/SettingsGeneralView.php:67
 msgid "3. Guest Self-Service Workstation"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:68
+#: includes/Admin/SettingsGeneralView.php:69
 msgid "Portal Code:"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:68
+#: includes/Admin/SettingsGeneralView.php:69
 msgid "Copy portal shortcode"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:106
+#: includes/Admin/SettingsGeneralView.php:107
 msgid "Click to expand / collapse numeric Room IDs & embed codes"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:109
+#: includes/Admin/SettingsGeneralView.php:110
 msgid "Each physical room below belongs to a parent Room Type and has a unique numeric Room ID. Use the 1-click copy buttons to embed a direct live calendar for any room into WordPress posts, pages, or block layouts."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:117
+#: includes/Admin/SettingsGeneralView.php:118
 msgid "Direct Calendar Shortcode"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:118
+#: includes/Admin/SettingsGeneralView.php:119
 msgid "Gutenberg Block Code"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:142
+#: includes/Admin/SettingsGeneralView.php:143
 msgid "Copy shortcode to clipboard"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:146
+#: includes/Admin/SettingsGeneralView.php:147
 msgid "Copy block markup to clipboard"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:148
+#: includes/Admin/SettingsGeneralView.php:149
 msgid "Edit Room"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:159
+#: includes/Admin/SettingsGeneralView.php:160
 msgid "No Physical Rooms Configured Yet"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:160
+#: includes/Admin/SettingsGeneralView.php:161
 msgid "To generate direct room booking calendar shortcodes and block embed codes, first define your Room Types (Step 1 above), then create your physical rooms and keys (Step 2)."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:161
+#: includes/Admin/SettingsGeneralView.php:162
 msgid "+ Add Your First Physical Room"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:331
+#: includes/Admin/SettingsGeneralView.php:332
 msgid "Automatically linked from the Terms checkbox when [terms_and_conditions] is used."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:363
+#: includes/Admin/SettingsGeneralView.php:370
 msgid "Property Setup & Shortcode Guide"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:364
+#: includes/Admin/SettingsGeneralView.php:371
 msgid "Quick Reference"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:376
+#: includes/Admin/SettingsGeneralView.php:383
 #: includes/Core/I18nLabels.php:2705
 msgid "Modern Hotel Booking — Quick Start & Operational Setup Guide"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:379
+#: includes/Admin/SettingsGeneralView.php:386
 #: includes/Core/I18nLabels.php:2706
 msgid "Follow this 4-step roadmap to configure accommodation categories, keys, public calendars, and front desk cashiering."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:383
+#: includes/Admin/SettingsGeneralView.php:390
 msgid "Dismiss this guide (Pro Lean Mode)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:384
+#: includes/Admin/SettingsGeneralView.php:391
 msgid "Dismiss Guide (Lean Mode)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:391
+#: includes/Admin/SettingsGeneralView.php:398
 #: includes/Core/I18nLabels.php:2715
 msgid "Live Setup Status:"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:394
-#: includes/Admin/SettingsGeneralView.php:397
+#: includes/Admin/SettingsGeneralView.php:401
+#: includes/Admin/SettingsGeneralView.php:404
 msgid "0 Set (Action Needed)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:400
+#: includes/Admin/SettingsGeneralView.php:407
 msgid "Incomplete"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:403
+#: includes/Admin/SettingsGeneralView.php:410
 #: includes/Core/I18nLabels.php:2719
 msgid "Page Linked"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:403
+#: includes/Admin/SettingsGeneralView.php:410
 msgid "Select in Card 4"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:413
+#: includes/Admin/SettingsGeneralView.php:420
 msgid "Step 1 (First)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:420
+#: includes/Admin/SettingsGeneralView.php:427
 #: includes/Core/I18nLabels.php:2707
 msgid "Define Room Types"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:423
+#: includes/Admin/SettingsGeneralView.php:430
 msgid "Always create your Room Types first (e.g. Deluxe Suite, Double Room, Villa). Room Types define base prices, guest capacity (standard & max adults/children), extra guest charges, bed setups, photos, and amenities."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:426
+#: includes/Admin/SettingsGeneralView.php:433
 msgid "Manage Room Types &rarr;"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:434
+#: includes/Admin/SettingsGeneralView.php:441
 msgid "Step 2 (Second)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:441
+#: includes/Admin/SettingsGeneralView.php:448
 #: includes/Core/I18nLabels.php:2709
 msgid "Add Physical Rooms"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:444
+#: includes/Admin/SettingsGeneralView.php:451
 msgid "Create physical units/keys (e.g. Room 101, Villa 4) and assign each to its parent Room Type. Every room receives a unique numeric Room ID (e.g. #1, #2), visible in the expandable \"Your Configured Rooms\" section below."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:447
+#: includes/Admin/SettingsGeneralView.php:454
 msgid "Manage Physical Rooms &rarr;"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:455
+#: includes/Admin/SettingsGeneralView.php:462
 msgid "Step 3 (Publishing)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:458
+#: includes/Admin/SettingsGeneralView.php:465
 msgid "Blocks & Codes"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:462
+#: includes/Admin/SettingsGeneralView.php:469
 msgid "Publish Booking Calendars"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:476
+#: includes/Admin/SettingsGeneralView.php:483
 msgid "Configure Booking Flow &darr;"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:484
+#: includes/Admin/SettingsGeneralView.php:491
 msgid "Step 4 (Operations)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:487
+#: includes/Admin/SettingsGeneralView.php:494
 msgid "PMS Workstation"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:491
+#: includes/Admin/SettingsGeneralView.php:498
 msgid "Front Desk & Cashiering"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:494
+#: includes/Admin/SettingsGeneralView.php:501
 msgid "For walk-ins or phone reservations, go to Bookings > Add New Booking. CRM Guest Quick-Fill auto-completes repeat guests with VIP/caution notes. Price breakdowns calculate live, and 1-click tender shortcuts record Cash, Card Terminal, or Bank payments instantly."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:498
+#: includes/Admin/SettingsGeneralView.php:505
 msgid "Add Booking &rarr;"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:501
+#: includes/Admin/SettingsGeneralView.php:508
 msgid "All Bookings"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:556
+#: includes/Admin/SettingsGeneralView.php:563
 msgid "General settings sections"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:557
+#: includes/Admin/SettingsGeneralView.php:564
 msgid "Jump to:"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:558
+#: includes/Admin/SettingsGeneralView.php:565
 msgid "Stay Times"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:567
+#: includes/Admin/SettingsGeneralView.php:574
 msgid "Booking Flow"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:568
+#: includes/Admin/SettingsGeneralView.php:575
 msgid "Notifications"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:570
+#: includes/Admin/SettingsGeneralView.php:577
 #: includes/Core/I18nLabels.php:2057
 #: includes/Core/I18nLabels.php:3668
 msgid "Custom Fields"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:571
+#: includes/Admin/SettingsGeneralView.php:578
 msgid "Currency"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:572
+#: includes/Admin/SettingsGeneralView.php:579
 msgid "Guest Portal"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:573
+#: includes/Admin/SettingsGeneralView.php:580
 msgid "Security"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:574
+#: includes/Admin/SettingsGeneralView.php:581
 msgid "Shortcodes"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:575
+#: includes/Admin/SettingsGeneralView.php:582
 msgid "Rooms List"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:586
+#: includes/Admin/SettingsGeneralView.php:593
 msgid "Property Stay Times & Timezone"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:587
+#: includes/Admin/SettingsGeneralView.php:594
 msgid "Define standard arrival/departure times, your property operational timezone, and booking limits."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:595
+#: includes/Admin/SettingsGeneralView.php:602
 msgid "Hotel Operational Timezone"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:608
+#: includes/Admin/SettingsGeneralView.php:615
 msgid "Active Hotel Time:"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:610
+#: includes/Admin/SettingsGeneralView.php:617
 msgid "All calendar dates, pricing rules, email timestamps, housekeeping manifests, and check-in workflows operate in this timezone."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:616
+#: includes/Admin/SettingsGeneralView.php:623
 msgid "Standard guest check-in arrival time (24-hour HH:MM format)."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:622
+#: includes/Admin/SettingsGeneralView.php:629
 msgid "Standard guest check-out departure time (24-hour HH:MM format)."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:644
+#: includes/Admin/SettingsGeneralView.php:651
 msgid "Global minimum length of stay across all rooms (0 to disable)."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:650
+#: includes/Admin/SettingsGeneralView.php:657
 msgid "Global maximum length of stay across all rooms (0 to disable)."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:876
+#: includes/Admin/SettingsGeneralView.php:883
 msgid "Booking Flow & Frontend Experience"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:877
+#: includes/Admin/SettingsGeneralView.php:884
 msgid "Manage public booking page routing, drawer modal presentation, and post-booking actions."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:922
+#: includes/Admin/SettingsGeneralView.php:929
 msgid "Booking search shortcode [mhbo_booking_form] or Modern Hotel Booking block detected on this page."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:926
+#: includes/Admin/SettingsGeneralView.php:933
 msgid "Notice: Selected page does not contain [mhbo_booking_form] or the Modern Hotel Booking block yet."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:935
+#: includes/Admin/SettingsGeneralView.php:942
 msgid "Optional. Overrides the standard booking page selection with a custom relative path or full URL."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:941
+#: includes/Admin/SettingsGeneralView.php:948
 msgid "Enable Inline Booking Modal Drawer"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:942
+#: includes/Admin/SettingsGeneralView.php:949
 msgid "Open the booking flow in an interactive slide-in drawer instead of navigating away."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:952
+#: includes/Admin/SettingsGeneralView.php:959
 msgid "How Booking Presentation Works (Modal Drawer vs. Page Redirect)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:957
+#: includes/Admin/SettingsGeneralView.php:964
 msgid "1. Inline Modal Drawer (Active when toggled ON)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:960
+#: includes/Admin/SettingsGeneralView.php:967
 msgid "When guests select dates on a direct room calendar ([mhbo_room_calendar]) or click \"Book Now\", a slide-out drawer opens smoothly on the current screen. Guests complete reservations without ever leaving the page. Ideal for modern conversion rates."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:965
+#: includes/Admin/SettingsGeneralView.php:972
 msgid "2. Dedicated Page Redirect (Active when toggled OFF)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:968
+#: includes/Admin/SettingsGeneralView.php:975
 msgid "When dates are chosen on a room calendar, guests are redirected to your primary Booking Page (set above) with dates pre-filled into the full accommodation search form ([mhbo_booking_form]). Ideal for traditional multi-step checkout funnels."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:981
+#: includes/Admin/SettingsGeneralView.php:988
 msgid "Frontend Titles & Badges Visibility (Global Visual Controls)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:984
+#: includes/Admin/SettingsGeneralView.php:991
 msgid "Enable or disable header titles and pill badges across all frontend shortcodes and Gutenberg blocks. Individual room categories and physical rooms also have their own override checkboxes."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:989
+#: includes/Admin/SettingsGeneralView.php:996
 msgid "Per-Category Checkboxes &rarr;"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:992
+#: includes/Admin/SettingsGeneralView.php:999
 msgid "Per-Room Checkboxes &rarr;"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1001
+#: includes/Admin/SettingsGeneralView.php:1008
 msgid "Room Calendars ([mhbo_room_calendar])"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1004
+#: includes/Admin/SettingsGeneralView.php:1011
 msgid "Controls the room type title and room number badge on single-room calendar pages (e.g. /room-1/)."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1010
+#: includes/Admin/SettingsGeneralView.php:1017
 msgid "Show Room Title Heading"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1015
+#: includes/Admin/SettingsGeneralView.php:1022
 msgid "Show Room Number Badge"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1023
+#: includes/Admin/SettingsGeneralView.php:1030
 msgid "Booking Page ([mhbo_booking_form])"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1026
+#: includes/Admin/SettingsGeneralView.php:1033
 msgid "Controls the header title and badge above the main multi-room booking search calendar (e.g. /booking/)."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1032
+#: includes/Admin/SettingsGeneralView.php:1039
 msgid "Show Booking Page Title"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1037
+#: includes/Admin/SettingsGeneralView.php:1044
 msgid "Show Booking Page Badge"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1045
+#: includes/Admin/SettingsGeneralView.php:1052
 msgid "Rooms Grid ([mhbo_rooms])"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1048
+#: includes/Admin/SettingsGeneralView.php:1055
 msgid "Controls section header and individual room card titles & capacity badges (e.g. /rooms/)."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1054
+#: includes/Admin/SettingsGeneralView.php:1061
 msgid "Show Grid Section Title"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1059
+#: includes/Admin/SettingsGeneralView.php:1066
 msgid "Show Grid Section Badge"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1064
+#: includes/Admin/SettingsGeneralView.php:1071
 msgid "Show Individual Card Titles"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1069
+#: includes/Admin/SettingsGeneralView.php:1076
 msgid "Show Card Capacity Badges"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1076
+#: includes/Admin/SettingsGeneralView.php:1083
 msgid "Guest Portal Page"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1077
+#: includes/Admin/SettingsGeneralView.php:1084
 msgid "Controls header titles and badges on [mhbo_guest_portal]."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1094
+#: includes/Admin/SettingsGeneralView.php:1101
 msgid "Show Guest Portal Title"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1099
+#: includes/Admin/SettingsGeneralView.php:1106
 msgid "Show Guest Portal Badge"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1158
+#: includes/Admin/SettingsGeneralView.php:1165
 msgid "Operational Notifications & Housekeeping"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1160
+#: includes/Admin/SettingsGeneralView.php:1167
 msgid "Admin notification inboxes and daily housekeeping turnover manifest automation."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1170
+#: includes/Admin/SettingsGeneralView.php:1177
 msgid "Primary admin inbox for new booking alerts and reservation updates."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1172
+#: includes/Admin/SettingsGeneralView.php:1179
 msgid "Email Health Inspector & Test Probe →"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1178
+#: includes/Admin/SettingsGeneralView.php:1185
 msgid "Additional Notification Email (CC)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1180
+#: includes/Admin/SettingsGeneralView.php:1187
 msgid "Optional secondary email address(es) copied on every admin booking alert. Multiple addresses can be separated by commas."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1246
+#: includes/Admin/SettingsGeneralView.php:1253
 msgid "Guest CRM & Intelligence"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1247
+#: includes/Admin/SettingsGeneralView.php:1254
 msgid "Guest profile unification, lifetime stay history, staff notes, and VIP thresholds."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1257
+#: includes/Admin/SettingsGeneralView.php:1264
 msgid "Centralize guest profiles, lifetime stay metrics, staff ratings, and customer intelligence."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1316
+#: includes/Admin/SettingsGeneralView.php:1323
 msgid "Add extra required or optional fields to the booking checkout form."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1333
+#: includes/Admin/SettingsGeneralView.php:1340
 msgid "Configure the property display currency, symbol format, and price decimals."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1342
+#: includes/Admin/SettingsGeneralView.php:1349
 msgid "3-letter ISO code (e.g. USD, EUR, GBP, RON)."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1348
+#: includes/Admin/SettingsGeneralView.php:1355
 msgid "Symbol displayed next to rates (e.g. $, €, £, lei)."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1357
+#: includes/Admin/SettingsGeneralView.php:1364
 msgid "Position of currency symbol relative to amount."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1361
+#: includes/Admin/SettingsGeneralView.php:1368
 msgid "Price Decimals (Display & Gateway Totals)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1363
+#: includes/Admin/SettingsGeneralView.php:1370
 msgid "2 Decimal Places (Standard — e.g. $120.00)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1364
+#: includes/Admin/SettingsGeneralView.php:1371
 msgid "0 Decimal Places (Whole numbers / JPY — e.g. ¥12,000)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1365
+#: includes/Admin/SettingsGeneralView.php:1372
 msgid "3 Decimal Places (e.g. KWD / BHD 12.500)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1366
+#: includes/Admin/SettingsGeneralView.php:1373
 msgid "4 Decimal Places (Accounting / Micro-rates)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1367
+#: includes/Admin/SettingsGeneralView.php:1374
 msgid "Automatic (Based on ISO 4217 Currency Code)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1369
+#: includes/Admin/SettingsGeneralView.php:1376
 msgid "Standard precision used across booking checkout, totals, deposits, taxes, emails, and invoices. Defaults to 2 decimals for exact cent matching."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1375
+#: includes/Admin/SettingsGeneralView.php:1382
 msgid "Show Decimals on Calendar Date Cells"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1376
+#: includes/Admin/SettingsGeneralView.php:1383
 msgid "When disabled (default), daily price labels inside calendar date cells are shown as uncluttered whole numbers. When enabled, date cells display full decimals according to the setting above."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1408
+#: includes/Admin/SettingsGeneralView.php:1415
 msgid "Guest Portal & Digital Compendium"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1409
+#: includes/Admin/SettingsGeneralView.php:1416
 msgid "Configure your Guest Portal page, digital arrival compendium (Wi-Fi and house rules), and optional self-service change or cancellation rules."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1417
+#: includes/Admin/SettingsGeneralView.php:1424
 msgid "Guest Self-Service Portal Page"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1420
+#: includes/Admin/SettingsGeneralView.php:1427
 msgid "— Select WordPress Page hosting [mhbo_guest_portal] —"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1440
+#: includes/Admin/SettingsGeneralView.php:1447
 msgid "Select the page hosting the [mhbo_guest_portal] shortcode. All booking confirmation emails automatically generate verified 1-click access links for guests to manage their reservation."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1445
+#: includes/Admin/SettingsGeneralView.php:1452
 msgid "Shortcode [mhbo_guest_portal] active"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1446
+#: includes/Admin/SettingsGeneralView.php:1453
 msgid "View Portal Page &rarr;"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1448
+#: includes/Admin/SettingsGeneralView.php:1455
 msgid "[mhbo_guest_portal] shortcode not detected on this page"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1453
+#: includes/Admin/SettingsGeneralView.php:1460
 msgid "To enable guest self-service, create a page (e.g. \"My Booking\" or \"Guest Portal\"), insert the [mhbo_guest_portal] shortcode, and select it above."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1510
+#: includes/Admin/SettingsGeneralView.php:1517
 msgid "Allow Guest Self-Service Changes & Cancellations"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1514
-#: includes/Admin/SettingsGeneralView.php:1515
+#: includes/Admin/SettingsGeneralView.php:1521
+#: includes/Admin/SettingsGeneralView.php:1522
 msgid "Front Desk Only"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1518
+#: includes/Admin/SettingsGeneralView.php:1525
 msgid "Off by default to protect your calendar—guests contact your front desk directly. Turn on to allow stay change or cancellation requests (or automated unpaid changes) in the Guest Portal."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1530
+#: includes/Admin/SettingsGeneralView.php:1537
 msgid "Guest Stay Date Changes"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1532
-#: includes/Admin/SettingsGeneralView.php:1542
+#: includes/Admin/SettingsGeneralView.php:1539
+#: includes/Admin/SettingsGeneralView.php:1549
 msgid "Require Staff Approval (Recommended)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1533
+#: includes/Admin/SettingsGeneralView.php:1540
 msgid "Auto-Approve Unpaid (Before Cutoff)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1534
-#: includes/Admin/SettingsGeneralView.php:1544
+#: includes/Admin/SettingsGeneralView.php:1541
+#: includes/Admin/SettingsGeneralView.php:1551
 msgid "Disabled (Contact Front Desk Only)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1536
+#: includes/Admin/SettingsGeneralView.php:1543
 msgid "Paid bookings, group bookings, in-house stays, manual discounts, dropped coupons or add-ons, and requests inside the cutoff window always route to staff approval."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1540
+#: includes/Admin/SettingsGeneralView.php:1547
 msgid "Guest Cancellations"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1543
+#: includes/Admin/SettingsGeneralView.php:1550
 msgid "Auto-Cancel Unpaid (Before Cutoff)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1546
+#: includes/Admin/SettingsGeneralView.php:1553
 msgid "Paid or partially-paid bookings always route to staff review so your team can apply cancellation policies and issue refunds."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1550
+#: includes/Admin/SettingsGeneralView.php:1557
 msgid "Self-Service Cutoff Window (Hours Before Check-in)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1552
+#: includes/Admin/SettingsGeneralView.php:1559
 msgid "Locks both auto-cancellation and auto-modification inside this window before check-in (0 to disable cutoff), preventing last-minute date shifting to bypass penalties."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1556
+#: includes/Admin/SettingsGeneralView.php:1563
 msgid "Max Self-Service Date Changes per Booking"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1558
+#: includes/Admin/SettingsGeneralView.php:1565
 msgid "Maximum automatic date updates allowed per reservation (0 for unlimited). Further changes route to staff approval."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1568
+#: includes/Admin/SettingsGeneralView.php:1575
 msgid "Cancellation & Modification Policy Notice"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1570
+#: includes/Admin/SettingsGeneralView.php:1577
 msgid "Off by default. Turn on to display your cancellation and modification policy in the Guest Portal, above the checkout terms checkbox, in emails via {cancellation_policy}, and in AI Concierge policy answers (hidden in the Guest Portal when off)."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1582
+#: includes/Admin/SettingsGeneralView.php:1589
 msgid "Policy Notice Text"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1583
+#: includes/Admin/SettingsGeneralView.php:1590
 msgid "e.g. Reservations may be cancelled or modified free of charge up to 24 hours before arrival."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1593
+#: includes/Admin/SettingsGeneralView.php:1600
 msgid "Require Booking Terms Acceptance at Checkout"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1595
+#: includes/Admin/SettingsGeneralView.php:1602
 msgid "Off by default. Turn on to require guests to tick an acceptance checkbox for your booking, cancellation, and modification terms before submitting a reservation."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1607
+#: includes/Admin/SettingsGeneralView.php:1614
 msgid "Terms Acceptance Checkbox Text"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1622
+#: includes/Admin/SettingsGeneralView.php:1629
 msgid "Displayed next to the required booking terms checkbox. Use [terms_and_conditions] to insert a link to the selected Terms & Conditions page."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1626
+#: includes/Admin/SettingsGeneralView.php:1633
 msgid "Terms & Conditions Page (Optional)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1628
+#: includes/Admin/SettingsGeneralView.php:1635
 #: includes/Core/I18nLabels.php:1458
 #: includes/Core/I18nLabels.php:5408
 msgid "— Select a Page —"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1649
+#: includes/Admin/SettingsGeneralView.php:1656
 msgid "Pro GDPR Consent is also active. Both checkboxes will render together in a unified Policies & Consents panel at checkout without duplicate Terms links."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1662
+#: includes/Admin/SettingsGeneralView.php:1669
 msgid "Connected Property Data & Arrival Experience"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1665
+#: includes/Admin/SettingsGeneralView.php:1672
 msgid "The Guest Self-Service Portal dynamically synthesizes essential details configured across your settings to create a seamless digital arrival card. When guests access their portal or read confirmation emails, these fields are automatically displayed:"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1692
+#: includes/Admin/SettingsGeneralView.php:1699
 msgid "Property Name & Contact"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1704
+#: includes/Admin/SettingsGeneralView.php:1711
 msgid "Edit in Business Info &rarr;"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1706
+#: includes/Admin/SettingsGeneralView.php:1713
 msgid "Shown in portal header & email footers."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1707
+#: includes/Admin/SettingsGeneralView.php:1714
 msgid "Set in Business Info &rarr;"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1712
+#: includes/Admin/SettingsGeneralView.php:1719
 msgid "Google Maps & Directions"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1716
-#: includes/Admin/SettingsGeneralView.php:1728
-#: includes/Admin/SettingsGeneralView.php:1752
+#: includes/Admin/SettingsGeneralView.php:1723
+#: includes/Admin/SettingsGeneralView.php:1735
+#: includes/Admin/SettingsGeneralView.php:1759
 msgid "Optional"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1719
+#: includes/Admin/SettingsGeneralView.php:1726
 msgid "Renders 1-click navigation in portal."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1720
+#: includes/Admin/SettingsGeneralView.php:1727
 msgid "Edit Maps Link &rarr;"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1720
+#: includes/Admin/SettingsGeneralView.php:1727
 msgid "Add Maps URL &rarr;"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1724
+#: includes/Admin/SettingsGeneralView.php:1731
 msgid "Bank & Revolut Pay"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1740
+#: includes/Admin/SettingsGeneralView.php:1747
 msgid "Manage Offline Pay &rarr;"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1742
+#: includes/Admin/SettingsGeneralView.php:1749
 msgid "Instructs offline/direct paying guests."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1743
+#: includes/Admin/SettingsGeneralView.php:1750
 msgid "Configure in Business Info &rarr;"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1748
+#: includes/Admin/SettingsGeneralView.php:1755
 msgid "Guest Wi-Fi Credentials"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1758
+#: includes/Admin/SettingsGeneralView.php:1765
 msgid "Instant 1-click password copy for guests."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1764
+#: includes/Admin/SettingsGeneralView.php:1771
 msgid "All core property details are configured! Your Guest Portal is fully equipped to deliver an outstanding arrival experience."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1771
+#: includes/Admin/SettingsGeneralView.php:1778
 msgid "Guest Wi-Fi Network Name (SSID)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1773
+#: includes/Admin/SettingsGeneralView.php:1780
 msgid "Leave blank to hide the Wi-Fi card in the guest self-service portal."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1777
+#: includes/Admin/SettingsGeneralView.php:1784
 msgid "Guest Wi-Fi Password"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1779
+#: includes/Admin/SettingsGeneralView.php:1786
 msgid "Guests can copy this password with 1 click from their verified portal screen."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1783
+#: includes/Admin/SettingsGeneralView.php:1790
 msgid "Digital House Rules & Check-In Guide"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1784
+#: includes/Admin/SettingsGeneralView.php:1791
 msgid "e.g. Breakfast is served 7:00-10:30 AM in the Garden Pavilion. Front desk is staffed 24/7. Quiet hours begin at 10:00 PM."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1785
+#: includes/Admin/SettingsGeneralView.php:1792
 msgid "Helpful instructions, breakfast hours, parking directions, and house rules. Rendered conditionally in the guest portal."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1797
-msgid "Reverse proxy trust list for client IP detection and plugin data retention."
+#: includes/Admin/SettingsGeneralView.php:1804
+msgid "Frontend Pay-on-Arrival email verification, reverse proxy trust list for client IP detection, and plugin data retention."
+msgstr ""
+
+#: includes/Admin/SettingsGeneralView.php:1813
+msgid "Require Email Verification Code for Pay-on-Arrival Bookings"
+msgstr ""
+
+#: includes/Admin/SettingsGeneralView.php:1814
+msgid "Optional anti-spam & anti-calendar-blocking protection. Sends a 6-digit verification PIN to confirm the guest email address before creating a pending public frontend booking. Backend staff, Tablet Mode, iCal/OTA imports, and paid online checkouts are unaffected."
+msgstr ""
+
+#: includes/Admin/SettingsGeneralView.php:1826
+msgid "Verification Code Expiry (Minutes)"
+msgstr ""
+
+#: includes/Admin/SettingsGeneralView.php:1828
+msgid "How long each single-use 6-digit code remains valid (5–30 minutes; recommended: 10)."
+msgstr ""
+
+#: includes/Admin/SettingsGeneralView.php:1831
+msgid "Max Codes per Browser (15 Minutes)"
+msgstr ""
+
+#: includes/Admin/SettingsGeneralView.php:1833
+msgid "Maximum verification emails a single browser session can request within 15 minutes (2–15; 60s resend cooldown applies)."
+msgstr ""
+
+#: includes/Admin/SettingsGeneralView.php:1839
+msgid "Limit Unpaid Pending Bookings per Browser / Email"
+msgstr ""
+
+#: includes/Admin/SettingsGeneralView.php:1840
+msgid "Optional. Prevent a single browser or email address (including +alias variations) from creating repeated unpaid pending reservations to block calendar availability."
+msgstr ""
+
+#: includes/Admin/SettingsGeneralView.php:1852
+msgid "Max Unpaid Pending Bookings"
+msgstr ""
+
+#: includes/Admin/SettingsGeneralView.php:1854
+msgid "Maximum verified Pay-on-Arrival bookings allowed per browser or email within the configured window (1–50)."
+msgstr ""
+
+#: includes/Admin/SettingsGeneralView.php:1857
+msgid "Limit Window (Hours)"
+msgstr ""
+
+#: includes/Admin/SettingsGeneralView.php:1859
+msgid "Time window in hours before the pending-booking allowance resets (1–168 hours)."
+msgstr ""
+
+#. translators: %s: URL to Emails settings tab
+#: includes/Admin/SettingsGeneralView.php:1872
+#, php-format
+msgid "Tip: Ensure outgoing WordPress email (SMTP) is working before enabling this option. You can customize the PIN email or send a test email in the <a href=\"%s\">Emails tab</a> (\"Guest: Identity Verification PIN\")."
 msgstr ""
 
 #. translators: %d: Total count of translatable labels.
-#: includes/Admin/SettingsGeneralView.php:1920
+#: includes/Admin/SettingsGeneralView.php:2005
 #, php-format
 msgid "%d Total Labels"
 msgstr ""
 
 #. translators: %d: Total count of label categories.
-#: includes/Admin/SettingsGeneralView.php:1926
+#: includes/Admin/SettingsGeneralView.php:2011
 #, php-format
 msgid "%d Categories"
 msgstr ""
 
 #. translators: %d: Count of active languages.
-#: includes/Admin/SettingsGeneralView.php:1932
+#: includes/Admin/SettingsGeneralView.php:2017
 #, php-format
 msgid "%d Active Languages"
 msgstr ""
 
 #. translators: %d: Count of customized labels.
-#: includes/Admin/SettingsGeneralView.php:1939
+#: includes/Admin/SettingsGeneralView.php:2024
 #, php-format
 msgid "%d Customized"
 msgstr ""
 
 #. translators: 1: Count of Core labels, 2: Count of Starter labels.
-#: includes/Admin/SettingsGeneralView.php:1948
+#: includes/Admin/SettingsGeneralView.php:2033
 #, php-format
 msgid "Core: %1$d | Starter: %2$d"
 msgstr ""
 
 #. translators: 1: Count of Core labels, 2: Count of Starter labels, 3: Count of Pro labels.
-#: includes/Admin/SettingsGeneralView.php:1951
+#: includes/Admin/SettingsGeneralView.php:2036
 #, php-format
 msgid "Core: %1$d | Starter: %2$d | Pro: %3$d"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1961
-#: includes/Admin/SettingsGeneralView.php:2131
+#: includes/Admin/SettingsGeneralView.php:2046
+#: includes/Admin/SettingsGeneralView.php:2216
 msgid "Expand All"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1964
+#: includes/Admin/SettingsGeneralView.php:2049
 msgid "Filter by edition tier"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1965
+#: includes/Admin/SettingsGeneralView.php:2050
 msgid "All Tiers"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1966
+#: includes/Admin/SettingsGeneralView.php:2051
 #: includes/Business/Info.php:1299
 #: includes/Business/Info.php:1308
 #: includes/Business/Info.php:1317
@@ -4376,150 +4430,150 @@ msgstr ""
 msgid "Core / Free"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1967
+#: includes/Admin/SettingsGeneralView.php:2052
 msgid "Starter Tier"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1969
+#: includes/Admin/SettingsGeneralView.php:2054
 msgid "Pro Tier"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1973
+#: includes/Admin/SettingsGeneralView.php:2058
 msgid "Filter by label category"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1974
+#: includes/Admin/SettingsGeneralView.php:2059
 msgid "All Categories"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1983
+#: includes/Admin/SettingsGeneralView.php:2068
 msgid "Filter labels by key or text..."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:1983
+#: includes/Admin/SettingsGeneralView.php:2068
 msgid "Search labels"
 msgstr ""
 
 #. translators: %d: count of customized labels in category
-#: includes/Admin/SettingsGeneralView.php:2019
+#: includes/Admin/SettingsGeneralView.php:2104
 #, php-format
 msgid "%d customized"
 msgstr ""
 
 #. translators: %d: Number of labels in this category.
-#: includes/Admin/SettingsGeneralView.php:2027
+#: includes/Admin/SettingsGeneralView.php:2112
 #, php-format
 msgid "%d labels in this category"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2064
+#: includes/Admin/SettingsGeneralView.php:2149
 msgid "Customized"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2066
+#: includes/Admin/SettingsGeneralView.php:2151
 msgid "Clear overrides and revert to default translation"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2067
+#: includes/Admin/SettingsGeneralView.php:2152
 msgid "Revert"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2071
+#: includes/Admin/SettingsGeneralView.php:2156
 msgid "Default"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2075
+#: includes/Admin/SettingsGeneralView.php:2160
 msgid "Reverted (Save to apply)"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2131
+#: includes/Admin/SettingsGeneralView.php:2216
 msgid "Collapse All"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2240
+#: includes/Admin/SettingsGeneralView.php:2325
 msgid "e.g. Hot Tub, Ocean View, Mini Bar"
 msgstr ""
 
 #. translators: %d: Number of active room amenities.
-#: includes/Admin/SettingsGeneralView.php:2259
+#: includes/Admin/SettingsGeneralView.php:2344
 #, php-format
 msgid "%d active amenities available for rooms & filters"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2309
+#: includes/Admin/SettingsGeneralView.php:2394
 msgid "Outgoing webhooks and API automation require Modern Hotel Booking Pro."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2312
+#: includes/Admin/SettingsGeneralView.php:2397
 #: includes/Core/I18nLabels.php:742
 #: includes/Core/I18nLabels.php:5437
 msgid "Performance & Caching"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2313
+#: includes/Admin/SettingsGeneralView.php:2398
 msgid "Object cache telemetry and manual cache purge controls require Modern Hotel Booking Pro."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2316
+#: includes/Admin/SettingsGeneralView.php:2401
 msgid "GDPR & Privacy"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2317
+#: includes/Admin/SettingsGeneralView.php:2402
 msgid "GDPR consent automation and retention controls require Modern Hotel Booking Pro."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2320
+#: includes/Admin/SettingsGeneralView.php:2405
 msgid "Deposits & Balances"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2321
+#: includes/Admin/SettingsGeneralView.php:2406
 msgid "Deposit scheduling and balance collection require Modern Hotel Booking Pro."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2324
+#: includes/Admin/SettingsGeneralView.php:2409
 msgid "Guest Reviews"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2325
+#: includes/Admin/SettingsGeneralView.php:2410
 msgid "Automated guest review workflows require Modern Hotel Booking Pro."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2328
+#: includes/Admin/SettingsGeneralView.php:2413
 msgid "Booking Themes"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2329
+#: includes/Admin/SettingsGeneralView.php:2414
 msgid "Premium booking theme customization requires Modern Hotel Booking Pro."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2332
+#: includes/Admin/SettingsGeneralView.php:2417
 #: includes/Core/I18nLabels.php:148
 #: includes/Core/I18nLabels.php:5418
 msgid "Backup & Restore"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2333
+#: includes/Admin/SettingsGeneralView.php:2418
 msgid "Encrypted backup and disaster recovery require Modern Hotel Booking Pro."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2337
+#: includes/Admin/SettingsGeneralView.php:2422
 msgid "Stripe, PayPal, and Braintree integrations require Modern Hotel Booking Starter or Pro."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2340
+#: includes/Admin/SettingsGeneralView.php:2425
 #: includes/Core/I18nLabels.php:3931
 msgid "Tax & VAT"
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2341
+#: includes/Admin/SettingsGeneralView.php:2426
 msgid "Advanced tax and VAT rules require Modern Hotel Booking Starter or Pro."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2345
+#: includes/Admin/SettingsGeneralView.php:2430
 msgid "PDF invoice templates require Modern Hotel Booking Starter or Pro."
 msgstr ""
 
-#: includes/Admin/SettingsGeneralView.php:2349
+#: includes/Admin/SettingsGeneralView.php:2434
 msgid "Automated self check-in PINs, smart lock integrations, and checkout lockbox resets require Modern Hotel Booking Pro."
 msgstr ""
 
@@ -4557,7 +4611,7 @@ msgstr ""
 msgid "Pricing Rules"
 msgstr ""
 
-#: includes/Admin/SettingsSaveHandler.php:483
+#: includes/Admin/SettingsSaveHandler.php:486
 msgid "Guest self-service was turned off automatically because both Stay Date Changes and Cancellations are set to Disabled."
 msgstr ""
 
@@ -4904,47 +4958,47 @@ msgstr ""
 msgid "Contact hotel"
 msgstr ""
 
-#: includes/AI/Client.php:386
+#: includes/AI/Client.php:399
 msgid "WordPress AI Client (wp_ai_client_prompt) is not available. WordPress 7.0+ or the WordPress/ai plugin is required."
 msgstr ""
 
-#: includes/AI/Client.php:393
+#: includes/AI/Client.php:406
 msgid "WordPress AI features are currently disabled by the wp_supports_ai filter or WP_AI_SUPPORT constant."
 msgstr ""
 
-#: includes/AI/Client.php:452
+#: includes/AI/Client.php:465
 msgid "No WordPress AI Connector provider is available for text generation. Either no provider is connected (Settings -> Connectors), or the provider could not be reached from this server (slow or blocked outbound HTTPS)."
 msgstr ""
 
 #. translators: %s: URL to AI Connector Approvals screen
-#: includes/AI/Client.php:475
+#: includes/AI/Client.php:488
 #, php-format
 msgid "The WordPress AI Connector has not been approved for Modern Hotel Booking yet. Please visit <a href=\"%s\" target=\"_blank\" rel=\"noopener\">Tools -> AI Connector Approvals</a> to allow access."
 msgstr ""
 
 #. translators: 1: primary model name, 2: fallback model name
-#: includes/AI/Client.php:530
+#: includes/AI/Client.php:543
 #, php-format
 msgid "WordPress AI Connector is active and connected! Note: Primary model \"%1$s\" is temporarily experiencing high demand on Google (503/timeout), but verified operational via \"%2$s\". Live chats automatically cascade across models to ensure 100%% uptime."
 msgstr ""
 
 #. translators: %s: error message returned by the WordPress AI Client.
-#: includes/AI/Client.php:550
+#: includes/AI/Client.php:563
 #, php-format
 msgid "WordPress AI Connector error: %s"
 msgstr ""
 
-#: includes/AI/Client.php:560
+#: includes/AI/Client.php:573
 msgid "WordPress AI Connector is active and operational!"
 msgstr ""
 
 #. translators: %s: exception message.
-#: includes/AI/Client.php:571
+#: includes/AI/Client.php:584
 #, php-format
 msgid "Connector exception: %s"
 msgstr ""
 
-#: includes/AI/Client.php:1465
+#: includes/AI/Client.php:1482
 msgid "WordPress AI Connector is unavailable or misconfigured for direct fallback. Verify Settings -> Connectors or select a direct AI provider."
 msgstr ""
 
@@ -5301,6 +5355,15 @@ msgstr ""
 
 #: includes/Api/AdminSystemController.php:993
 msgid "Your web host is failing to send emails directly. We strongly recommend installing a free SMTP plugin like FluentSMTP or WP Mail SMTP to connect with Brevo, SendGrid, or Google Workspace."
+msgstr ""
+
+#: includes/Api/EmailVerificationController.php:175
+msgid "Cross-origin verification requests are not permitted."
+msgstr ""
+
+#: includes/Api/EmailVerificationController.php:207
+#: includes/Api/EmailVerificationController.php:229
+msgid "Email verification is not enabled for this property."
 msgstr ""
 
 #: includes/Api/GuestPortalController.php:576
@@ -5662,18 +5725,18 @@ msgid "Booking token is required."
 msgstr ""
 
 #: includes/Api/PaymentsController.php:2735
-#: includes/Core/BookingProcessor.php:930
+#: includes/Core/BookingProcessor.php:958
 msgid "Online Gateway"
 msgstr ""
 
-#: includes/Api/RestApi.php:2881
-#: includes/Api/RestApi.php:2883
+#: includes/Api/RestApi.php:2888
+#: includes/Api/RestApi.php:2890
 #: includes/Core/EmailHtmlRenderer.php:58
 #: includes/Core/Pricing.php:2249
 #: includes/Core/Pricing.php:2250
-#: includes/Frontend/BookingFormView.php:994
-#: includes/Frontend/BookingFormView.php:1024
-#: includes/Frontend/BookingFormView.php:1481
+#: includes/Frontend/BookingFormView.php:1002
+#: includes/Frontend/BookingFormView.php:1032
+#: includes/Frontend/BookingFormView.php:1493
 msgid "Complimentary"
 msgstr ""
 
@@ -5876,31 +5939,31 @@ msgstr ""
 msgid "Pay via Revolut.me"
 msgstr ""
 
-#: includes/Core/BookingProcessor.php:924
+#: includes/Core/BookingProcessor.php:952
 msgid "Front Desk Tablet deposit confirmed"
 msgstr ""
 
-#: includes/Core/BookingProcessor.php:924
+#: includes/Core/BookingProcessor.php:952
 msgid "Front Desk Tablet payment confirmed"
 msgstr ""
 
-#: includes/Core/BookingProcessor.php:925
+#: includes/Core/BookingProcessor.php:953
 msgid "Online payment gateway deposit confirmed"
 msgstr ""
 
-#: includes/Core/BookingProcessor.php:925
+#: includes/Core/BookingProcessor.php:953
 msgid "Online payment gateway transaction confirmed"
 msgstr ""
 
-#: includes/Core/BookingProcessor.php:925
+#: includes/Core/BookingProcessor.php:953
 msgid "Initial booking deposit payment"
 msgstr ""
 
-#: includes/Core/BookingProcessor.php:925
+#: includes/Core/BookingProcessor.php:953
 msgid "Initial booking payment confirmed"
 msgstr ""
 
-#: includes/Core/BookingProcessor.php:929
+#: includes/Core/BookingProcessor.php:957
 msgid "Front Desk"
 msgstr ""
 
@@ -5967,8 +6030,8 @@ msgstr ""
 #: includes/Core/Email.php:261
 #: includes/Core/Email.php:512
 #: includes/Core/I18nLabels.php:115
-#: includes/Frontend/BookingFormView.php:811
-#: includes/Frontend/BookingFormView.php:1454
+#: includes/Frontend/BookingFormView.php:812
+#: includes/Frontend/BookingFormView.php:1466
 msgctxt "accommodation unit"
 msgid "Room"
 msgstr ""
@@ -6007,7 +6070,7 @@ msgstr ""
 #: includes/Core/Email.php:514
 #: includes/Core/I18nLabels.php:879
 #: includes/Core/I18nLabels.php:4234
-#: includes/Core/Privacy.php:177
+#: includes/Core/Privacy.php:178
 msgid "Payment Method"
 msgstr ""
 
@@ -6032,14 +6095,14 @@ msgstr ""
 #: includes/Core/I18nLabels.php:488
 #: includes/Core/I18nLabels.php:4821
 #: includes/Core/I18nLabels.php:4830
-#: includes/Frontend/BookingFormView.php:1592
-#: includes/Frontend/BookingFormView.php:1606
+#: includes/Frontend/BookingFormView.php:1604
+#: includes/Frontend/BookingFormView.php:1618
 #: includes/Frontend/GuestPortalShortcode.php:116
 msgid "Deposit Paid"
 msgstr ""
 
 #: includes/Core/Email.php:310
-#: includes/Frontend/BookingFormView.php:1607
+#: includes/Frontend/BookingFormView.php:1619
 msgid "Remaining Balance (Due at Check-in)"
 msgstr ""
 
@@ -6103,13 +6166,13 @@ msgid "This receipt confirms your remaining balance payment."
 msgstr ""
 
 #: includes/Core/EmailHtmlRenderer.php:157
-#: includes/Frontend/BookingFormView.php:1460
+#: includes/Frontend/BookingFormView.php:1472
 msgid "Reservation Breakdown"
 msgstr ""
 
 #: includes/Core/EmailHtmlRenderer.php:161
-#: includes/Frontend/BookingFormView.php:803
-#: includes/Frontend/BookingFormView.php:1463
+#: includes/Frontend/BookingFormView.php:804
+#: includes/Frontend/BookingFormView.php:1475
 msgctxt "cart item"
 msgid "Item"
 msgstr ""
@@ -6207,144 +6270,148 @@ msgstr ""
 msgid "Security Token:"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:39
+#: includes/Core/EmailPortalNotifier.php:40
 #: includes/Core/I18nLabels.php:2756
 msgid "Verify your identity — {company_name}"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:55
-msgid "20 minutes"
-msgstr ""
+#. translators: %d: number of minutes until the verification code expires
+#: includes/Core/EmailPortalNotifier.php:54
+#, php-format
+msgid "%d minute"
+msgid_plural "%d minutes"
+msgstr[0] ""
+msgstr[1] ""
 
-#: includes/Core/EmailPortalNotifier.php:115
+#: includes/Core/EmailPortalNotifier.php:120
 #: includes/Core/I18nLabels.php:2761
 msgid "Reservation Cancelled — Booking #{booking_id} ({customer_name})"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:128
-#: includes/Core/EmailPortalNotifier.php:198
-#: includes/Core/EmailPortalNotifier.php:298
-#: includes/Core/EmailPortalNotifier.php:463
+#: includes/Core/EmailPortalNotifier.php:133
+#: includes/Core/EmailPortalNotifier.php:203
+#: includes/Core/EmailPortalNotifier.php:303
+#: includes/Core/EmailPortalNotifier.php:468
 msgid "None provided"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:184
+#: includes/Core/EmailPortalNotifier.php:189
 msgid "⚠️ Action Required: Cancellation Request for Booking #{booking_id} ({customer_name})"
 msgstr ""
 
 #. translators: %d: booking ID
-#: includes/Core/EmailPortalNotifier.php:204
+#: includes/Core/EmailPortalNotifier.php:209
 #, php-format
 msgid "Action Required: Cancellation & Refund Request — #%d"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:207
+#: includes/Core/EmailPortalNotifier.php:212
 msgid "A guest has requested cancellation for a reservation with payment on file."
 msgstr ""
 
 #. translators: %s: formatted amount paid
-#: includes/Core/EmailPortalNotifier.php:212
+#: includes/Core/EmailPortalNotifier.php:217
 #, php-format
 msgid "Payment on File: %s"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:215
+#: includes/Core/EmailPortalNotifier.php:220
 msgid "This reservation cannot be automatically cancelled because payments have been collected. Please verify your property cancellation policy, process any eligible refund via your payment gateway, and update the reservation status in the PMS."
 msgstr ""
 
 #. translators: %d: booking ID
-#: includes/Core/EmailPortalNotifier.php:220
+#: includes/Core/EmailPortalNotifier.php:225
 #, php-format
 msgid "Action Required: Cancellation Request — #%d"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:223
+#: includes/Core/EmailPortalNotifier.php:228
 msgid "A guest has requested cancellation under your staff-approval policy."
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:226
+#: includes/Core/EmailPortalNotifier.php:231
 msgid "Staff Approval Required (Unpaid Reservation)"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:227
+#: includes/Core/EmailPortalNotifier.php:232
 msgid "This guest requested cancellation under your property policy requiring front desk approval. Review the reservation details and update the booking status to Cancelled in the PMS to release room inventory."
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:283
+#: includes/Core/EmailPortalNotifier.php:288
 #: includes/Core/I18nLabels.php:2754
 msgid "Cancellation Request Received — Booking #{booking_id} at {company_name}"
 msgstr ""
 
 #. translators: 1: booking ID, 2: formatted payment amount
-#: includes/Core/EmailPortalNotifier.php:306
+#: includes/Core/EmailPortalNotifier.php:311
 #, php-format
 msgid "We have received your cancellation request for Reservation #%1$d. Because a payment of %2$s has already been collected, our management team will review your reservation in accordance with our cancellation policy and follow up with you regarding any applicable refund."
 msgstr ""
 
 #. translators: %d: booking ID
-#: includes/Core/EmailPortalNotifier.php:313
+#: includes/Core/EmailPortalNotifier.php:318
 #, php-format
 msgid "We have received your cancellation request for Reservation #%d. Under property policy, cancellations require front desk review before being finalized and releasing your room. Our team will confirm shortly."
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:374
+#: includes/Core/EmailPortalNotifier.php:379
 #: includes/Core/I18nLabels.php:2755
 msgid "Stay Modification Request Received — Booking #{booking_id} at {company_name}"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:389
-#: includes/Core/EmailPortalNotifier.php:461
+#: includes/Core/EmailPortalNotifier.php:394
+#: includes/Core/EmailPortalNotifier.php:466
 msgid "No date changes requested"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:390
-#: includes/Core/EmailPortalNotifier.php:462
+#: includes/Core/EmailPortalNotifier.php:395
+#: includes/Core/EmailPortalNotifier.php:467
 msgid "No guest changes requested"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:391
+#: includes/Core/EmailPortalNotifier.php:396
 #: includes/Core/I18nLabels.php:3624
 #: includes/Core/I18nLabels.php:4276
 #: includes/Core/I18nLabels.php:4335
 msgid "None"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:447
+#: includes/Core/EmailPortalNotifier.php:452
 #: includes/Core/I18nLabels.php:2760
 msgid "Stay Modification Request — Booking #{booking_id} ({customer_name})"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:512
+#: includes/Core/EmailPortalNotifier.php:517
 #: includes/Core/I18nLabels.php:2759
 msgid "Security Notice: Email Address Updated for Booking #{booking_id} — {company_name}"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:589
+#: includes/Core/EmailPortalNotifier.php:594
 #: includes/Core/I18nLabels.php:2758
 msgid "Stay Dates Updated — Booking #{booking_id} at {company_name}"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:638
+#: includes/Core/EmailPortalNotifier.php:643
 msgid "Stay Dates Updated Successfully"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:639
+#: includes/Core/EmailPortalNotifier.php:644
 msgid "Your updated stay dates have been saved for your confirmed reservation. Please review your updated itinerary and charges below."
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:641
+#: includes/Core/EmailPortalNotifier.php:646
 msgid "Requested Stay Dates Updated (Pending Confirmation)"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:642
+#: includes/Core/EmailPortalNotifier.php:647
 msgid "Your requested stay dates have been updated. Please note that your reservation is still pending confirmation by our property team. Please review your updated details and estimated charges below."
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:644
+#: includes/Core/EmailPortalNotifier.php:649
 msgid "Stay Dates Updated"
 msgstr ""
 
-#: includes/Core/EmailPortalNotifier.php:645
+#: includes/Core/EmailPortalNotifier.php:650
 msgid "Your stay dates have been updated. Please review your updated reservation details and current status below."
 msgstr ""
 
@@ -6352,6 +6419,166 @@ msgstr ""
 #: includes/Core/Pricing.php:2089
 #, php-format
 msgid "Room #%s"
+msgstr ""
+
+#. translators: 1: max unpaid pending bookings, 2: window in hours
+#: includes/Core/EmailVerificationService.php:313
+#, php-format
+msgid "You have reached the maximum of %1$d pending Pay-on-Arrival bookings within %2$d hours for this email address. Please wait before submitting another request or pay online."
+msgstr ""
+
+#. translators: 1: max unpaid pending bookings, 2: window in hours
+#: includes/Core/EmailVerificationService.php:329
+#, php-format
+msgid "You have reached the maximum of %1$d pending Pay-on-Arrival bookings within %2$d hours from this browser. Please wait before submitting another request or pay online."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:352
+msgid "Your submission could not be verified. Please refresh the page and try again."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:361
+msgid "Please enter a valid email address before requesting a verification code."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:369
+msgid "Temporary or disposable email addresses are not accepted. Please use a valid personal or business email address."
+msgstr ""
+
+#. translators: %d: seconds remaining before another verification code can be requested
+#: includes/Core/EmailVerificationService.php:394
+#, php-format
+msgid "Please wait %d seconds before requesting another verification code."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:413
+msgid "Too many verification codes were sent to this email address. Please wait 15 minutes and try again."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:430
+msgid "Too many verification code requests from this browser. Please wait a few minutes and try again."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:447
+msgid "Too many verification requests from your network. Please try again later."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:487
+msgid "We could not send the verification email right now. Please check your email address or contact the property directly."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:516
+msgid "Your verification session has expired. Please request a new code."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:524
+#: includes/Core/EmailVerificationService.php:649
+msgid "Please enter a valid email address."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:532
+msgid "Please enter the 6-digit verification code sent to your email."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:545
+msgid "Your verification code has expired. Please request a new code."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:554
+msgid "The email address does not match the verification code request. Please request a new code."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:562
+msgid "This verification code must be entered from the same browser session that requested it."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:574
+msgid "Too many incorrect verification attempts. Please request a new code."
+msgstr ""
+
+#. translators: %d: verification attempts remaining
+#: includes/Core/EmailVerificationService.php:587
+#, php-format
+msgid "Invalid verification code. %d attempt remaining."
+msgid_plural "Invalid verification code. %d attempts remaining."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/Core/EmailVerificationService.php:641
+#: includes/Core/EmailVerificationService.php:711
+msgid "Please verify your email address with the 6-digit code before completing a Pay-on-Arrival booking."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:668
+msgid "Your email verification has expired. Please verify your email address again."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:677
+msgid "Your email address changed after verification. Please verify your new email address."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:685
+msgid "Your verification session could not be confirmed for this browser. Please verify your email again."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:723
+msgid "This email verification code has already been used. Please request a new code."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:817
+msgid "Verify your email address"
+msgstr ""
+
+#. translators: %s: masked recipient email address
+#: includes/Core/EmailVerificationService.php:819
+#, php-format
+msgid "Enter the 6-digit verification code sent to %s to complete your Pay-on-Arrival booking."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:820
+msgid "6-Digit Verification Code"
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:821
+msgid "123456"
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:822
+msgid "Verify & Complete Booking"
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:823
+msgid "Verifying..."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:824
+msgid "Sending verification code..."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:825
+msgid "Resend code"
+msgstr ""
+
+#. translators: %d: seconds remaining until resend is allowed
+#: includes/Core/EmailVerificationService.php:827
+#, php-format
+msgid "Resend in %ds"
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:828
+msgid "Change email"
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:829
+msgid "Email verified"
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:830
+msgid "Please enter a valid email address first."
+msgstr ""
+
+#: includes/Core/EmailVerificationService.php:831
+msgid "Please enter the 6-digit code from your email."
 msgstr ""
 
 #: includes/Core/GuestManager.php:833
@@ -11044,7 +11271,7 @@ msgstr ""
 
 #: includes/Core/I18nLabels.php:1352
 #: includes/Core/I18nLabels.php:5178
-#: includes/Core/Privacy.php:293
+#: includes/Core/Privacy.php:294
 msgid "Total Stays"
 msgstr ""
 
@@ -11281,7 +11508,7 @@ msgstr ""
 
 #: includes/Core/I18nLabels.php:1434
 #: includes/Core/I18nLabels.php:3528
-#: includes/Core/Privacy.php:329
+#: includes/Core/Privacy.php:330
 msgid "Subject"
 msgstr ""
 
@@ -17161,52 +17388,56 @@ msgid "Maintains your room reservation cart, dates, and checkout session (Durati
 msgstr ""
 
 #: includes/Core/Privacy.php:39
-msgid "Preserves AI Concierge conversation state during your visit (Duration: 24 hours)."
+msgid "Binds one-time email verification codes to your browser session for Pay-on-Arrival anti-spam protection when enabled (Duration: 24 hours)."
 msgstr ""
 
 #: includes/Core/Privacy.php:40
-msgid "Remembers selected travel dates between page navigations."
+msgid "Preserves AI Concierge conversation state during your visit (Duration: 24 hours)."
 msgstr ""
 
 #: includes/Core/Privacy.php:41
+msgid "Remembers selected travel dates between page navigations."
+msgstr ""
+
+#: includes/Core/Privacy.php:42
 msgid "Preserves selected display currency for room rate pricing."
 msgstr ""
 
-#: includes/Core/Privacy.php:44
+#: includes/Core/Privacy.php:45
 msgid "Third-Party Payment Processors"
 msgstr ""
 
-#: includes/Core/Privacy.php:45
+#: includes/Core/Privacy.php:46
 msgid "Payment transactions are securely processed directly by certified payment gateways (such as Stripe, PayPal, or Braintree). Financial payment credentials (credit card numbers, CVV) are never stored on this website server."
 msgstr ""
 
-#: includes/Core/Privacy.php:269
+#: includes/Core/Privacy.php:270
 msgid "Guest Profile"
 msgstr ""
 
-#: includes/Core/Privacy.php:273
+#: includes/Core/Privacy.php:274
 msgid "First Name"
 msgstr ""
 
-#: includes/Core/Privacy.php:277
+#: includes/Core/Privacy.php:278
 msgid "Last Name"
 msgstr ""
 
-#: includes/Core/Privacy.php:281
+#: includes/Core/Privacy.php:282
 msgctxt "Guest profile email field"
 msgid "Email"
 msgstr ""
 
-#: includes/Core/Privacy.php:285
+#: includes/Core/Privacy.php:286
 msgctxt "Guest profile phone field"
 msgid "Phone"
 msgstr ""
 
-#: includes/Core/Privacy.php:289
+#: includes/Core/Privacy.php:290
 msgid "VIP Status"
 msgstr ""
 
-#: includes/Core/Privacy.php:297
+#: includes/Core/Privacy.php:298
 msgid "Total Spend"
 msgstr ""
 
@@ -17223,81 +17454,89 @@ msgid "Rate Concession / Folio Adjustment"
 msgstr ""
 
 #. translators: %d: ID of the room that was not found.
-#: includes/Frontend/BookingFormView.php:663
+#: includes/Frontend/BookingFormView.php:664
 #: includes/Frontend/Calendar.php:534
 #, php-format
 msgid "Room ID %d Not Found"
 msgstr ""
 
-#: includes/Frontend/BookingFormView.php:666
+#: includes/Frontend/BookingFormView.php:667
 msgid "No room matching this ID was found in the database. Please verify your room configuration in the dashboard."
 msgstr ""
 
-#: includes/Frontend/BookingFormView.php:667
+#: includes/Frontend/BookingFormView.php:668
 #: includes/Frontend/Calendar.php:538
 msgid "Manage Rooms in Admin →"
 msgstr ""
 
-#: includes/Frontend/BookingFormView.php:697
+#: includes/Frontend/BookingFormView.php:698
 msgctxt "error message"
 msgid "Over-occupancy: Please check guest limits for this room."
 msgstr ""
 
-#: includes/Frontend/BookingFormView.php:784
+#: includes/Frontend/BookingFormView.php:785
 #: includes/Frontend/GuestPortalShortcode.php:300
 msgid "CHECK IN"
 msgstr ""
 
-#: includes/Frontend/BookingFormView.php:786
+#: includes/Frontend/BookingFormView.php:787
 #: includes/Frontend/GuestPortalShortcode.php:302
 msgctxt "Check-in time prefix"
 msgid "FROM"
 msgstr ""
 
-#: includes/Frontend/BookingFormView.php:790
+#: includes/Frontend/BookingFormView.php:791
 #: includes/Frontend/GuestPortalShortcode.php:305
 msgid "CHECK-OUT"
 msgstr ""
 
-#: includes/Frontend/BookingFormView.php:792
+#: includes/Frontend/BookingFormView.php:793
 #: includes/Frontend/GuestPortalShortcode.php:307
 msgctxt "Check-out time prefix"
 msgid "BY"
 msgstr ""
 
-#: includes/Frontend/BookingFormView.php:795
+#: includes/Frontend/BookingFormView.php:796
 #: includes/Frontend/GuestPortalShortcode.php:310
 msgid "NIGHTS"
 msgstr ""
 
-#: includes/Frontend/BookingFormView.php:949
-#: includes/Frontend/Shortcode.php:366
+#: includes/Frontend/BookingFormView.php:900
+msgid "Leave this field blank"
+msgstr ""
+
+#: includes/Frontend/BookingFormView.php:957
+#: includes/Frontend/Shortcode.php:367
 msgid "Age"
 msgstr ""
 
+#: includes/Frontend/BookingFormView.php:1138
+msgid "Email verification"
+msgstr ""
+
 #. translators: %s: coupon discount code
-#: includes/Frontend/BookingFormView.php:1522
+#: includes/Frontend/BookingFormView.php:1534
 #, php-format
 msgid "Coupon (%s)"
 msgstr ""
 
-#: includes/Frontend/BookingFormView.php:1610
+#: includes/Frontend/BookingFormView.php:1622
 msgid "Remaining Balance"
 msgstr ""
 
-#: includes/Frontend/BookingFormView.php:1615
+#: includes/Frontend/BookingFormView.php:1627
 msgid "Total Due on Arrival"
 msgstr ""
 
-#: includes/Frontend/BookingFormView.php:1620
+#: includes/Frontend/BookingFormView.php:1632
 msgid "Total Amount Due"
 msgstr ""
 
-#: includes/Frontend/BookingFormView.php:1643
+#: includes/Frontend/BookingFormView.php:1655
 msgid "View / Manage in Guest Portal &rarr;"
 msgstr ""
 
-#: includes/Frontend/BookingFormView.php:1707
+#: includes/Frontend/BookingFormView.php:1719
 #: includes/Frontend/GuestPortalShortcode.php:586
 msgid "Cancellation & Modification Policy"
 msgstr ""
@@ -17712,14 +17951,18 @@ msgid "Stores the guest reservation session, selected room dates, and checkout p
 msgstr ""
 
 #: includes/Integrations/Complianz.php:172
-msgid "Maintains AI Concierge conversational state during a guest visit."
+msgid "Binds one-time email verification codes to the guest browser session to prevent spam and calendar-blocking abuse on Pay-on-Arrival bookings (set only when email verification is enabled)."
 msgstr ""
 
 #: includes/Integrations/Complianz.php:179
-msgid "Remembers guest travel dates between page visits for convenience."
+msgid "Maintains AI Concierge conversational state during a guest visit."
 msgstr ""
 
 #: includes/Integrations/Complianz.php:186
+msgid "Remembers guest travel dates between page visits for convenience."
+msgstr ""
+
+#: includes/Integrations/Complianz.php:193
 msgid "Preserves guest-selected currency preference for room rates."
 msgstr ""
 
