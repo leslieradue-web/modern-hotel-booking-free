@@ -121,6 +121,8 @@ class Capabilities {
 	public static function maybe_init_abilities(): void {
 		if (
 			self::CAPS_VERSION === (string) get_option( 'mhbo_caps_version', '' )
+			&& null !== get_role( self::ROLE_HOTEL_MANAGER )
+			&& null !== get_role( self::ROLE_FRONT_DESK )
 			&& null !== get_role( self::ROLE_HOUSEKEEPER )
 		) {
 			return;

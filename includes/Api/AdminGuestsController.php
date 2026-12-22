@@ -173,13 +173,12 @@ register_rest_route(
 }
 
 	/**
-	 * Check if current user has Pro tier + guest CRM permissions.
-	 *
-	 * @param WP_REST_Request|null $request
-	 * @return bool|WP_Error
-	 */
-	public function check_pro_guest_permission( ?WP_REST_Request $request = null ): bool|WP_Error {
-		if ( ! class_exists( '\MHBO\Core\Tier' ) || ! \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) ) {
+     * Check if current user has Pro tier + guest CRM permissions.
+     *
+     * @param WP_REST_Request|null $request
+     */
+    public function check_pro_guest_permission( ?WP_REST_Request $request = null ): bool|WP_Error {
+		if ( ! class_exists( \MHBO\Core\Tier::class ) || ! \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) ) {
 			return new WP_Error(
 				'rest_pro_required',
 				__( 'An active Pro license is required for advanced Guest CRM actions.', 'modern-hotel-booking' ),
@@ -190,13 +189,12 @@ register_rest_route(
 	}
 
 	/**
-	 * Check if current user has Pro tier + pricing permissions (e.g. bulk coupon).
-	 *
-	 * @param WP_REST_Request|null $request
-	 * @return bool|WP_Error
-	 */
-	public function check_pro_pricing_permission( ?WP_REST_Request $request = null ): bool|WP_Error {
-		if ( ! class_exists( '\MHBO\Core\Tier' ) || ! \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) ) {
+     * Check if current user has Pro tier + pricing permissions (e.g. bulk coupon).
+     *
+     * @param WP_REST_Request|null $request
+     */
+    public function check_pro_pricing_permission( ?WP_REST_Request $request = null ): bool|WP_Error {
+		if ( ! class_exists( \MHBO\Core\Tier::class ) || ! \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) ) {
 			return new WP_Error(
 				'rest_pro_required',
 				__( 'An active Pro license is required for bulk VIP coupons.', 'modern-hotel-booking' ),
@@ -207,13 +205,12 @@ register_rest_route(
 	}
 
 	/**
-	 * Check if current user has Pro tier + payment-processing permissions (Law 55 / 77).
-	 *
-	 * @param WP_REST_Request|null $request
-	 * @return bool|WP_Error
-	 */
-	public function check_pro_payments_permission( ?WP_REST_Request $request = null ): bool|WP_Error {
-		if ( ! class_exists( '\MHBO\Core\Tier' ) || ! \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) ) {
+     * Check if current user has Pro tier + payment-processing permissions (Law 55 / 77).
+     *
+     * @param WP_REST_Request|null $request
+     */
+    public function check_pro_payments_permission( ?WP_REST_Request $request = null ): bool|WP_Error {
+		if ( ! class_exists( \MHBO\Core\Tier::class ) || ! \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) ) {
 			return new WP_Error(
 				'rest_pro_required',
 				__( 'An active Pro license is required for balance payment links.', 'modern-hotel-booking' ),
@@ -232,12 +229,11 @@ register_rest_route(
 	}
 
 	/**
-	 * Check if current user has permission to manage guest CRM.
-	 *
-	 * @param WP_REST_Request|null $request
-	 * @return bool|WP_Error
-	 */
-	public function check_guest_permission( ?WP_REST_Request $request = null ): bool|WP_Error {
+     * Check if current user has permission to manage guest CRM.
+     *
+     * @param WP_REST_Request|null $request
+     */
+    public function check_guest_permission( ?WP_REST_Request $request = null ): bool|WP_Error {
 		if (
 			Capabilities::current_user_can( Capabilities::MANAGE_GUESTS )
 			|| Capabilities::current_user_can( Capabilities::MANAGE_LHBO )
@@ -255,12 +251,11 @@ register_rest_route(
 	}
 
 	/**
-	 * Check if current user has permission to export guest records.
-	 *
-	 * @param WP_REST_Request|null $request
-	 * @return bool|WP_Error
-	 */
-	public function check_export_permission( ?WP_REST_Request $request = null ): bool|WP_Error {
+     * Check if current user has permission to export guest records.
+     *
+     * @param WP_REST_Request|null $request
+     */
+    public function check_export_permission( ?WP_REST_Request $request = null ): bool|WP_Error {
 		if (
 			Capabilities::current_user_can( Capabilities::EXPORT_GUESTS )
 			|| current_user_can( 'manage_options' )
@@ -395,16 +390,15 @@ register_rest_route(
 	}
 
 	/**
-	 * Get single guest profile.
-	 *
-	 * @param WP_REST_Request $request
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function get_item( $request ): WP_REST_Response|WP_Error {
+     * Get single guest profile.
+     *
+     * @param WP_REST_Request $request
+     */
+    public function get_item( $request ): WP_REST_Response|WP_Error {
 		$id    = (int) $request->get_param( 'id' );
 		$guest = GuestManager::get_guest( $id );
 
-		if ( ! $guest ) {
+		if ( ! $guest instanceof \stdClass ) {
 			return $this->error( 'guest_not_found', __( 'Guest profile not found.', 'modern-hotel-booking' ), 404 );
 		}
 
@@ -420,12 +414,11 @@ return $this->success( $guest );
 	}
 
 	/**
-	 * Create manual guest profile.
-	 *
-	 * @param WP_REST_Request $request
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function create_item( $request ): WP_REST_Response|WP_Error {
+     * Create manual guest profile.
+     *
+     * @param WP_REST_Request $request
+     */
+    public function create_item( $request ): WP_REST_Response|WP_Error {
 		$first_name = sanitize_text_field( (string) $request->get_param( 'first_name' ) );
 		$last_name  = sanitize_text_field( (string) $request->get_param( 'last_name' ) );
 		$email      = sanitize_email( (string) $request->get_param( 'email' ) );
@@ -456,16 +449,15 @@ return $this->success( $guest );
 	}
 
 	/**
-	 * Update guest profile fields.
-	 *
-	 * @param WP_REST_Request $request
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function update_item( $request ): WP_REST_Response|WP_Error {
+     * Update guest profile fields.
+     *
+     * @param WP_REST_Request $request
+     */
+    public function update_item( $request ): WP_REST_Response|WP_Error {
 		$id    = (int) $request->get_param( 'id' );
 		$guest = GuestManager::get_guest( $id );
 
-		if ( ! $guest ) {
+		if ( ! $guest instanceof \stdClass ) {
 			return $this->error( 'guest_not_found', __( 'Guest profile not found.', 'modern-hotel-booking' ), 404 );
 		}
 
@@ -481,16 +473,15 @@ return $this->success( $guest );
 	}
 
 	/**
-	 * Soft-delete / archive guest.
-	 *
-	 * @param WP_REST_Request $request
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function delete_item( $request ): WP_REST_Response|WP_Error {
+     * Soft-delete / archive guest.
+     *
+     * @param WP_REST_Request $request
+     */
+    public function delete_item( $request ): WP_REST_Response|WP_Error {
 		$id    = (int) $request->get_param( 'id' );
 		$guest = GuestManager::get_guest( $id );
 
-		if ( ! $guest ) {
+		if ( ! $guest instanceof \stdClass ) {
 			return $this->error( 'guest_not_found', __( 'Guest profile not found.', 'modern-hotel-booking' ), 404 );
 		}
 
@@ -508,16 +499,15 @@ return $this->success( $guest );
 	}
 
 	/**
-	 * Anonymize guest profile (GDPR irreversible erasure).
-	 *
-	 * @param WP_REST_Request $request
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function anonymize_item( $request ): WP_REST_Response|WP_Error {
+     * Anonymize guest profile (GDPR irreversible erasure).
+     *
+     * @param WP_REST_Request $request
+     */
+    public function anonymize_item( $request ): WP_REST_Response|WP_Error {
 		$id    = (int) $request->get_param( 'id' );
 		$guest = GuestManager::get_guest( $id );
 
-		if ( ! $guest ) {
+		if ( ! $guest instanceof \stdClass ) {
 			return $this->error( 'guest_not_found', __( 'Guest profile not found.', 'modern-hotel-booking' ), 404 );
 		}
 

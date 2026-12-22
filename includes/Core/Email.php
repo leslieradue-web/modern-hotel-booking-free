@@ -63,6 +63,9 @@ class Email {
 	 * @param int $booking_id The booking ID.
 	 */
 	public static function handle_booking_confirmed( int $booking_id ): void {
+		if ( 0 === (int) get_option( 'mhbo_email_send_on_confirmed', 1 ) ) {
+			return;
+		}
 		self::send_email( $booking_id, 'confirmed' );
 	}
 
@@ -93,6 +96,10 @@ class Email {
 		}
 
 		if ( in_array( $booking->payment_method, array( 'arrival', 'onsite', 'bank_transfer', 'bank', 'revolut' ), true ) ) {
+			$st_opt = 'confirmed' === (string) $booking->status ? 'mhbo_email_send_on_confirmed' : ( 'pending' === (string) $booking->status ? 'mhbo_email_send_on_pending' : '' );
+			if ( '' !== $st_opt && 0 === (int) get_option( $st_opt, 1 ) ) {
+				return;
+			}
 			self::send_email( $booking_id, (string) $booking->status );
 		} elseif ( 'payment_link' === $booking->payment_method ) {
 			$dispatched = false;
@@ -190,9 +197,9 @@ $admin_email = self::get_notification_email();
 		$lang          = I18n::get_current_language();
 		$site_name     = self::sanitize_header_value( (string) get_bloginfo( 'name' ) );
 		$status_label  = I18n::translate_status( (string) ( $booking->status ?? 'pending' ) );
-		$check_in      = '' !== (string) ( $booking->check_in ?? '' ) ? date_i18n( get_option( 'date_format' ), strtotime( (string) $booking->check_in ) ) : '--';
-		$check_out     = '' !== (string) ( $booking->check_out ?? '' ) ? date_i18n( get_option( 'date_format' ), strtotime( (string) $booking->check_out ) ) : '--';
-		$room_name     = (string) ( I18n::decode( (string) ( $booking->room_name ?? '' ), $lang ) ?? '' );
+		$check_in      = '' !== (string) ( $booking->check_in ?? '' ) ? HotelTime::format_date( (string) $booking->check_in ) : '--';
+		$check_out     = '' !== (string) ( $booking->check_out ?? '' ) ? HotelTime::format_date( (string) $booking->check_out ) : '--';
+		$room_name     = I18n::translate_room_type_field_by_room_id( (int) ( $booking->room_id ?? 0 ), 'name', (string) ( $booking->room_name ?? '' ), $lang );
 		$payment_label = I18n::translate_payment_method( (string) ( $booking->payment_method ?? 'arrival' ) );
 		$total_price   = I18n::format_currency( Money::fromDecimal( (string) ( $booking->total_price ?? 0 ) ) );
 
@@ -227,7 +234,7 @@ $admin_email = self::get_notification_email();
 			if ( is_array( $custom_data ) && is_array( $custom_defn ) ) {
 				foreach ( $custom_defn as $defn ) {
 					if ( isset( $custom_data[ $defn['id'] ] ) && '' !== (string) $custom_data[ $defn['id'] ] ) {
-						$f_label = (string) ( I18n::decode( I18n::encode( $defn['label'] ), $lang ) ?? '' );
+						$f_label = I18n::decode( I18n::encode( $defn['label'] ), $lang ) ?? '';
 						$body   .= EmailHtmlRenderer::admin_row( esc_html( $f_label ), esc_html( (string) $custom_data[ $defn['id'] ] ) );
 					}
 				}
@@ -242,15 +249,19 @@ $admin_email = self::get_notification_email();
 		$body .= EmailHtmlRenderer::admin_row( _x( 'Room', 'accommodation unit', 'modern-hotel-booking' ), esc_html( $room_name ) );
 		$body .= EmailHtmlRenderer::admin_row( __( 'Check-in', 'modern-hotel-booking' ), $check_in );
 		$body .= EmailHtmlRenderer::admin_row( __( 'Check-out', 'modern-hotel-booking' ), $check_out );
-		$guests_summary = (string) ( (int) ( $booking->guests ?? 1 ) );
-		$children_cnt   = (int) ( $booking->children ?? 0 );
+		$adults_cnt     = (int) ( $booking->guests ?? 1 );
+		$guests_summary = (string) $adults_cnt;
+		$children_cnt   = max( 0, (int) ( $booking->children ?? 0 ) );
 		if ( $children_cnt > 0 ) {
 			$raw_ages       = ! empty( $booking->children_ages ) ? ( is_string( $booking->children_ages ) ? json_decode( $booking->children_ages, true ) : (array) $booking->children_ages ) : array();
-			$sanitized_ages = Pricing::sanitize_child_ages( $raw_ages );
+			$sanitized_ages = array_slice( Pricing::sanitize_child_ages( is_array( $raw_ages ) ? $raw_ages : array() ), 0, $children_cnt );
 			$guests_summary = sprintf(
-				/* translators: 1: adults count, 2: children count */
-				__( '%1$d Adults, %2$d Children', 'modern-hotel-booking' ),
-				(int) ( $booking->guests ?? 1 ),
+				/* translators: %d: number of adults */
+				_n( '%d Adult', '%d Adults', $adults_cnt, 'modern-hotel-booking' ),
+				$adults_cnt
+			) . ', ' . sprintf(
+				/* translators: %d: number of children */
+				_n( '%d Child', '%d Children', $children_cnt, 'modern-hotel-booking' ),
 				$children_cnt
 			);
 			if ( array() !== $sanitized_ages ) {
@@ -289,7 +300,7 @@ $body .= '</div></div>';
 		);
 
 		if ( '' !== trim( $raw_template_subject ) ) {
-			$decoded_subject = (string) ( I18n::decode( $raw_template_subject, $lang, true ) ?? '' );
+			$decoded_subject = I18n::get_translated_string( 'Email admin_new_booking Subject', $raw_template_subject, 'MHBO Email Templates', $lang );
 			$subject         = self::apply_placeholders( $decoded_subject, $placeholders );
 		} else {
 			$subject = sprintf(
@@ -300,10 +311,10 @@ $body .= '</div></div>';
 				(string) ( $booking->customer_name ?? '' )
 			);
 		}
-		$subject = self::sanitize_header_value( (string) $subject );
+		$subject = self::sanitize_header_value( $subject );
 
 		if ( '' !== trim( $raw_template_message ) ) {
-			$decoded_message = (string) ( I18n::decode( $raw_template_message, $lang, true ) ?? '' );
+			$decoded_message = I18n::get_translated_string( 'Email admin_new_booking Message', $raw_template_message, 'MHBO Email Templates', $lang );
 			$body            = self::apply_placeholders( $decoded_message, $placeholders );
 		}
 
@@ -349,7 +360,7 @@ $body .= '</div></div>';
 		$site_name    = self::sanitize_header_value( (string) get_bloginfo( 'name' ) );
 		$admin_url    = admin_url( 'admin.php?page=mhbo-bookings&action=edit&id=' . $booking_id );
 		$status_label = I18n::translate_status( (string) ( $booking->status ?? 'confirmed' ) );
-		$room_name        = (string) ( I18n::decode( (string) ( $booking->room_name ?? '' ), $lang ) ?? '' );
+		$room_name        = I18n::translate_room_type_field_by_room_id( (int) ( $booking->room_id ?? 0 ), 'name', (string) ( $booking->room_name ?? '' ), $lang );
 		$amount_paid      = isset( $payment_data['amount'] ) ? I18n::format_currency( Money::fromDecimal( (string) $payment_data['amount'] ) ) : I18n::format_currency( Money::fromDecimal( (string) ( $booking->payment_amount ?? 0 ) ) );
 		$raw_note         = sanitize_text_field( (string) ( $payment_data['note'] ?? ( $payment_data['payment_note'] ?? '' ) ) );
 		$payment_note_row = '' !== $raw_note
@@ -372,7 +383,7 @@ $body .= '</div></div>';
 		$raw_message = (string) get_option( 'mhbo_email_admin_payment_message', '' );
 
 		if ( '' !== trim( $raw_subject ) ) {
-			$decoded_subject = (string) ( I18n::decode( $raw_subject, $lang, true ) ?? '' );
+			$decoded_subject = I18n::get_translated_string( 'Email admin_payment Subject', $raw_subject, 'MHBO Email Templates', $lang );
 			$subject         = self::apply_placeholders( $decoded_subject, $placeholders );
 		} else {
 			$subject = sprintf(
@@ -383,10 +394,10 @@ $body .= '</div></div>';
 				(string) ( $booking->customer_name ?? '' )
 			);
 		}
-		$subject = self::sanitize_header_value( (string) $subject );
+		$subject = self::sanitize_header_value( $subject );
 
 		if ( '' !== trim( $raw_message ) ) {
-			$decoded_message = (string) ( I18n::decode( $raw_message, $lang, true ) ?? '' );
+			$decoded_message = I18n::get_translated_string( 'Email admin_payment Message', $raw_message, 'MHBO Email Templates', $lang );
 			$body            = self::apply_placeholders( $decoded_message, $placeholders );
 		} else {
 			// Built-in default admin payment email HTML
@@ -481,8 +492,8 @@ $body .= '</div></div>';
 		}
 
 		// Check if we should send email based on payment status
-		$payment_status = isset( $booking->payment_status ) ? $booking->payment_status : 'pending';
-		$payment_method = isset( $booking->payment_method ) ? $booking->payment_method : 'arrival';
+		$payment_status = $booking->payment_status ?? 'pending';
+		$payment_method = $booking->payment_method ?? 'arrival';
 
 		// DEDUPLICATION: Prevent duplicate confirmation emails unless explicitly forced (manual resend),
 		// and guard all statuses with a short-lived per-(booking, status) transient to prevent double-sends.
@@ -511,7 +522,7 @@ $body .= '</div></div>';
 
 		// SECURITY: Validate email address before arming dedup transients or mutating email_sent.
 		$to = sanitize_email( (string) ( $booking->customer_email ?? '' ) );
-		if ( ! is_email( $to ) ) {
+		if ( ! is_email( $to ) || EmailPlaceholderBuilder::is_synthetic_or_ical_recipient( $to, (string) ( $booking->source ?? '' ) ) ) {
 			return false;
 		}
 
@@ -556,7 +567,7 @@ $body .= '</div></div>';
 			$message = I18n::get_translated_string( "Email {$status} Message", (string) $template_message, 'MHBO Email Templates', $lang );
 
 			// Room Name Placeholder - JOIN-aware (Kairos optimized)
-			$room_name = (string) ( I18n::decode( (string) ( $booking->room_name ?? '' ), $lang ) ?? '' );
+			$room_name = I18n::translate_room_type_field_by_room_id( (int) ( $booking->room_id ?? 0 ), 'name', (string) ( $booking->room_name ?? '' ), $lang );
 			if ( '' === $room_name && isset( $booking->room_id ) ) {
 				// FALLBACK: Only if JOIN failed for some reason, check cache or DB
 				$room_name_cache_key = 'mhbo_room_name_' . $booking->room_id;
@@ -574,7 +585,7 @@ $body .= '</div></div>';
 					);
 					wp_cache_set( $room_name_cache_key, $room_name, 'mhbo', HOUR_IN_SECONDS );
 				}
-				$room_name = I18n::decode( (string) ( $room_name ?? '' ), $lang );
+				$room_name = I18n::translate_room_type_field_by_room_id( (int) $booking->room_id, 'name', (string) ( $room_name ?? '' ), $lang );
 			}
 
 			// Format Custom Fields for placeholder
@@ -585,7 +596,7 @@ $body .= '</div></div>';
 				if ( is_array( $custom_data ) && count( $custom_defn ) > 0 ) {
 					foreach ( $custom_defn as $defn ) {
 						if ( isset( $custom_data[ $defn['id'] ] ) ) {
-							$f_label                  = (string) ( I18n::decode( I18n::encode( $defn['label'] ), $lang ) ?? '' );
+							$f_label                  = I18n::decode( I18n::encode( $defn['label'] ), $lang ) ?? '';
 							$custom_fields_formatted .= esc_html( $f_label ) . ': ' . esc_html( $custom_data[ $defn['id'] ] ) . "<br>\n";
 						}
 					}
@@ -606,7 +617,7 @@ $body .= '</div></div>';
 					$payment_details .= '<p style="margin: 5px 0;"><strong>' . esc_html( I18n::get_label( 'label_transaction_id' ) ) . '</strong> ' . esc_html( (string) $booking->payment_transaction_id ) . '</p>';
 				}
 				if ( '' !== (string) ( $booking->payment_date ?? '' ) ) {
-					$payment_details .= '<p style="margin: 5px 0;"><strong>' . esc_html( I18n::get_label( 'label_payment_date' ) ) . '</strong> ' . date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( (string) $booking->payment_date ) ) . '</p>';
+					$payment_details .= '<p style="margin: 5px 0;"><strong>' . esc_html( I18n::get_label( 'label_payment_date' ) ) . '</strong> ' . esc_html( HotelTime::format_datetime( (string) $booking->payment_date ) ) . '</p>';
 				}
 				if ( '' !== (string) ( $booking->payment_method ?? '' ) ) {
 					$payment_details .= '<p style="margin: 5px 0;"><strong>' . esc_html( I18n::get_label( 'label_payment_method' ) ) . '</strong> ' . esc_html( I18n::translate_payment_method( (string) $booking->payment_method ) ) . '</p>';
@@ -645,7 +656,7 @@ $body .= '</div></div>';
 				'tax_breakdown_text'      => $tax_breakdown_text,
 				'tax_total'               => $tax_total,
 				'tax_registration_number' => $tax_registration_number,
-				'room_name'               => esc_html( (string) $room_name ),
+				'room_name'               => esc_html( $room_name ),
 				'room_number'             => esc_html( (string) ( $booking->room_number ?? '' ) ),
 				'payment_details'         => $payment_details,
 			)
@@ -653,15 +664,15 @@ $body .= '</div></div>';
 
 			// Append tax breakdown or reservation breakdown if not in the template.
 			// Must check BEFORE replacement, since apply_placeholders removes the literal placeholder.
-			$has_tax_placeholder       = ( false !== strpos( $message, '{tax_breakdown}' ) );
-			$has_breakdown_placeholder = ( false !== strpos( $message, '{reservation_breakdown}' ) );
-			$has_deposit_placeholder   = ( false !== strpos( $message, '{deposit_details}' ) );
-			$has_map_placeholder       = ( false !== strpos( $message, '{google_map}' ) );
-			$has_social_placeholder    = ( false !== strpos( $message, '{social_links}' ) );
+			$has_tax_placeholder       = ( str_contains( $message, '{tax_breakdown}' ) );
+			$has_breakdown_placeholder = ( str_contains( $message, '{reservation_breakdown}' ) );
+			$has_deposit_placeholder   = ( str_contains( $message, '{deposit_details}' ) );
+			$has_map_placeholder       = ( str_contains( $message, '{google_map}' ) );
+			$has_social_placeholder    = ( str_contains( $message, '{social_links}' ) );
 
 			// Replace placeholders with smart cleanup
-			$subject = self::sanitize_header_value( self::apply_placeholders( (string) $subject, $placeholders ) );
-			$message = self::apply_placeholders( (string) $message, $placeholders );
+			$subject = self::sanitize_header_value( self::apply_placeholders( $subject, $placeholders ) );
+			$message = self::apply_placeholders( $message, $placeholders );
 
 			if ( ! $has_breakdown_placeholder && ! $has_deposit_placeholder && ! $has_tax_placeholder ) {
 				$message .= self::render_reservation_breakdown_html( $booking, $lang );
@@ -684,13 +695,11 @@ $headers = self::get_transactional_headers( true, (string) $to );
 			}
 
 			try {
-				$result = (bool) wp_mail( $to, (string) $subject, (string) $message, $headers, $attachments );
+				$result = (bool) wp_mail( $to, $subject, $message, $headers, $attachments );
 			} finally {
-				if ( array() !== $attachments ) {
-					foreach ( $attachments as $temp_file ) {
-						if ( is_string( $temp_file ) && file_exists( $temp_file ) ) {
-							wp_delete_file( $temp_file );
-						}
+				foreach ( $attachments as $temp_file ) {
+					if ( file_exists( $temp_file ) ) {
+						wp_delete_file( $temp_file );
 					}
 				}
 			}
@@ -719,8 +728,8 @@ $headers = self::get_transactional_headers( true, (string) $to );
 				$booking_id,
 				'booking_' . $status,
 				$to,
-				(string) $subject,
-				(string) $message,
+				$subject,
+				$message,
 				$result
 				);
 			}
@@ -775,22 +784,22 @@ $headers = self::get_transactional_headers( true, (string) $to );
 
 		// Build payment details section
 		$payment_details  = '<div style="background: #e8f5e9; padding: 15px; border-radius: 5px; margin: 20px 0;">';
-		$payment_details .= '<h4 style="margin: 0 0 15px 0; color: #2e7d32;">' . I18n::get_label( 'email_payment_details' ) . '</h4>';
-		$p_amt            = Money::fromDecimal( (string) ( isset( $payment_data['amount'] ) ? $payment_data['amount'] : ( $booking->total_price ?? 0 ) ) );
-		$payment_details .= '<p style="margin: 5px 0;"><strong>' . I18n::get_label( 'email_amount_paid' ) . '</strong> ' . I18n::format_currency( $p_amt ) . '</p>';
+		$payment_details .= '<h4 style="margin: 0 0 15px 0; color: #2e7d32;">' . esc_html( I18n::get_label( 'email_payment_details' ) ) . '</h4>';
+		$p_amt            = Money::fromDecimal( (string) ( $payment_data['amount'] ?? ( $booking->total_price ?? 0 ) ) );
+		$payment_details .= '<p style="margin: 5px 0;"><strong>' . esc_html( I18n::get_label( 'email_amount_paid' ) ) . '</strong> ' . I18n::format_currency( $p_amt ) . '</p>';
 
 		if ( '' !== (string) ( $payment_data['transaction_id'] ?? '' ) ) {
-			$payment_details .= '<p style="margin: 5px 0;"><strong>' . I18n::get_label( 'email_transaction_id' ) . '</strong> ' . esc_html( (string) $payment_data['transaction_id'] ) . '</p>';
+			$payment_details .= '<p style="margin: 5px 0;"><strong>' . esc_html( I18n::get_label( 'email_transaction_id' ) ) . '</strong> ' . esc_html( (string) $payment_data['transaction_id'] ) . '</p>';
 		} elseif ( '' !== (string) ( $booking->payment_transaction_id ?? '' ) ) {
-			$payment_details .= '<p style="margin: 5px 0;"><strong>' . I18n::get_label( 'email_transaction_id' ) . '</strong> ' . esc_html( (string) $booking->payment_transaction_id ) . '</p>';
+			$payment_details .= '<p style="margin: 5px 0;"><strong>' . esc_html( I18n::get_label( 'email_transaction_id' ) ) . '</strong> ' . esc_html( (string) $booking->payment_transaction_id ) . '</p>';
 		}
 
 		if ( '' !== (string) ( $payment_data['method'] ?? '' ) ) {
 			$method_name      = I18n::translate_payment_method( (string) $payment_data['method'] );
-			$payment_details .= '<p style="margin: 5px 0;"><strong>' . I18n::get_label( 'email_payment_method' ) . '</strong> ' . esc_html( $method_name ) . '</p>';
+			$payment_details .= '<p style="margin: 5px 0;"><strong>' . esc_html( I18n::get_label( 'email_payment_method' ) ) . '</strong> ' . esc_html( $method_name ) . '</p>';
 		}
 
-		$payment_details .= '<p style="margin: 5px 0;"><strong>' . I18n::get_label( 'email_payment_date' ) . '</strong> ' . esc_html( HotelTime::format_datetime( 'now' ) ) . '</p>';
+		$payment_details .= '<p style="margin: 5px 0;"><strong>' . esc_html( I18n::get_label( 'email_payment_date' ) ) . '</strong> ' . esc_html( HotelTime::format_datetime( 'now' ) ) . '</p>';
 		$payment_details .= '</div>';
 
 		if ( 'balance' === $context ) {
@@ -811,7 +820,7 @@ $headers = self::get_transactional_headers( true, (string) $to );
 			if ( is_array( $custom_data ) && is_array( $custom_defn ) && count( $custom_defn ) > 0 ) {
 				foreach ( $custom_defn as $defn ) {
 					if ( isset( $custom_data[ $defn['id'] ] ) ) {
-						$f_label                  = (string) ( I18n::decode( I18n::encode( $defn['label'] ), $lang ) ?? '' );
+						$f_label                  = I18n::decode( I18n::encode( $defn['label'] ), $lang ) ?? '';
 						$custom_fields_formatted .= esc_html( $f_label ) . ': ' . esc_html( $custom_data[ $defn['id'] ] ) . "<br>\n";
 					}
 				}
@@ -819,7 +828,9 @@ $headers = self::get_transactional_headers( true, (string) $to );
 		}
 
 		// Fetch room name for placeholder - with caching
-		$room_name_cache_key = 'mhbo_room_name_' . $booking->room_id;
+		$booking_id_int      = (int) ( $booking->id ?? 0 );
+		$room_id_int         = (int) ( $booking->room_id ?? 0 );
+		$room_name_cache_key = 'mhbo_room_name_' . $room_id_int;
 		$room_name           = wp_cache_get( $room_name_cache_key, 'mhbo' );
 
 		if ( false === $room_name ) {
@@ -831,18 +842,18 @@ $headers = self::get_transactional_headers( true, (string) $to );
 					"SELECT t.name FROM {$wpdb->prefix}mhbo_rooms r 
                  JOIN {$wpdb->prefix}mhbo_room_types t ON r.type_id = t.id 
                  WHERE r.id = %d",
-					$booking->room_id
+					$room_id_int
 				)
 			);
 			wp_cache_set( $room_name_cache_key, $room_name, 'mhbo', HOUR_IN_SECONDS );
 		}
-		$room_name = I18n::decode( $room_name, $lang );
+		$room_name = I18n::translate_room_type_field_by_room_id( $room_id_int, 'name', (string) ( $room_name ?? '' ), $lang );
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables, specific lookup for room number in payment email.
 		$room_number = (string) $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT room_number FROM {$wpdb->prefix}mhbo_rooms WHERE id = %d",
-				$booking->room_id
+				$room_id_int
 			)
 		);
 
@@ -851,31 +862,29 @@ $headers = self::get_transactional_headers( true, (string) $to );
 		$booking_extras_text = EmailHtmlRenderer::format_extras( $booking, $lang, 'text' );
 
 		// Fetch placeholder collection
-		$placeholders = self::get_booking_placeholders(
-			$booking,
-			'payment',
-			$lang,
-			array(
-				'extras_html'             => $booking_extras_html,
-				'extras_text'             => $booking_extras_text,
-				'custom_fields_formatted' => $custom_fields_formatted,
-				'tax_breakdown_html'      => $tax_breakdown_html,
-				'tax_breakdown_text'      => $tax_breakdown_text,
-				'tax_total'               => $tax_total,
-				'tax_registration_number' => $tax_registration_number,
-				'room_name'               => $room_name,
-				'room_number'             => $room_number,
-				'payment_details'         => $payment_details,
-				
-			)
+		$payment_additional = array(
+			'payment_amount'          => I18n::format_currency( $p_amt ),
+			'extras_html'             => $booking_extras_html,
+			'extras_text'             => $booking_extras_text,
+			'custom_fields_formatted' => $custom_fields_formatted,
+			'tax_breakdown_html'      => $tax_breakdown_html,
+			'tax_breakdown_text'      => $tax_breakdown_text,
+			'tax_total'               => $tax_total,
+			'tax_registration_number' => $tax_registration_number,
+			'room_name'               => $room_name,
+			'room_number'             => $room_number,
+			'payment_details'         => $payment_details,
+			
 		);
+		
+		$placeholders = self::get_booking_placeholders( $booking, 'payment', $lang, $payment_additional );
 
 		// Check for placeholders BEFORE replacement (replacement removes the literal tokens).
-		$has_payment_placeholder = ( false !== strpos( $message, '{payment_details}' ) );
+		$has_payment_placeholder = ( str_contains( $message, '{payment_details}' ) );
 
 		// Replace placeholders with smart cleanup
-		$subject = self::sanitize_header_value( self::apply_placeholders( (string) $subject, $placeholders ) );
-		$message = self::apply_placeholders( (string) $message, $placeholders );
+		$subject = self::sanitize_header_value( self::apply_placeholders( $subject, $placeholders ) );
+		$message = self::apply_placeholders( $message, $placeholders );
 
 		// Append payment details only if the template didn't include the placeholder
 		if ( ! $has_payment_placeholder ) {
@@ -891,7 +900,7 @@ $headers = self::get_transactional_headers( true, (string) $to );
 
 		$headers = self::get_transactional_headers( true, (string) $to );
 
-		$result = (bool) wp_mail( $to, (string) $subject, (string) $message, $headers );
+		$result = (bool) wp_mail( $to, $subject, $message, $headers );
 
 		if ( class_exists( ProRemoved::class ) ) {
 			ProRemoved::log(
@@ -899,8 +908,8 @@ $headers = self::get_transactional_headers( true, (string) $to );
 				(int) ( $booking->id ?? 0 ),
 				'invoice',
 				$to,
-				(string) $subject,
-				(string) $message,
+				$subject,
+				$message,
 				$result
 			);
 		}
@@ -988,7 +997,7 @@ $headers = self::get_transactional_headers( true, (string) $to );
 
 		$additional_emails = self::get_additional_notification_emails();
 		foreach ( $additional_emails as $add_email ) {
-			if ( $add_email !== strtolower( (string) $safe_admin_email ) && $add_email !== strtolower( (string) $safe_reply_to ) ) {
+			if ( $add_email !== strtolower( $safe_admin_email ) && $add_email !== strtolower( (string) $safe_reply_to ) ) {
 				$headers[] = 'Cc: ' . $add_email;
 			}
 		}
@@ -1021,13 +1030,13 @@ $headers = self::get_transactional_headers( true, (string) $to );
 
 		if ( $bcc_admin ) {
 			$recipient_lower = strtolower( trim( $recipient ) );
-			if ( is_email( (string) $safe_admin_email ) && strtolower( (string) $safe_admin_email ) !== $recipient_lower ) {
+			if ( is_email( $safe_admin_email ) && strtolower( $safe_admin_email ) !== $recipient_lower ) {
 				$headers[] = 'Bcc: ' . $safe_admin_email;
 			}
 
 			$additional_emails = self::get_additional_notification_emails();
 			foreach ( $additional_emails as $add_email ) {
-				if ( $add_email !== strtolower( (string) $safe_admin_email ) && $add_email !== $recipient_lower ) {
+				if ( $add_email !== strtolower( $safe_admin_email ) && $add_email !== $recipient_lower ) {
 					$headers[] = 'Bcc: ' . $add_email;
 				}
 			}
@@ -1270,8 +1279,7 @@ $headers = self::get_transactional_headers( true, (string) $to );
 	}
 
 	/**
-	 * Decode HTML entities (e.g. &#039; -> ') so plain-text subjects and From: headers render cleanly,
-	 * then strip carriage returns, newlines, and null bytes to prevent CRLF header injection.
+	 * Decode HTML entities and strip CR/LF/null bytes to prevent CRLF header injection.
 	 *
 	 * @param string $value Header value.
 	 * @return string Sanitized header value.

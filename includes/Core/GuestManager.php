@@ -38,12 +38,11 @@ class GuestManager {
 	}
 
 	/**
-	 * Retrieve a guest profile by ID.
-	 *
-	 * @param int $id
-	 * @return \stdClass|null
-	 */
-	public static function get_guest( int $id ): ?\stdClass {
+     * Retrieve a guest profile by ID.
+     *
+     * @param int $id
+     */
+    public static function get_guest( int $id ): ?\stdClass {
 		if ( $id <= 0 ) {
 			return null;
 		}
@@ -221,7 +220,7 @@ wp_cache_delete( 'mhbo_guest_' . $id, 'mhbo_guests' );
 	 */
 	public static function get_concierge_context( int $id ): array {
 		$guest = self::get_guest( $id );
-		if ( ! $guest || 'active' !== ( $guest->status ?? '' ) ) {
+		if ( ! $guest instanceof \stdClass || 'active' !== ( $guest->status ?? '' ) ) {
 			return array();
 		}
 
@@ -256,7 +255,7 @@ wp_cache_delete( 'mhbo_guest_' . $id, 'mhbo_guests' );
 
 		// Self-healing: Check if the guest has unlinked or unassigned bookings matching their email or phone
 		$guest = self::get_guest( $guest_id );
-		if ( $guest ) {
+		if ( $guest instanceof \stdClass ) {
 			$email_raw  = strtolower( trim( (string) ( $guest->email ?? '' ) ) );
 			$email_norm = ! empty( $guest->email_normalized ) ? (string) $guest->email_normalized : ( '' !== $email_raw ? GuestIdentityResolver::normalize_email( $email_raw ) : '' );
 			$phone_raw  = trim( (string) ( $guest->phone ?? '' ) );
@@ -311,7 +310,7 @@ wp_cache_delete( 'mhbo_guest_' . $id, 'mhbo_guests' );
 				}
 			}
 
-			if ( ! empty( $unlinked_ids ) ) {
+			if ( $unlinked_ids !== array() ) {
 				$unlinked_ids = array_unique( array_map( 'intval', $unlinked_ids ) );
 				foreach ( $unlinked_ids as $unlinked_id ) {
                     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -443,7 +442,7 @@ wp_cache_delete( 'mhbo_guest_' . $id, 'mhbo_guests' );
 		}
 
 		$groups_map = array();
-		if ( ! empty( $group_tokens ) ) {
+		if ( $group_tokens !== array() ) {
 			$tokens_list  = array_keys( $group_tokens );
 			$placeholders = implode( ', ', array_fill( 0, count( $tokens_list ), '%s' ) );
 
@@ -466,17 +465,15 @@ wp_cache_delete( 'mhbo_guest_' . $id, 'mhbo_guests' );
 			if ( ! empty( $all_group_siblings ) ) {
 				foreach ( $all_group_siblings as $gsib ) {
 					$gtok = (string) ( $gsib->multi_room_parent ?? '' );
-					if ( ! isset( $groups_map[ $gtok ] ) ) {
-						$groups_map[ $gtok ] = array(
-							'token'       => $gtok,
-							'total_m'     => Money::fromCents( 0, $gm_currency ),
-							'paid_m'      => Money::fromCents( 0, $gm_currency ),
-							'remaining_m' => Money::fromCents( 0, $gm_currency ),
-							'is_paid'     => true,
-							'rooms_count' => 0,
-							'siblings'    => array(),
-						);
-					}
+					$groups_map[ $gtok ] ??= array(
+						'token'       => $gtok,
+						'total_m'     => Money::fromCents( 0, $gm_currency ),
+						'paid_m'      => Money::fromCents( 0, $gm_currency ),
+						'remaining_m' => Money::fromCents( 0, $gm_currency ),
+						'is_paid'     => true,
+						'rooms_count' => 0,
+						'siblings'    => array(),
+					);
 					$s_amts = class_exists( Pricing::class ) ? Pricing::get_booking_payment_amounts( $gsib ) : null;
 					if ( $s_amts ) {
 						$s_tot_m = $s_amts['total'];
@@ -537,7 +534,7 @@ wp_cache_delete( 'mhbo_guest_' . $id, 'mhbo_guests' );
 				) 
 			);
 			$comm_table  = $wpdb->prefix . 'mhbo_communication_logs';
-			if ( ! empty( $booking_ids ) && Cache::table_exists( $comm_table ) ) {
+			if ( $booking_ids !== array() && Cache::table_exists( $comm_table ) ) {
 				$clean_ids    = array_values( array_map( 'intval', $booking_ids ) );
 				$placeholders = implode( ',', array_fill( 0, count( $clean_ids ), '%d' ) );
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -572,11 +569,10 @@ wp_cache_delete( 'mhbo_guest_' . $id, 'mhbo_guests' );
 				$row->edit_url            = add_query_arg( '_wpnonce', wp_create_nonce( 'mhbo_edit_booking_' . (int) $row->id ), admin_url( 'admin.php?page=mhbo-bookings&action=edit&id=' . (int) $row->id ) );
 				
 				$row->balance_email_url = add_query_arg( '_wpnonce', wp_create_nonce( 'mhbo_balance_' . (int) $row->id ), admin_url( 'admin.php?page=mhbo-bookings&action=email_balance_link&id=' . (int) $row->id ) );
-				
+
 				// Determine authoritative ledger/payment amounts before formatting fields.
 				$amts       = class_exists( Pricing::class ) ? Pricing::get_booking_payment_amounts( $row ) : null;
 				$has_unpaid = false;
-				$remaining  = 0.0;
 
 				if ( $amts ) {
 					$row->payment_amount = (float) $amts['received']->toDecimal();
@@ -624,21 +620,25 @@ wp_cache_delete( 'mhbo_guest_' . $id, 'mhbo_guests' );
 
 				$row->has_unpaid_balance             = $has_unpaid;
 				$row->remaining_amount               = number_format( (float) $remaining, 2, '.', '' );
-				$row->is_balance_link_expired        = ! empty( $row->balance_link_expires_at ) && strtotime( (string) $row->balance_link_expires_at ) < time();
+				$row->is_balance_link_expired        = $has_unpaid
+					&& ! empty( $row->balance_link_expires_at )
+					&& ( class_exists( ProRemoved::class )
+						? ProRemoved::is_link_expired( $row )
+						: ( (int) strtotime( (string) $row->balance_link_expires_at ) < time() ) );
 				$row->due_now                        = $amts ? $amts['due_now']->toDecimal() : $row->remaining_amount;
 				$row->due_type                       = $amts ? $amts['due_type'] : 'full';
-				$row->is_overdue                     = $amts ? (bool) $amts['is_overdue'] : false;
-				$row->is_urgent_unpaid               = $amts ? (bool) $amts['is_urgent_unpaid'] : false;
+				$row->is_overdue                     = $amts && (bool) $amts['is_overdue'];
+				$row->is_urgent_unpaid               = $amts && (bool) $amts['is_urgent_unpaid'];
 				$row->effective_payment_status       = $amts ? $amts['effective_payment_status'] : ( $row->payment_status ?? 'pending' );
 				$row->effective_payment_status_label = $amts ? $amts['effective_payment_status_label'] : I18n::translate_payment_status( $row->payment_status ?? 'pending' );
 				$row->payment_ledger                 = class_exists( Pricing::class ) ? Pricing::get_payment_ledger( $row ) : array();
-				
+
 				// Build public balance payment URL if token is available or unpaid.
 				$row->balance_payment_url      = '';
 				$row->room_balance_payment_url = '';
-				if ( $row->has_unpaid_balance && class_exists( 'ProRemoved' ) ) {
+				if ( $row->has_unpaid_balance && class_exists( ProRemoved::class ) ) {
 					$row->balance_payment_url = ProRemoved::get_or_create_magic_url( (int) $row->id );
-				} elseif ( ! empty( $row->balance_link_token ) && class_exists( 'ProRemoved' ) ) {
+				} elseif ( ! empty( $row->balance_link_token ) && class_exists( ProRemoved::class ) ) {
 					$row->balance_payment_url = ProRemoved::get_balance_payment_url( (string) $row->balance_link_token );
 				}
 				if ( '' !== $row->balance_payment_url && ! empty( $row->is_multi_room ) ) {
@@ -668,7 +668,7 @@ wp_cache_delete( 'mhbo_guest_' . $id, 'mhbo_guests' );
 	 * @return \stdClass[] Array of guest database records.
 	 */
 	public static function get_active_guests_by_emails( array $emails ): array {
-		if ( empty( $emails ) ) {
+		if ( $emails === array() ) {
 			return array();
 		}
 
@@ -683,7 +683,7 @@ wp_cache_delete( 'mhbo_guest_' . $id, 'mhbo_guests' );
 			}
 		}
 
-		if ( empty( $sanitized_emails ) ) {
+		if ( $sanitized_emails === array() ) {
 			return array();
 		}
 

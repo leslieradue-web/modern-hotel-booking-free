@@ -5,7 +5,7 @@
  * Plugin Name:       Modern Hotel Booking — Direct Booking Engine, Availability Calendar & Vacation Rental PMS
  * Plugin URI:        https://modernhotelwp.com/
  * Description:       Hotel booking plugin & availability calendar for vacation rentals, B&Bs & accommodations. Direct booking engine, hotel reservations & guest portal.
- * Version:           3.0.6
+ * Version:           3.0.7
  * Requires at least: 6.6
  * Requires PHP:      8.0
  * Author:            StartMySuccess
@@ -45,22 +45,39 @@ if ( version_compare( PHP_VERSION, '8.0.0', '<' ) ) {
 }
 
 // 2026 BP: Informational notice for administrators if BCMath extension is not loaded (fallbacks are active).
+// Scoped to MHBO admin screens only (WP.org Guideline 11).
 if ( ! extension_loaded( 'bcmath' ) ) {
 	add_action(
 		'admin_notices',
 		function () {
-			if ( current_user_can( 'manage_options' ) ) {
-				printf(
-					'<div class="notice notice-warning is-dismissible"><p><strong>%s:</strong> %s</p></div>',
-					esc_html__( 'Modern Hotel Booking Notice', 'modern-hotel-booking' ),
-					esc_html__( 'The PHP BCMath extension is not enabled on this server. The booking engine will use high-precision string fallback arithmetic, but enabling BCMath in your PHP configuration is recommended for optimal performance.', 'modern-hotel-booking' )
-				);
+			if ( ! current_user_can( 'manage_options' ) ) {
+				return;
 			}
+			$is_mhbo_screen = false;
+			if ( function_exists( 'get_current_screen' ) ) {
+				$screen = get_current_screen();
+				if ( $screen instanceof \WP_Screen && str_contains( (string) $screen->id, 'mhbo' ) ) {
+					$is_mhbo_screen = true;
+				}
+			}
+			if ( ! $is_mhbo_screen ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin screen check.
+				$page           = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+				$is_mhbo_screen = str_starts_with( $page, 'mhbo-' );
+			}
+			if ( ! $is_mhbo_screen ) {
+				return;
+			}
+			printf(
+				'<div class="notice notice-warning is-dismissible"><p><strong>%s:</strong> %s</p></div>',
+				esc_html__( 'Modern Hotel Booking Notice', 'modern-hotel-booking' ),
+				esc_html__( 'The PHP BCMath extension is not enabled on this server. The booking engine will use high-precision string fallback arithmetic, but enabling BCMath in your PHP configuration is recommended for optimal performance.', 'modern-hotel-booking' )
+			);
 		}
 	);
 }
 
-define( 'MHBO_VERSION', '3.0.6' );
+define( 'MHBO_VERSION', '3.0.7' );
 define( 'MHBO_IS_PRO', false );
 if ( ! defined( 'MHBO_PRODUCT_TIER' ) ) {
 	define( 'MHBO_PRODUCT_TIER', 'free' );
@@ -124,10 +141,11 @@ function mhbo_activate_single_site(): void {
 /**
  * Activation hook.
  *
- * @param bool $network_wide Whether the plugin is being network-activated on Multisite.
+ * @param mixed $network_wide Whether the plugin is being network-activated on Multisite.
  */
-function mhbo_activate( bool $network_wide = false ): void {
-	if ( function_exists( 'is_multisite' ) && is_multisite() && $network_wide && function_exists( 'get_sites' ) ) {
+function mhbo_activate( mixed $network_wide = false ): void {
+	$is_network_wide = (bool) $network_wide;
+	if ( function_exists( 'is_multisite' ) && is_multisite() && $is_network_wide && function_exists( 'get_sites' ) ) {
 		$site_ids = get_sites(
 			array(
 				'fields' => 'ids',
@@ -164,10 +182,11 @@ function mhbo_deactivate_single_site(): void {
 /**
  * Deactivation hook.
  *
- * @param bool $network_wide Whether the plugin is being network-deactivated on Multisite.
+ * @param mixed $network_wide Whether the plugin is being network-deactivated on Multisite.
  */
-function mhbo_deactivate( bool $network_wide = false ): void {
-	if ( function_exists( 'is_multisite' ) && is_multisite() && $network_wide && function_exists( 'get_sites' ) ) {
+function mhbo_deactivate( mixed $network_wide = false ): void {
+	$is_network_wide = (bool) $network_wide;
+	if ( function_exists( 'is_multisite' ) && is_multisite() && $is_network_wide && function_exists( 'get_sites' ) ) {
 		$site_ids = get_sites(
 			array(
 				'fields' => 'ids',
@@ -205,6 +224,51 @@ add_action(
 	20
 );
 
+add_action(
+	'upgrader_process_complete',
+	static function ( mixed $upgrader, mixed $options ): void {
+		if ( ! is_array( $options ) || 'plugin' !== ( $options['type'] ?? '' ) ) {
+			return;
+		}
+		$action = (string) ( $options['action'] ?? '' );
+		if ( ! in_array( $action, array( 'update', 'install' ), true ) ) {
+			return;
+		}
+		$matched = false;
+		if ( isset( $options['plugins'] ) && is_array( $options['plugins'] ) && in_array( MHBO_PLUGIN_BASENAME, $options['plugins'], true ) ) {
+			$matched = true;
+		} elseif ( isset( $options['plugin'] ) && is_string( $options['plugin'] ) && MHBO_PLUGIN_BASENAME === $options['plugin'] ) {
+			$matched = true;
+		} elseif ( 'install' === $action && is_object( $upgrader ) && method_exists( $upgrader, 'plugin_info' ) && MHBO_PLUGIN_BASENAME === $upgrader->plugin_info() ) {
+			$matched = true;
+		}
+		if ( ! $matched ) {
+			return;
+		}
+		delete_transient( 'mhbo_cron_verified' );
+		delete_transient( 'mhbo_ai_cron_verified' );
+		delete_transient( 'mhbo_analytics_cron_verified' );
+		if ( function_exists( 'delete_site_option' ) ) {
+			delete_site_option( 'external_updates-modern-hotel-booking' );
+		}
+		if ( function_exists( 'delete_option' ) ) {
+			delete_option( 'external_updates-modern-hotel-booking' );
+		}
+		if ( class_exists( 'MHBO\Core\Cache' ) ) {
+			\MHBO\Core\Cache::flush_all();
+		}
+		if ( class_exists( 'MHBO\Core\Tier' ) ) {
+			if ( method_exists( 'MHBO\Core\Tier', 'flush_cache' ) ) {
+				\MHBO\Core\Tier::flush_cache();
+			} else {
+				\MHBO\Core\Tier::flush_runtime_cache();
+			}
+		}
+	},
+	10,
+	2
+);
+
 /**
  * Boot the plugin.
  */
@@ -232,19 +296,31 @@ function mhbo_run(): void {
 		$stored       = get_option( 'mhbo_db_version' );
 		$stored_tier  = get_option( 'mhbo_installed_tier', '' );
 		$current_tier = class_exists( 'MHBO\Core\Tier' ) ? \MHBO\Core\Tier::get_package_tier() : ( defined( 'MHBO_PRODUCT_TIER' ) ? MHBO_PRODUCT_TIER : 'free' );
-		$schema_rev   = class_exists( 'MHBO\Core\Activator' ) ? \MHBO\Core\Activator::SCHEMA_REV : 4;
+		$schema_rev   = class_exists( 'MHBO\Core\Activator' ) ? \MHBO\Core\Activator::SCHEMA_REV : 6;
 
 		if ( MHBO_VERSION !== $stored || $current_tier !== $stored_tier || (int) get_option( 'mhbo_schema_rev', 0 ) < $schema_rev ) {
-			if ( class_exists( 'MHBO\Core\Activator' ) ) {
-				if ( false !== $stored && MHBO_VERSION !== $stored ) {
-					\MHBO\Core\Activator::migrate( is_string( $stored ) ? $stored : (string) $stored, MHBO_VERSION );
-				} else {
-					\MHBO\Core\Activator::activate();
+			$use_upgrade_lock = ! defined( 'MHBO_TESTING' );
+			if ( ! $use_upgrade_lock || false === get_transient( 'mhbo_upgrade_lock' ) ) {
+				if ( $use_upgrade_lock ) {
+					set_transient( 'mhbo_upgrade_lock', '1', 60 );
+				}
+				try {
+					if ( class_exists( 'MHBO\Core\Activator' ) ) {
+						if ( false !== $stored && MHBO_VERSION !== $stored ) {
+							\MHBO\Core\Activator::migrate( is_string( $stored ) ? $stored : (string) $stored, MHBO_VERSION );
+						} else {
+							\MHBO\Core\Activator::activate();
+						}
+					}
+					update_option( 'mhbo_db_version', MHBO_VERSION );
+					update_option( 'mhbo_installed_tier', $current_tier );
+					update_option( 'mhbo_schema_rev', $schema_rev );
+				} finally {
+					if ( $use_upgrade_lock ) {
+						delete_transient( 'mhbo_upgrade_lock' );
+					}
 				}
 			}
-			update_option( 'mhbo_db_version', MHBO_VERSION );
-			update_option( 'mhbo_installed_tier', $current_tier );
-			update_option( 'mhbo_schema_rev', $schema_rev );
 		}
 
 		// Rule 13: Initialize table versions for caching.

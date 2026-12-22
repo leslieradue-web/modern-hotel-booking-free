@@ -48,7 +48,7 @@ class HotelTime {
 	 * Falls back to WordPress site timezone (wp_timezone / timezone_string / gmt_offset), then UTC.
 	 */
 	public static function timezone(): \DateTimeZone {
-		if ( null !== self::$tz ) {
+		if ( self::$tz instanceof \DateTimeZone ) {
 			return self::$tz;
 		}
 
@@ -60,7 +60,7 @@ class HotelTime {
 				try {
 					self::$tz = wp_timezone();
 					return self::$tz;
-				} catch ( \Throwable $e ) {
+				} catch ( \Throwable ) {
 					// Continue to string fallback
 				}
 			}
@@ -84,7 +84,7 @@ class HotelTime {
 
 		try {
 			self::$tz = new \DateTimeZone( $tz_string ?: 'UTC' );
-		} catch ( \Throwable $e ) {
+		} catch ( \Throwable ) {
 			self::$tz = new \DateTimeZone( 'UTC' );
 		}
 
@@ -147,7 +147,7 @@ class HotelTime {
 				$dt = new \DateTimeImmutable( $str, self::timezone() );
 			}
 			return (string) wp_date( $format, $dt->getTimestamp(), self::timezone() );
-		} catch ( \Throwable $e ) {
+		} catch ( \Throwable ) {
 			$ts = strtotime( (string) $datetime );
 			return $ts ? (string) wp_date( $format, $ts, self::timezone() ) : (string) $datetime;
 		}
@@ -212,8 +212,8 @@ class HotelTime {
 	public static function midnight( string $ymd ): int {
 		try {
 			$dt = new \DateTime( $ymd . ' 00:00:00', self::timezone() );
-			return (int) $dt->getTimestamp();
-		} catch ( \Exception $e ) {
+			return $dt->getTimestamp();
+		} catch ( \Exception ) {
 			return (int) strtotime( $ymd );
 		}
 	}
@@ -256,7 +256,7 @@ class HotelTime {
 			$dt       = new \DateTimeImmutable( $ymd . ' 00:00:00', self::timezone() );
 			$modifier = ( $days >= 0 ? '+' : '' ) . $days . ' days';
 			return $dt->modify( $modifier )->format( 'Y-m-d' );
-		} catch ( \Throwable $e ) {
+		} catch ( \Throwable ) {
 			$ts = strtotime( $ymd . ' ' . ( $days >= 0 ? '+' : '' ) . $days . ' days' );
 			return $ts ? gmdate( 'Y-m-d', $ts ) : $ymd;
 		}
@@ -274,7 +274,7 @@ class HotelTime {
 			$d1 = new \DateTimeImmutable( $start_ymd . ' 00:00:00', self::timezone() );
 			$d2 = new \DateTimeImmutable( $end_ymd . ' 00:00:00', self::timezone() );
 			return (int) $d1->diff( $d2 )->format( '%r%a' );
-		} catch ( \Throwable $e ) {
+		} catch ( \Throwable ) {
 			$t1 = strtotime( $start_ymd );
 			$t2 = strtotime( $end_ymd );
 			return ( $t1 && $t2 ) ? (int) round( ( $t2 - $t1 ) / DAY_IN_SECONDS ) : 0;

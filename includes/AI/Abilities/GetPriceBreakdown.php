@@ -149,8 +149,8 @@ return array(
 		} elseif ( isset( $args['type_id'] ) && absint( $args['type_id'] ) > 0 ) {
 			$type_id = absint( $args['type_id'] );
 			$found   = Pricing::find_available_room( $type_id, $check_in_raw, $check_out_raw, $adults + $children );
-			if ( false !== $found && (int) $found > 0 ) {
-				$room_id = (int) $found;
+			if ( false !== $found && $found > 0 ) {
+				$room_id = $found;
 			} else {
 				global $wpdb;
 				$fallback_key = 'price_type_room_' . $type_id;

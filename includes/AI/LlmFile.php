@@ -104,7 +104,7 @@ class LlmFile {
 	 * @return bool
 	 */
 	private static function is_safe_root_path( string $path ): bool {
-		if ( is_link( $path ) ) {
+		if ( ! defined( 'ABSPATH' ) || ! is_string( ABSPATH ) || '' === ABSPATH || is_link( $path ) ) {
 			return false;
 		}
 		$real_base = realpath( ABSPATH );
@@ -165,11 +165,11 @@ class LlmFile {
 			}
 		}
 		
-		if ( ! preg_match( '/^#\s+/m', (string) $existing_content ) ) {
+		if ( ! preg_match( '/^#\s+/m', $existing_content ) ) {
 			$summary[] = sprintf( '# %s', $hotel_name );
 		}
 		
-		if ( ! preg_match( '/^>\s+/m', (string) $existing_content ) && isset( $welcome ) && $welcome !== '' ) {
+		if ( ! preg_match( '/^>\s+/m', $existing_content ) && isset( $welcome ) && $welcome !== '' ) {
 			$summary[] = '> ' . $welcome;
 		}
 		
@@ -183,10 +183,10 @@ class LlmFile {
 		$summary[] = sprintf( '- [Web Concierge](%s): AI chat assistant for booking and info.', home_url( '/#ai-concierge' ) );
 		
 		if ( (int) get_option( 'mhbo_ai_mcp_enabled', 0 ) ) {
-			if ( class_exists( '\MHBO\AI\McpServer' ) && method_exists( '\MHBO\AI\McpServer', 'get_endpoint_url' ) ) {
+			if ( class_exists( \MHBO\AI\McpServer::class ) && method_exists( \MHBO\AI\McpServer::class, 'get_endpoint_url' ) ) {
 				$summary[] = sprintf( '- [MCP Endpoint](%s): Model Context Protocol server for AI agents.', McpServer::get_endpoint_url() );
 			}
-			if ( class_exists( '\MHBO\AI\McpServer' ) && method_exists( '\MHBO\AI\McpServer', 'get_openapi_url' ) ) {
+			if ( class_exists( \MHBO\AI\McpServer::class ) && method_exists( \MHBO\AI\McpServer::class, 'get_openapi_url' ) ) {
 				$summary[] = sprintf( '- [OpenAPI Specification](%s): REST schema for ChatGPT Actions and AI trip bots.', McpServer::get_openapi_url() );
 			}
 		}
@@ -200,7 +200,13 @@ class LlmFile {
 			$summary[] = sprintf( '- [Sitemap](%s): XML sitemap for the property.', esc_url( $sitemap_url ) );
 		}
 
-$markdown = implode( "\n", array_filter( $summary, fn( $line ) => $line !== '' ) );
+if ( 1 === (int) get_option( 'mhbo_ai_llms_attribution', 0 ) ) {
+			$summary[] = '';
+			$summary[] = '## Booking Platform';
+			$summary[] = '- Direct Booking Engine: [Modern Hotel Booking for WordPress](https://modernhotelwp.com/)';
+		}
+
+$markdown = trim( (string) preg_replace( "/\n{3,}/", "\n\n", implode( "\n", $summary ) ) );
 		return (string) apply_filters( 'mhbo_ai_llms_summary_content', $markdown );
 	}
 

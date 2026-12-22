@@ -86,10 +86,10 @@ class AiSettings {
 	 */
 	public static function sanitize_reasoning_effort( mixed $value ): string {
 		$effort = sanitize_key( is_scalar( $value ) ? (string) $value : '' );
-		return in_array( $effort, array( 'none', 'low', 'medium', 'high', 'xhigh' ), true ) ? $effort : 'none';
+		return in_array( $effort, array( 'none', 'minimal', 'low', 'medium', 'high', 'xhigh' ), true ) ? $effort : 'none';
 	}
 
-	/**
+/**
 	 * Sanitize RAG context budget (1000..10000 characters).
 	 */
 	public static function sanitize_context_budget( mixed $value ): int {
@@ -165,10 +165,12 @@ class AiSettings {
 			if ( '' === $tab ) {
 				$tab = 'general';
 			}
+			$posted_page = isset( $_POST['mhbo_ai_page'] ) ? sanitize_key( wp_unslash( $_POST['mhbo_ai_page'] ) ) : 'mhbo-ai-concierge';
+			$target_page = in_array( $posted_page, array( 'mhbo-ai-concierge', 'mhbo-pro-ai' ), true ) ? $posted_page : 'mhbo-ai-concierge';
 			wp_safe_redirect(
 				add_query_arg(
 					array(
-						'page' => 'mhbo-ai-concierge',
+						'page' => $target_page,
 						'tab'  => $tab,
 					),
 					admin_url( 'admin.php' )
@@ -182,7 +184,7 @@ class AiSettings {
 	 * Permission callback for AI admin REST endpoints (Law 55).
 	 */
 	public static function check_rest_permission(): bool {
-		return current_user_can( 'manage_options' ) || ( class_exists( '\MHBO\Core\Capabilities' ) && \MHBO\Core\Capabilities::current_user_can( \MHBO\Core\Capabilities::MANAGE_SETTINGS ) );
+		return current_user_can( 'manage_options' ) || ( class_exists( \MHBO\Core\Capabilities::class ) && \MHBO\Core\Capabilities::current_user_can( \MHBO\Core\Capabilities::MANAGE_SETTINGS ) );
 	}
 
 /**
@@ -344,7 +346,7 @@ class AiSettings {
 			$effort_param = $request->get_param( 'reasoning_effort' );
 			if ( is_string( $effort_param ) ) {
 				$effort = sanitize_key( $effort_param );
-				if ( in_array( $effort, array( 'none', 'low', 'medium', 'high', 'xhigh' ), true ) ) {
+				if ( in_array( $effort, array( 'none', 'minimal', 'low', 'medium', 'high', 'xhigh' ), true ) ) {
 					$overrides['mhbo_ai_reasoning_effort'] = $effort;
 				}
 			}
@@ -419,12 +421,22 @@ class AiSettings {
 			return true;
 		}
 		$orig_parts = wp_parse_url( $origin );
-		$home_parts = wp_parse_url( home_url() );
-		if ( ! is_array( $orig_parts ) || ! is_array( $home_parts ) ) {
+		if ( ! is_array( $orig_parts ) ) {
 			return false;
 		}
-		return strtolower( (string) ( $orig_parts['host'] ?? '' ) ) === strtolower( (string) ( $home_parts['host'] ?? '' ) )
-			&& strtolower( (string) ( $orig_parts['scheme'] ?? '' ) ) === strtolower( (string) ( $home_parts['scheme'] ?? '' ) );
+		$orig_host   = strtolower( (string) ( $orig_parts['host'] ?? '' ) );
+		$orig_scheme = strtolower( (string) ( $orig_parts['scheme'] ?? '' ) );
+		foreach ( array( home_url(), site_url(), admin_url() ) as $allowed_url ) {
+			$allowed_parts = wp_parse_url( $allowed_url );
+			if (
+				is_array( $allowed_parts )
+				&& $orig_host === strtolower( (string) ( $allowed_parts['host'] ?? '' ) )
+				&& $orig_scheme === strtolower( (string) ( $allowed_parts['scheme'] ?? '' ) )
+			) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static function redact_probe_error( string $error ): string {
@@ -523,7 +535,7 @@ class AiSettings {
 	 * REST Callback: Get MCP server and registered abilities status (Law 62).
 	 */
 	public static function rest_mcp_status( WP_REST_Request $request ): WP_REST_Response {
-		$status = class_exists( '\MHBO\AI\McpServer' ) ? McpServer::get_status() : array(
+		$status = class_exists( \MHBO\AI\McpServer::class ) ? McpServer::get_status() : array(
 			'active'            => false,
 			'adapter_installed' => false,
 			'mcp_enabled'       => false,
@@ -563,7 +575,13 @@ class AiSettings {
 	 * REST Callback: Sync Discovery.
 	 */
 	public static function rest_sync_discovery( WP_REST_Request $request ): WP_REST_Response {
-		$result = class_exists( '\MHBO\AI\LlmFile' ) ? LlmFile::sync() : array(
+		
+		$attr_param = $request->get_param( 'attribution' );
+		if ( null !== $attr_param ) {
+			update_option( 'mhbo_ai_llms_attribution', ! empty( $attr_param ) ? 1 : 0 );
+		}
+		
+		$result = class_exists( \MHBO\AI\LlmFile::class ) ? LlmFile::sync() : array(
 			'success' => false,
 			'message' => 'Pro required.',
 		);
@@ -577,7 +595,7 @@ class AiSettings {
 	 * REST Callback: Cleanup Discovery.
 	 */
 	public static function rest_cleanup_discovery( WP_REST_Request $request ): WP_REST_Response {
-		if ( class_exists( '\MHBO\AI\LlmFile' ) ) {
+		if ( class_exists( \MHBO\AI\LlmFile::class ) ) {
 			LlmFile::cleanup();
 		}
 		return new WP_REST_Response(
@@ -652,10 +670,14 @@ class AiSettings {
 			'mhbo_ai_voice_output_enabled',
 			'mhbo_ai_voice_language',  // empty string = follow auto-detected locale
 			'mhbo_ai_elevenlabs_key',
+			
 			'mhbo_ai_proactive_trigger_seconds',
 			
 			'mhbo_ai_discovery_auto_sync',
 			'mhbo_ai_sitemap_url',
+			
+			'mhbo_ai_llms_attribution',
+			
 			'mhbo_ai_streaming_enabled',
 			'mhbo_ai_reasoning_effort',
 			'mhbo_ai_context_budget',
@@ -674,6 +696,9 @@ class AiSettings {
 			'mhbo_ai_voice_input_enabled',
 			'mhbo_ai_voice_output_enabled',
 			'mhbo_ai_discovery_auto_sync',
+			
+			'mhbo_ai_llms_attribution',
+			
 			'mhbo_ai_streaming_enabled',
 		);
 		$key_opts = array(
@@ -710,6 +735,7 @@ class AiSettings {
 				$callback = array( self::class, 'sanitize_widget_position' );
 			} elseif ( 'mhbo_ai_reasoning_effort' === $opt ) {
 				$callback = array( self::class, 'sanitize_reasoning_effort' );
+				
 			} elseif ( in_array( $opt, $key_opts, true ) ) {
 				$callback = 'sanitize_key';
 			} else {
@@ -736,11 +762,29 @@ class AiSettings {
 	 */
 	public static function enqueue_assets( mixed $hook = '' ): void {
 		$hook = is_string( $hook ) ? $hook : '';
-		if ( strpos( $hook, 'mhbo-ai-concierge' ) === false && strpos( $hook, 'mhbo-settings' ) === false ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin screen routing check.
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin tab routing check.
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		$is_ai_screen = str_contains( $hook, 'mhbo-ai-concierge' )
+			|| str_contains( $hook, 'mhbo-pro-ai' )
+			|| str_contains( $hook, 'mhbo-settings' )
+			|| in_array( $page, array( 'mhbo-ai-concierge', 'mhbo-pro-ai', 'mhbo-settings' ), true )
+			|| ( ( str_contains( $hook, 'mhbo-pro' ) || 'mhbo-pro' === $page ) && 'ai' === $tab );
+		if ( ! $is_ai_screen ) {
 			return;
 		}
 		wp_enqueue_script( 'wp-api-fetch' );
 		wp_add_inline_script( 'wp-api-fetch', self::get_inline_js(), 'after' );
+	}
+
+	/**
+	 * Resolve the active admin page slug for AI Concierge links and redirects.
+	 */
+	private static function get_current_admin_page(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin screen routing check.
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		return 'mhbo-pro-ai' === $page ? 'mhbo-pro-ai' : 'mhbo-ai-concierge';
 	}
 
 	// -------------------------------------------------------------------------
@@ -786,10 +830,14 @@ class AiSettings {
 		$voice_lang        = (string) get_option( 'mhbo_ai_voice_language', '' ); // empty = auto
 		$elevenlabs        = (string) get_option( 'mhbo_ai_elevenlabs_key', '' );
 		$elevenlabs_masked = '' !== $elevenlabs ? self::SECRET_SENTINEL : '';
+		
 		$proactive_trigger = (int) get_option( 'mhbo_ai_proactive_trigger_seconds', 0 );
 
 $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 		$discovery_auto = (int) get_option( 'mhbo_ai_discovery_auto_sync', 0 );
+		
+		$llms_attribution = (int) get_option( 'mhbo_ai_llms_attribution', 0 );
+		
 		$mcp_enabled    = (int) get_option( 'mhbo_ai_mcp_enabled', 0 );
 
 		// Language detection — runs on every page load so the badge is live.
@@ -797,7 +845,7 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 		$detected_locale   = $multilang_status['locale'];
 		$lang_source_label = $multilang_status['label'];
 
-		$is_pro = class_exists( '\MHBO\Core\License' ) && false;
+		$is_pro = class_exists( \MHBO\Core\License::class ) && false;
 
 		// KB info.
 		$kb_snapshot_time = (string) get_option( 'mhbo_kb_snapshot_updated', '' );
@@ -833,7 +881,7 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 			AdminUI::render_tabs(
 				$tabs,
 				$current_tab,
-				admin_url( 'admin.php?page=mhbo-ai-concierge' ),
+				admin_url( 'admin.php?page=' . self::get_current_admin_page() ),
 				array(
 					'general'    => 'dashicons-admin-generic',
 					'persona'    => 'dashicons-admin-users',
@@ -862,11 +910,14 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 			
 			?>
 
+			<?php if ( 'analytics' !== $current_tab ) : ?>
 			<form method="post" action="">
 				<?php wp_nonce_field( self::NONCE_SAVE, 'mhbo_ai_nonce' ); ?>
 				<input type="hidden" name="mhbo_ai_save" value="1">
+				<input type="hidden" name="mhbo_ai_page" value="<?php echo esc_attr( self::get_current_admin_page() ); ?>">
 				<input type="hidden" name="active_tab" value="<?php echo esc_attr( $current_tab ); ?>">
 				<input type="text" name="username" autocomplete="username" style="display:none;" aria-hidden="true" tabindex="-1">
+			<?php endif; ?>
 
 				<div class="mhbo-settings-card-container">
 					
@@ -907,12 +958,12 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 								<div class="mhbo-form-group mhbo-span-full">
 									<div class="mhbo-switch-row">
 										<div class="mhbo-switch-info">
-											<span class="mhbo-switch-title"><?php esc_html_e( 'Real-Time Streaming Response', 'modern-hotel-booking' ); ?></span>
+											<span id="mhbo_ai_streaming_enabled_title" class="mhbo-switch-title"><?php esc_html_e( 'Real-Time Streaming Response', 'modern-hotel-booking' ); ?></span>
 											<p class="mhbo-switch-desc"><?php esc_html_e( 'Show live AI thinking and tool-progress indicators via Server-Sent Events (SSE) with smooth real-time typing animations.', 'modern-hotel-booking' ); ?></p>
 										</div>
 										<label class="mhbo-toggle-switch">
 											<input type="hidden" name="mhbo_ai_streaming_enabled" value="0">
-											<input type="checkbox" name="mhbo_ai_streaming_enabled" value="1" <?php checked( (int) get_option( 'mhbo_ai_streaming_enabled', 0 ), 1 ); ?>>
+											<input type="checkbox" id="mhbo_ai_streaming_enabled" name="mhbo_ai_streaming_enabled" value="1" aria-labelledby="mhbo_ai_streaming_enabled_title" <?php checked( (int) get_option( 'mhbo_ai_streaming_enabled', 0 ), 1 ); ?>>
 											<span class="mhbo-toggle-slider"></span>
 										</label>
 									</div>
@@ -1147,7 +1198,7 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 									<?php endforeach; ?>
 
 									<div id="mhbo_manual_model_wrapper" style="display: <?php echo ( ! $any_preset && '' !== $provider ) ? 'block' : 'none'; ?>;">
-										<input type="text" name="mhbo_ai_model" id="mhbo_ai_model_input" value="<?php echo esc_attr( $model ); ?>" data-saved-provider="<?php echo esc_attr( $provider ); ?>" data-saved-model="<?php echo esc_attr( $model ); ?>" class="mhbo-form-input" placeholder="e.g. gemini-3.8-flash / gemini-4-carbon / gpt-6.2-sol / claude-sonnet-5-5">
+										<input type="text" name="mhbo_ai_model" id="mhbo_ai_model_input" value="<?php echo esc_attr( $model ); ?>" data-saved-provider="<?php echo esc_attr( $provider ); ?>" data-saved-model="<?php echo esc_attr( $model ); ?>" class="mhbo-form-input" placeholder="e.g. gemini-3.8-flash / gemini-helium / gpt-6.2-sol / gpt-6.3-astra / claude-sonnet-5-5">
 										<p class="mhbo-form-help"><?php esc_html_e( 'Enter a specific model identifier if not listed in the presets above.', 'modern-hotel-booking' ); ?></p>
 									</div>
 								</div>
@@ -1324,7 +1375,7 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 								<div class="mhbo-form-group">
 									<label class="mhbo-form-label" for="mhbo_ai_proactive_trigger_seconds"><?php esc_html_e( 'Proactive Suggestion Delay', 'modern-hotel-booking' ); ?></label>
 									<div style="display: flex; align-items: center; gap: 10px;">
-										<input type="number" name="mhbo_ai_proactive_trigger_seconds" id="mhbo_ai_proactive_trigger_seconds" value="<?php echo (int) $proactive_trigger; ?>" class="mhbo-form-input" min="0" style="max-width: 120px;">
+										<input type="number" name="mhbo_ai_proactive_trigger_seconds" id="mhbo_ai_proactive_trigger_seconds" value="<?php echo esc_attr( (string) $proactive_trigger ); ?>" class="mhbo-form-input" min="0" style="max-width: 120px;">
 										<span style="font-size: 13px; color: #64748b;"><?php esc_html_e( 'seconds of page inactivity before greeting popover appears (0 to disable).', 'modern-hotel-booking' ); ?></span>
 									</div>
 									<p class="mhbo-form-help"><?php esc_html_e( 'Gently prompts hesitating visitors to ask questions about booking availability.', 'modern-hotel-booking' ); ?></p>
@@ -1348,7 +1399,7 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 								<div class="mhbo-form-group mhbo-span-full">
 									<div class="mhbo-switch-row">
 										<div class="mhbo-switch-info">
-											<span class="mhbo-switch-title"><?php esc_html_e( 'Speech-to-Text (Voice Dictation Input)', 'modern-hotel-booking' ); ?></span>
+											<span id="mhbo_ai_voice_input_enabled_title" class="mhbo-switch-title"><?php esc_html_e( 'Speech-to-Text (Voice Dictation Input)', 'modern-hotel-booking' ); ?></span>
 											<p class="mhbo-switch-desc"><?php esc_html_e( 'Allows guests to speak questions into their browser microphone with live speech recognition.', 'modern-hotel-booking' ); ?></p>
 											<p class="mhbo-form-help" style="margin-top: 6px;">
 												<?php
@@ -1363,7 +1414,7 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 										</div>
 										<label class="mhbo-toggle-switch">
 											<input type="hidden" name="mhbo_ai_voice_input_enabled" value="0">
-											<input type="checkbox" name="mhbo_ai_voice_input_enabled" value="1" <?php checked( $voice_input, 1 ); ?>>
+											<input type="checkbox" id="mhbo_ai_voice_input_enabled" name="mhbo_ai_voice_input_enabled" value="1" aria-labelledby="mhbo_ai_voice_input_enabled_title" <?php checked( $voice_input, 1 ); ?>>
 											<span class="mhbo-toggle-slider"></span>
 										</label>
 									</div>
@@ -1372,12 +1423,12 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 								<div class="mhbo-form-group mhbo-span-full">
 									<div class="mhbo-switch-row">
 										<div class="mhbo-switch-info">
-											<span class="mhbo-switch-title"><?php esc_html_e( 'Text-to-Speech (Spoken Audio Output)', 'modern-hotel-booking' ); ?></span>
+											<span id="mhbo_ai_voice_output_enabled_title" class="mhbo-switch-title"><?php esc_html_e( 'Text-to-Speech (Spoken Audio Output)', 'modern-hotel-booking' ); ?></span>
 											<p class="mhbo-switch-desc"><?php esc_html_e( 'Plays assistant answers aloud using Web Speech API synthesis or ElevenLabs neural voice.', 'modern-hotel-booking' ); ?></p>
 										</div>
 										<label class="mhbo-toggle-switch">
 											<input type="hidden" name="mhbo_ai_voice_output_enabled" value="0">
-											<input type="checkbox" name="mhbo_ai_voice_output_enabled" value="1" <?php checked( $voice_output, 1 ); ?>>
+											<input type="checkbox" id="mhbo_ai_voice_output_enabled" name="mhbo_ai_voice_output_enabled" value="1" aria-labelledby="mhbo_ai_voice_output_enabled_title" <?php checked( $voice_output, 1 ); ?>>
 											<span class="mhbo-toggle-slider"></span>
 										</label>
 									</div>
@@ -1407,7 +1458,10 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 								<div class="mhbo-form-group">
 									<label class="mhbo-form-label"><?php esc_html_e( 'Shortcode Snippet', 'modern-hotel-booking' ); ?></label>
 									<code style="display: block; padding: 10px 14px; background: #f1f5f9; border-radius: 6px; font-size: 13px; font-weight: 700; color: #0f172a;">[mhbo_ai_concierge variant="inline"]</code>
-									<p class="mhbo-form-help"><?php esc_html_e( 'Supports variant="inline" (embedded in page flow) or variant="floating" (corner bubble).', 'modern-hotel-booking' ); ?></p>
+									<p class="mhbo-form-help">
+										<?php esc_html_e( 'Attributes: variant ("inline" or "floating"), position (e.g. "bottom-right"), welcome_message.', 'modern-hotel-booking' ); ?>
+										
+									</p>
 								</div>
 							</div>
 						</div>
@@ -1428,7 +1482,7 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 							</div>
 
 							<?php 
-							$discovery_status = class_exists( '\MHBO\AI\LlmFile' ) ? LlmFile::get_status() : array(
+							$discovery_status = class_exists( \MHBO\AI\LlmFile::class ) ? LlmFile::get_status() : array(
 								'total_files' => 0,
 								'summary'     => false,
 								'full'        => false,
@@ -1482,17 +1536,29 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 								<div class="mhbo-form-group">
 									<div class="mhbo-switch-row" style="margin-top: 6px;">
 										<div class="mhbo-switch-info">
-											<span class="mhbo-switch-title"><?php esc_html_e( 'Auto-Sync on Room/Rate Updates', 'modern-hotel-booking' ); ?></span>
+											<span id="mhbo_ai_discovery_auto_sync_title" class="mhbo-switch-title"><?php esc_html_e( 'Auto-Sync on Room/Rate Updates', 'modern-hotel-booking' ); ?></span>
 											<p class="mhbo-switch-desc"><?php esc_html_e( 'Automatically re-indexes discovery manifests when rooms, rates, or settings change.', 'modern-hotel-booking' ); ?></p>
 										</div>
 										<label class="mhbo-toggle-switch">
 											<input type="hidden" name="mhbo_ai_discovery_auto_sync" value="0">
-											<input type="checkbox" name="mhbo_ai_discovery_auto_sync" value="1" <?php checked( $discovery_auto, 1 ); ?>>
+											<input type="checkbox" id="mhbo_ai_discovery_auto_sync" name="mhbo_ai_discovery_auto_sync" value="1" aria-labelledby="mhbo_ai_discovery_auto_sync_title" <?php checked( $discovery_auto, 1 ); ?>>
 											<span class="mhbo-toggle-slider"></span>
 										</label>
 									</div>
 								</div>
-
+<div class="mhbo-form-group mhbo-span-full">
+									<div class="mhbo-switch-row">
+										<div class="mhbo-switch-info">
+											<span id="mhbo_ai_llms_attribution_title" class="mhbo-switch-title"><?php esc_html_e( 'Include Modern Hotel Booking Credit in llms.txt (Optional)', 'modern-hotel-booking' ); ?></span>
+											<p class="mhbo-switch-desc"><?php esc_html_e( 'Off by default. Adds a single attribution line at the bottom of your llms.txt linking to modernhotelwp.com to help support the free plugin (never included in Starter or Pro). Applies automatically when you save or publish.', 'modern-hotel-booking' ); ?></p>
+										</div>
+										<label class="mhbo-toggle-switch">
+											<input type="hidden" name="mhbo_ai_llms_attribution" value="0">
+											<input type="checkbox" id="mhbo_ai_llms_attribution" name="mhbo_ai_llms_attribution" value="1" aria-labelledby="mhbo_ai_llms_attribution_title" <?php checked( $llms_attribution, 1 ); ?>>
+											<span class="mhbo-toggle-slider"></span>
+										</label>
+									</div>
+								</div>
 </div>
 						</div>
 
@@ -1509,7 +1575,7 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 							</div>
 
 							<?php
-							$mcp_status        = class_exists( '\MHBO\AI\McpServer' ) ? McpServer::get_status() : array();
+							$mcp_status        = class_exists( \MHBO\AI\McpServer::class ) ? McpServer::get_status() : array();
 							$is_bridged        = ! empty( $mcp_status['is_bridged'] );
 							$adapter_installed = ! empty( $mcp_status['adapter_installed'] );
 							$mcp_hybrid        = (int) get_option( 'mhbo_ai_mcp_hybrid_bridge', 0 );
@@ -1547,8 +1613,9 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 												<span class="mhbo-badge" style="background: <?php echo 'pro' === $mcp_tier ? '#f3e8ff' : '#ecfdf5'; ?>; color: <?php echo 'pro' === $mcp_tier ? '#7c3aed' : '#047857'; ?>; font-weight: 700; padding: 3px 8px; border-radius: 4px;">
 													<?php
 													if ( 'pro' === $mcp_tier ) {
-														/* translators: %d: Total number of tools registered in the Pro suite */
-														echo esc_html( sprintf( __( 'Pro Suite: %d Tools (10 Guest + 7 Operator) + Feeds', 'modern-hotel-booking' ), $abilities_count ) );
+														$operator_tools_count = max( 0, $abilities_count - $guest_tools_count );
+														/* translators: 1: Total number of tools registered in the Pro suite, 2: Number of guest tools, 3: Number of operator tools */
+														echo esc_html( sprintf( __( 'Pro Suite: %1$d Tools (%2$d Guest + %3$d Operator) + Feeds', 'modern-hotel-booking' ), $abilities_count, $guest_tools_count, $operator_tools_count ) );
 													} elseif ( 'starter' === $mcp_tier ) {
 														/* translators: %d: Number of guest discovery tools */
 														echo esc_html( sprintf( __( 'Starter Edition: %d Guest Discovery Tools Active', 'modern-hotel-booking' ), $guest_tools_count ) );
@@ -1572,12 +1639,12 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 								<div class="mhbo-form-group mhbo-span-full">
 									<div class="mhbo-switch-row">
 										<div class="mhbo-switch-info">
-											<span class="mhbo-switch-title"><?php esc_html_e( 'Enable External MCP Server Gateway', 'modern-hotel-booking' ); ?></span>
+											<span id="mhbo_ai_mcp_enabled_title" class="mhbo-switch-title"><?php esc_html_e( 'Enable External MCP Server Gateway', 'modern-hotel-booking' ); ?></span>
 											<p class="mhbo-switch-desc"><?php esc_html_e( 'Allows Claude Desktop, Cursor, ChatGPT Actions, and autonomous AI agents to query real-time live hotel availability.', 'modern-hotel-booking' ); ?></p>
 										</div>
 										<label class="mhbo-toggle-switch">
 											<input type="hidden" name="mhbo_ai_mcp_enabled" value="0">
-											<input type="checkbox" name="mhbo_ai_mcp_enabled" value="1" <?php checked( $mcp_enabled, 1 ); ?>>
+											<input type="checkbox" id="mhbo_ai_mcp_enabled" name="mhbo_ai_mcp_enabled" value="1" aria-labelledby="mhbo_ai_mcp_enabled_title" <?php checked( $mcp_enabled, 1 ); ?>>
 											<span class="mhbo-toggle-slider"></span>
 										</label>
 									</div>
@@ -1587,7 +1654,7 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 								<div class="mhbo-form-group mhbo-span-full">
 									<div class="mhbo-switch-row">
 										<div class="mhbo-switch-info">
-											<span class="mhbo-switch-title"><?php esc_html_e( 'Connect to WordPress Core MCP Adapter (Hybrid Dual-Engine)', 'modern-hotel-booking' ); ?></span>
+											<span id="mhbo_ai_mcp_hybrid_bridge_title" class="mhbo-switch-title"><?php esc_html_e( 'Connect to WordPress Core MCP Adapter (Hybrid Dual-Engine)', 'modern-hotel-booking' ); ?></span>
 											<p class="mhbo-switch-desc">
 												<?php esc_html_e( 'When enabled and the official WordPress/mcp-adapter plugin or WordPress 7.0+ Connectors API is installed, MHBO automatically exposes its abilities through the global WordPress MCP endpoint (/wp-json/mcp/mcp-adapter-default-server). When disabled or running standalone, MHBO operates via its high-performance native Streamable HTTP server.', 'modern-hotel-booking' ); ?>
 												<?php if ( $adapter_installed ) : ?>
@@ -1599,7 +1666,7 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 										</div>
 										<label class="mhbo-toggle-switch">
 											<input type="hidden" name="mhbo_ai_mcp_hybrid_bridge" value="0">
-											<input type="checkbox" name="mhbo_ai_mcp_hybrid_bridge" value="1" <?php checked( $mcp_hybrid, 1 ); ?>>
+											<input type="checkbox" id="mhbo_ai_mcp_hybrid_bridge" name="mhbo_ai_mcp_hybrid_bridge" value="1" aria-labelledby="mhbo_ai_mcp_hybrid_bridge_title" <?php checked( $mcp_hybrid, 1 ); ?>>
 											<span class="mhbo-toggle-slider"></span>
 										</label>
 									</div>
@@ -1609,7 +1676,7 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 								<div class="mhbo-form-group mhbo-span-full">
 									<label class="mhbo-form-label"><?php esc_html_e( 'Streamable HTTP MCP Endpoint URL (Claude Desktop / Cursor)', 'modern-hotel-booking' ); ?></label>
 									<div style="display: flex; gap: 10px; align-items: center;">
-										<input type="text" readonly value="<?php echo esc_url( method_exists( '\MHBO\AI\McpServer', 'get_endpoint_url' ) ? McpServer::get_endpoint_url() : '' ); ?>" class="mhbo-form-input" style="font-family: monospace; background: #f8fafc;" id="mhbo_mcp_endpoint_input">
+										<input type="text" readonly value="<?php echo esc_url( method_exists( \MHBO\AI\McpServer::class, 'get_endpoint_url' ) ? McpServer::get_endpoint_url() : '' ); ?>" class="mhbo-form-input" style="font-family: monospace; background: #f8fafc;" id="mhbo_mcp_endpoint_input">
 										<button type="button" class="button button-secondary" data-mhbo-copy-target="mhbo_mcp_endpoint_input" data-mhbo-copied-label="<?php echo esc_attr__( 'Copied!', 'modern-hotel-booking' ); ?>">
 											<span class="dashicons dashicons-admin-page" aria-hidden="true"></span>
 											<span><?php esc_html_e( 'Copy URL', 'modern-hotel-booking' ); ?></span>
@@ -1622,7 +1689,7 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 								<div class="mhbo-form-group mhbo-span-full">
 									<label class="mhbo-form-label"><?php esc_html_e( 'OpenAPI 3.1 Specification URL (ChatGPT Custom Actions / Custom GPTs)', 'modern-hotel-booking' ); ?></label>
 									<div style="display: flex; gap: 10px; align-items: center;">
-										<input type="text" readonly value="<?php echo esc_url( method_exists( '\MHBO\AI\McpServer', 'get_openapi_url' ) ? McpServer::get_openapi_url() : '' ); ?>" class="mhbo-form-input" style="font-family: monospace; background: #f8fafc;" id="mhbo_openapi_endpoint_input">
+										<input type="text" readonly value="<?php echo esc_url( method_exists( \MHBO\AI\McpServer::class, 'get_openapi_url' ) ? McpServer::get_openapi_url() : '' ); ?>" class="mhbo-form-input" style="font-family: monospace; background: #f8fafc;" id="mhbo_openapi_endpoint_input">
 										<button type="button" class="button button-secondary" data-mhbo-copy-target="mhbo_openapi_endpoint_input" data-mhbo-copied-label="<?php echo esc_attr__( 'Copied!', 'modern-hotel-booking' ); ?>">
 											<span class="dashicons dashicons-admin-page" aria-hidden="true"></span>
 											<span><?php esc_html_e( 'Copy URL', 'modern-hotel-booking' ); ?></span>
@@ -1650,8 +1717,8 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 					<div class="mhbo-form-actions-dock" style="margin-top: 24px;">
 						<?php submit_button( __( 'Apply AI Configuration', 'modern-hotel-booking' ), 'primary large', 'submit', false, array( 'style' => 'height: 42px; padding: 0 28px; font-weight: 600;' ) ); ?>
 					</div>
-				<?php endif; ?>
 			</form>
+				<?php endif; ?>
 		</div>
 		<?php
 	}
@@ -1705,6 +1772,9 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 			'discovery'  => array(
 				'mhbo_ai_discovery_auto_sync',
 				'mhbo_ai_sitemap_url',
+				
+				'mhbo_ai_llms_attribution',
+				
 				'mhbo_ai_mcp_enabled',
 				'mhbo_ai_mcp_hybrid_bridge',
 			),
@@ -1722,6 +1792,9 @@ $discovery_sync = (string) get_option( 'mhbo_ai_discovery_last_sync', '' );
 			'mhbo_ai_voice_input_enabled',
 			'mhbo_ai_voice_output_enabled',
 			'mhbo_ai_discovery_auto_sync',
+			
+			'mhbo_ai_llms_attribution',
+			
 			'mhbo_ai_feeds_enabled',
 			'mhbo_ai_streaming_enabled',
 		);
@@ -1765,6 +1838,7 @@ foreach ( $text_opts as $key ) {
 					update_option( $key, self::sanitize_widget_position( $val_str ) );
 				} elseif ( 'mhbo_ai_reasoning_effort' === $key ) {
 					update_option( $key, self::sanitize_reasoning_effort( $val_str ) );
+					
 				} elseif ( in_array( $key, array( 'mhbo_ai_provider', 'mhbo_ai_fallback_provider', 'mhbo_ai_theme' ), true ) ) {
 					update_option( $key, sanitize_key( $val_str ) );
 				} elseif ( 'mhbo_hotel_latitude' === $key ) {
@@ -1810,6 +1884,13 @@ foreach ( $text_opts as $key ) {
 			Client::clear_model_failure( (string) get_option( 'mhbo_ai_fallback_model', '' ) );
 		}
 
+if ( 'discovery' === $active_tab && class_exists( \MHBO\AI\LlmFile::class ) ) {
+			$disc_status = LlmFile::get_status();
+			if ( ! empty( $disc_status['summary'] ) ) {
+				LlmFile::sync();
+			}
+		}
+
 $notices = array(
 			array(
 				'type'    => 'success',
@@ -1851,15 +1932,11 @@ $uid = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 
 			}
 		}
 
-		// WPML.
-		if ( defined( 'ICL_LANGUAGE_CODE' ) ) {
-            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
-			$details = apply_filters( 'wpml_current_language_details', null );
-			$locale  = ( is_array( $details ) && isset( $details['default_locale'] ) && '' !== $details['default_locale'] )
-				? str_replace( '_', '-', (string) $details['default_locale'] )
-				: (string) constant( 'ICL_LANGUAGE_CODE' );
+		// WPML (modern API via wpml_current_language + wpml_active_languages).
+		$wpml_locale = I18n::get_wpml_current_locale();
+		if ( '' !== $wpml_locale ) {
 			return array(
-				'locale' => $locale,
+				'locale' => $wpml_locale,
 				'source' => 'wpml',
 				'label'  => 'WPML',
 			);
@@ -1902,7 +1979,8 @@ $uid = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 
 
 	private static function get_inline_js(): string {
 		return "
-document.addEventListener('DOMContentLoaded', function() {
+(function() {
+function initMhboAiSettings() {
     var apiFetch = (window.wp && window.wp.apiFetch) ? window.wp.apiFetch : null;
 
     function renderAiStatus(el, color, text) {
@@ -2058,7 +2136,12 @@ document.addEventListener('DOMContentLoaded', function() {
             discSyncBtn.disabled = true;
             setButtonLabel(discSyncBtn, 'Syncing…');
             if (discStatusEl) discStatusEl.textContent = '';
-            apiFetch({ path: '/mhbo/v1/ai/sync-discovery', method: 'POST' })
+            var syncPayload = {};
+var attrCb = document.getElementById('mhbo_ai_llms_attribution');
+            if (attrCb) {
+                syncPayload.attribution = attrCb.checked ? 1 : 0;
+            }
+apiFetch({ path: '/mhbo/v1/ai/sync-discovery', method: 'POST', data: syncPayload })
                 .then(function() { location.reload(); })
                 .catch(function(err) {
                     discSyncBtn.disabled = false;
@@ -2462,7 +2545,13 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
     });
-});
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initMhboAiSettings);
+} else {
+    initMhboAiSettings();
+}
+})();
 ";
 	}
 }

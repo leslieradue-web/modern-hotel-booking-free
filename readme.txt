@@ -4,7 +4,7 @@ Donate link: https://modernhotelwp.com/
 Tags: hotel booking, vacation rental, booking engine, bed and breakfast, accommodation
 Requires at least: 6.6
 Tested up to: 7.2
-Stable tag: 3.0.6
+Stable tag: 3.0.7
 Requires PHP: 8.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -61,16 +61,16 @@ Modern Hotel Booking uses **Front-Heavy Progressive Hydration**:
 
 ### 🛎️ Universal Shortcodes & Blocks Reference
 
-* 📅 **Accommodation Search** — `[mhbo_booking_form]` (Block: `Booking Form`) — Full search for main reservations pages and homepages.
-* 🗓️ **Direct Room Availability** — `[mhbo_room_calendar room_id="1"]` (Block: `Room Calendar`) — Live availability on individual room or villa pages.
-* 🛏️ **Room Showcase Grid** — `[mhbo_rooms]` — Responsive catalog grid of rooms, suites, and vacation rentals.
-* 💬 **WhatsApp Inquiries** — `[mhbo_whatsapp]` (Block: `WhatsApp Button`) — Quick click-to-chat inquiry button with stay context.
-* 💳 **Revolut Pay QR & Link** — `[mhbo_revolut_details]` (Block: `Revolut Details`) — Direct payment link and QR code.
-* 🏦 **Bank Wire Details** — `[mhbo_banking_details]` (Block: `Banking Details`) — Bank wire instructions (IBAN/BIC) for confirmation pages.
-* 🔑 **Guest Self-Service Portal** — `[mhbo_guest_portal]` — Hub for guests to view, print, or modify reservations.
-* 🤖 **Optional AI Receptionist** — `[mhbo_ai_concierge]` (Block: `AI Chat Widget`) — Optional sitewide drawer or contact page Q&A assistant.
-* 🏢 **Company Profile** — `[mhbo_company_info]` (Block: `Company Info`) — Embed property address, phone, and contact details.
-* 🪪 **Hotel Business Card** — `[mhbo_business_card]` (Block: `Business Card`) — Summary card for sidebars and about pages.
+* 📅 **Accommodation Search** — `[mhbo_booking_form]` (Block: `Hotel: Booking Form`) — Full search for main reservations pages and homepages.
+* 🗓️ **Direct Room Availability** — `[mhbo_room_calendar room_id="1"]` (Block: `Hotel: Room Calendar`) — Live availability on individual room or villa pages.
+* 🛏️ **Room Showcase Grid** — `[mhbo_rooms]` (Block: `Hotel: Rooms Grid`) — Responsive catalog grid of rooms, suites, and vacation rentals.
+* 💬 **WhatsApp Inquiries** — `[mhbo_whatsapp]` (Block: `Hotel: Chat on WhatsApp`) — Quick click-to-chat inquiry button with stay context.
+* 💳 **Revolut Pay QR & Link** — `[mhbo_revolut_details]` (Block: `Hotel: Pay via Revolut`) — Direct payment link and QR code.
+* 🏦 **Bank Wire Details** — `[mhbo_banking_details]` (Block: `Hotel: Bank Transfer Details`) — Bank wire instructions (IBAN/BIC) for confirmation pages.
+* 🔑 **Guest Self-Service Portal** — `[mhbo_guest_portal]` (Block: `Hotel: Guest Portal`) — Hub for guests to view, print, or modify reservations.
+* 🤖 **Optional AI Receptionist** — `[mhbo_ai_concierge]` (Block: `Hotel: AI Concierge`) — Optional sitewide drawer or contact page Q&A assistant.
+* 🏢 **Company Profile** — `[mhbo_company_info]` (Block: `Hotel: Company Profile`) — Embed property address, phone, and contact details.
+* 🪪 **Hotel Business Card** — `[mhbo_business_card]` (Block: `Hotel: Business Contact Card`) — Summary card for sidebars and about pages.
 * 🏷️ **Payment Methods** — `[mhbo_payment_methods]` — Display accepted offline payment options.
 
 ---
@@ -89,7 +89,7 @@ Every core feature needed to accept direct bookings and run your property is **1
 * ✔ **Guest Self-Service Portal** — Passwordless lookup, stay countdown, USALI billing ledger, and printable travel vouchers.
 * ✔ **Email Health Inspector** — Live 4-tile diagnostic grid checking SMTP mailer, sender domain, SPF, and DMARC records.
 * ✔ **Front-Desk Manual PMS & Guest CRM** — 2-column reservation workstation, React DataViews guest CRM dossiers, and quick cashiering.
-* ✔ **Optional AI Receptionist** — Built-in assistant with WordPress 7.2 abilities (30 req/hr) plus 8 Gutenberg blocks and 11 shortcodes.
+* ✔ **Optional AI Receptionist** — Built-in assistant with WordPress 7.2 abilities (30 req/hr) plus 10 Gutenberg blocks and 11 shortcodes.
 
 **Added in Modern Hotel Booking Starter:**
 
@@ -157,19 +157,16 @@ Every core feature needed to accept direct bookings and run your property is **1
 * **10 WordPress 7.2 Hospitality Abilities** — Registers 10 schema-validated abilities (availability, rooms, pricing), exposes an MCP server, generates `llms.txt` manifests, and supports voice dictation.
 
 #### 8. 🧩 Native Blocks, Shortcodes & Page Builders
-* **8 Native Gutenberg Blocks** — Search "Hotel" in the Block Inserter: Booking Form, Room Availability Calendar, Company Info, WhatsApp Button, Banking Details, Revolut Pay Details, Business Card, and AI Chat Widget.
-* **11 Universal Shortcodes** — Complete shortcode library covering all booking and property display requirements.
-* **Elementor & Classic Support** — 3 native Elementor widgets and a classic sidebar search widget.
+* **10 Native Gutenberg Blocks** — Search "Hotel" in the Inserter for all 10 blocks listed above.
+* **11 Shortcodes & Builders** — Plus 3 Elementor widgets and a classic sidebar widget.
 
 ---
 
-### Built for Global Hospitality (15 Native Translations)
+### Built for Global Hospitality (16 Languages)
 
-Modern Hotel Booking includes **100% native translations across 15 languages** with compiled `.mo`, `.l10n.php`, and script `.json` catalogs:
+Includes **15 native translations** (`.mo`, `.l10n.php`, `.json`) for Czech, Danish, German, Greek, Spanish, French, Hungarian, Italian, Norwegian, Dutch, Polish, Portuguese (Brazil), Romanian, Russian, Swedish, plus English.
 
-Includes full native translations for Czech, Danish, German, Greek, Spanish, French, Hungarian, Italian, Norwegian, Dutch, Polish, Portuguese (Brazil), Romanian, Russian, Swedish, and English.
-
-Seamlessly integrates with **Polylang**, **WPML**, **qTranslate-XT**, and **Bogo**, plus an in-plugin translation editor under **Settings > Labels** to customize any button, notice, or email string.
+Works with **Polylang**, **WPML**, **qTranslate-XT**, and **Bogo**, plus an in-plugin editor under **Settings > Labels**.
 
 ---
 
@@ -217,8 +214,8 @@ Modern Hotel Booking is self-hosted. By default, **no guest booking data is sent
 The following open-source libraries and self-hosted fonts are bundled locally in the plugin:
 
 * **Flatpickr v4.6.13** — MIT License — [Flatpickr Documentation](https://flatpickr.js.org)
-* **FullCalendar v7.1.5** — MIT License — [FullCalendar Documentation](https://fullcalendar.io)
-* **Chart.js v4.6.1** — MIT License — [Chart.js Documentation](https://www.chartjs.org)
+* **FullCalendar v7.2.0** — MIT License — [FullCalendar Documentation](https://fullcalendar.io)
+* **Chart.js v4.6.3** — MIT License — [Chart.js Documentation](https://www.chartjs.org)
 * **Inter & Outfit Variable Fonts (`assets/fonts/`)** — SIL Open Font License 1.1 (`OFL-1.1`) — Bundled locally with zero external Google Fonts requests.
 
 == Installation ==
@@ -241,70 +238,54 @@ Follow our step-by-step video guide to set up room categories, configure physica
 
 ---
 
-### Complete Setup Guide (From Activation to First Booking)
+### Complete Setup Guide (Go Live in 4 Simple Steps)
 
 After activation, open the new **Hotel Booking** menu in your WordPress admin sidebar.
 
-A built-in **Quick Start & Setup Guide** banner sits at the top of **Hotel Booking > Settings > General** (see Screenshot 14). Its **Live Setup Status** meter turns each item green once it is configured:
+A built-in **Quick Start Guide** sits at the top of **Hotel Booking > Command Center** and **Hotel Booking > Settings > General** (see Screenshot 14). Want to test-drive first? Click **Load Sample Rooms** to add demo rooms in 1 click and clear them anytime with **Remove Sample Rooms**.
 
-* 📋 **Room Types** — Shows how many room types are active.
-* 🛏️ **Physical Rooms** — Shows how many bookable rooms or units exist.
-* 🏢 **Business Info** — Shows your property name once saved.
-* 🚀 **Booking Page** — Confirms your public booking page is linked.
+Its live **Setup Progress** bar tracks all 4 essentials:
 
-Follow these 7 steps to take your first booking:
+* 📋 **Room Types** — Your room categories and nightly rates.
+* 🛏️ **Rooms** — Your bookable rooms, suites or units.
+* 🏢 **Property Details** — Your hotel name and contact details.
+* 🚀 **Booking Page** — Confirms your public "Book Now" page is live and linked.
+
+Follow these 4 quick steps to start taking direct bookings:
 
 #### Step 1: Create Your Room Types
 
-* Go to **Hotel Booking > Room Types** and click **Add New**.
-* Create your accommodation categories (e.g., *Deluxe Suite*, *Standard Double*, *Ocean Villa*).
-* Set base nightly price, standard and maximum adults, extra guest charges, beds, photos, and amenities.
-* *Always create Room Types first — physical rooms belong to them.*
+* Go to **Hotel Booking > Room Types**.
+* Add each room category you rent (like *Standard Double*, *Deluxe Suite* or *Ocean Villa*) with its **Room Name**, **Nightly Base Rate**, **Adult Capacity**, photo and amenities.
+* **Time-Saver:** Use **Quick-Create Physical Rooms (Optional)** right inside the form to generate numbered rooms (`101`, `102`, `103`) automatically in one save.
 
-#### Step 2: Add Your Physical Rooms
+#### Step 2: Add Your Rooms
 
-* Go to **Hotel Booking > Rooms** and click **Add Physical Room**.
-* Add each unit or key (e.g., *Room 101*, *Villa 4*) and link it to its Room Type.
-* Each room receives a unique numeric **Room ID** (`#1`, `#2`, etc.).
-* **Tip:** Expand **Your Configured Rooms** in **Settings > General** for 1-click copy buttons for every room's calendar shortcode and block.
+* Go to **Hotel Booking > Rooms** to review or add individual rooms (like *Room 101* or *Cabin A*) under their Room Type.
+* Leave **Override Daily Rate** blank so each room inherits its Room Type's nightly rate automatically.
 
-#### Step 3: Set Stay Times & Timezone
+#### Step 3: Add Property Details & Timezone
 
-* Open **Hotel Booking > Settings > General (Card 1)**.
-* Select your **Hotel Operational Timezone** — all dates, rates, and reminders use it.
-* Enter your **Check-in Time** (e.g., 14:00) and **Check-out Time** (e.g., 11:00).
-* Optionally set property-wide minimum and maximum stay rules.
+* Open **Hotel Booking > Settings > Business Info** and save your property name, email, phone and address for guest confirmations.
+* Open **Hotel Booking > Settings > General** to verify your **Hotel Operational Timezone**, **Check-in Time** (e.g. 14:00) and **Check-out Time** (e.g. 11:00).
 
-#### Step 4: Add Business Details & Payment Options
+#### Step 4: Publish Your Booking Page (1 Click)
 
-* Open **Hotel Booking > Settings > Business Info**.
-* Enter your property name, address, email, phone, and optional Google Maps Place ID.
-* Enable the payment methods you want to offer:
-    * **Pay on Arrival** — Cash or card terminal at your front desk.
-    * **Bank Wire Transfer** — Account holder, IBAN, and BIC/SWIFT with 1-click copy buttons at checkout and in emails.
-    * **Revolut Pay** — Your payment link or QR code.
-    * **WhatsApp Reservations** — Instant click-to-chat booking requests.
+* In **Hotel Booking > Settings > General**, click **Create Booking Page** inside the Quick Start Guide (or under **Booking Page & Checkout Flow**). This creates a "Book Now" page and links it automatically.
+* Choose how guests check out under **Booking Page & Checkout Flow**:
+    * **Slide-in Booking Drawer (Recommended)** — Checkout opens on the current screen with no page reload.
+    * **Dedicated Booking Page** — Guests jump straight to your Main Booking Page with dates pre-filled.
+* Prefer building pages manually? In the Block Editor, click **+** and search **"Hotel"** to insert **Hotel: Booking Form**, **Hotel: Rooms Grid**, **Hotel: Room Calendar** (with a live Room Selector dropdown) or **Hotel: Guest Portal** — or paste `[mhbo_booking_form]`, `[mhbo_rooms]`, `[mhbo_room_calendar room_id="1"]` or `[mhbo_guest_portal]` into any page builder.
 
-#### Step 5: Choose Your Booking Flow & Publish Pages
+#### Optional Extras (Set Up Anytime)
 
-* Open **Hotel Booking > Settings > General (Card 4)** and pick a booking flow:
-    * **Slide-Out Drawer (Recommended)** — Guests book on the current page without navigating away.
-    * **Booking Page Redirect** — Guests go to your reservations page with dates pre-filled.
-* **Blocks:** In the block editor, search **"Hotel"** and insert **Booking Form** or **Room Availability Calendar**.
-* **Shortcodes:** Add `[mhbo_booking_form]` to your main booking page, or `[mhbo_room_calendar room_id="1"]` to a single room page.
-* **Guest Portal:** Create a "Manage Reservation" page with `[mhbo_guest_portal]` and select it in **Settings > General (Card 9)**.
+You can take your first booking right after Step 4. Whenever you're ready, explore these optional tools:
 
-#### Step 6: Test Email Delivery
-
-* Go to **Hotel Booking > Settings > Emails**.
-* Check the 4-tile **Email Delivery Health Inspector** (mail transport, sender domain, SPF, and DMARC).
-* Click **Send Test Email** to confirm confirmation emails reach your inbox before launch.
-
-#### Step 7: Take a Test Booking
-
-* Go to **Bookings > Add New Booking** to try the front-desk workstation with live price breakdowns and 1-click tender buttons (**Pay in Full**, **Deposit Only**, **Pay on Arrival**).
-* Monitor occupancy, arrivals, and departures in **Hotel Booking > Command Center**.
-* **Lean Mode:** Dismiss the setup banner once you are done. Reopen it anytime with the **✨ Property Setup & Shortcode Guide** button at the top of Settings.
+* **"Our Rooms" Photo Grid:** Click **+ Create "Our Rooms" Page** in the Quick Start Guide footer to publish a showcase gallery of all room types in 1 click.
+* **Payments:** Free works out of the box with **Pay on Arrival**, **Bank Wire Transfer**, **Revolut Pay** and **WhatsApp Reservations**. In **Starter & Pro**, turn on **Stripe**, **PayPal** or **Braintree** under **Hotel Booking > Settings > Payments** *(online gateways start OFF until you enter your API keys)*.
+* **Guest Self-Service Portal:** Click **Create Portal Page** under **Settings > General > Guest Self-Service Portal** so guests can view their itinerary, Wi-Fi info and change requests.
+* **Email Check & Walk-in Bookings:** Click **Send Test Email** under **Settings > Emails** to verify delivery, or record phone/walk-in stays under **Bookings > Add New Booking**.
+* **Hide When Done:** Click **Hide Guide** once you're set up (saved per user account) and reopen it anytime with **Show Setup Guide**.
 
 == Frequently Asked Questions ==
 
@@ -323,7 +304,7 @@ Yes. The Free edition on WordPress.org is a complete, working reservation system
 * Guest CRM Directory with React DataViews and slide-out profile dossiers
 * 2-column front-desk manual reservation workstation with repeat guest auto-fill
 * Live Email Delivery Health Inspector (SMTP, SPF, DMARC) with 14 notification templates
-* 8 native Gutenberg blocks, 11 universal shortcodes, and 3 Elementor widgets
+* 10 native Gutenberg blocks, 11 universal shortcodes, and 3 Elementor widgets
 * AI Concierge Core with 10 WordPress 7.2 abilities and MCP server
 
 **Starter Edition (Commercial Entry):**
@@ -369,7 +350,7 @@ The AI Concierge is completely optional and can be turned on or off anytime. In 
 
 = Does this plugin work with block themes, Elementor, and multilingual plugins? =
 
-Yes. Search "Hotel" in the WordPress Block Inserter to use any of the **8 native Gutenberg blocks**, or use the **3 native Elementor widgets** and **11 universal shortcodes** across block themes, classic themes, Bricks, Divi, and Beaver Builder. For multilingual properties, the plugin includes native compatibility with **Polylang, WPML, qTranslate-XT, and Bogo**, along with a built-in translation table for room names and email notifications.
+Yes. Search "Hotel" in the WordPress Block Inserter to use any of the **10 native Gutenberg blocks**, or use the **3 native Elementor widgets** and **11 universal shortcodes** across block themes, classic themes, Bricks, Divi, and Beaver Builder. For multilingual properties, the plugin includes native compatibility with **Polylang, WPML, qTranslate-XT, and Bogo**, including WPML String Packages for room types, automatic hiding of conflicting inline language tabs when WPML is active, and automatic preservation of booking search parameters across WPML language switchers (for custom switchers or strict page caching, you can also list `check_in, check_out, guests, children, room_id, type_id, mhbo_auto_search, mhbo_auto_book, mhbo_nonce` under **WPML → Languages → Preserve URL arguments**).
 
 = How does the plugin handle GDPR and guest data privacy? =
 
@@ -388,11 +369,19 @@ All booking and guest data is stored locally in your WordPress database. The plu
 9. **Granular Hospitality Staff Roles & Permission Boundaries** — Built-in operational roles (Hotel Manager, Front Desk Staff, Housekeeping Staff) with a dedicated capability boundary overview.
 10. **Accommodation Showcase & Responsive Room Rates Grid** — Responsive 3-column guest room showcase (`[mhbo_rooms]`) with amenity badges, guest capacity tags, photo galleries, and nightly rates.
 11. **Commission-Free Direct & Offline Payment Gateways** — Turnkey payment configuration showing Direct Bank Wire Transfer settings (IBAN, BIC/SWIFT, Account Holder) alongside Revolut Pay QR and WhatsApp options.
-12. **Native Gutenberg Blocks & Block Themes Integration** — WordPress Block Inserter searched for "Hotel", displaying all 8 native Modern Hotel Booking blocks ready to add to any page.
+12. **Native Gutenberg Blocks & Block Themes Integration** — WordPress Block Inserter searched for "Hotel", displaying all 10 native Modern Hotel Booking blocks ready to add to any page.
 13. **Automated Transactional Email Templates Catalog & BCC Audit Trail** — 14 transactional email templates with automatic deduplicated admin BCC audit archiving and full HTML customization.
-14. **Quick Start Setup Guide & Live Setup Status Meter** — Onboarding banner at the top of Settings > General tracking Room Types, Physical Rooms, Business Info, and Booking Page readiness, with a 4-step action grid.
+14. **4-Step Quick Start Guide & Live Setup Progress** — Guided onboarding banner at the top of Settings > General tracking Room Types, Rooms, Property Details and your 1-click Booking Page, with optional extras tucked cleanly underneath.
 
 == Changelog ==
+
+= 3.0.7 =
+* **Fix**: Replaced the invalid `[hotel_booking]` shortcode reference in the Booking Page setting description with `[mhbo_booking_form]` and the `"Hotel: Booking Form"` block, and updated legacy `[modern_hotel_booking]` setup guidance.
+* **Improved**: Overhauled the **Settings > General** Quick Start & Setup Guide banner, Live Setup Status meter (verifying actual shortcode/block detection on the selected Booking Page), Booking Flow first-time helpers (`Create Booking Page`, `Edit Page`, and `View Page` links), and 4-card Shortcode Setup Guide (adding `[mhbo_rooms]` and exact Block Editor search titles `"Hotel: Booking Form"` and `"Hotel: Room Calendar"`).
+* **Blocks**: Added `"Hotel: Rooms Grid"` and `"Hotel: Guest Portal"` `apiVersion: 3` Gutenberg blocks (10 native blocks total) and live room-selector dropdowns on `"Hotel: Booking Form"` and `"Hotel: Room Calendar"`.
+* **Updated**: Upgraded bundled FullCalendar scheduling engine to `v7.2.0` (`scopeClass`, `popoverClass`, Classic theme CSS tokens, and explicit day-cell bridge hooks) and bundled Chart.js analytics library to `v4.6.3` (prefixed `mhbo-chartjs` handle, integer count axes, and wrapped pie/doughnut legends).
+* **Accessibility & Quality**: Completed WCAG 2.2 AA `aria-labelledby` coverage across all admin toggle switches, removed duplicate Pro Analytics asset enqueueing, moved inline balance-scheduler JS into `mhbo-admin-bookings.js`, applied Rector PHP 8.x modernization cleanups, and eliminated remaining ESLint i18n warnings.
+* **i18n & Docs**: Achieved 100% translation coverage across all 15 bundled locales (0 missing, 0 Polyglots defects) and aligned block names and vendor versions across `readme.txt` and the User Guide.
 
 = 3.0.6 =
 * **New (Opt-In — Free, Starter & Pro)**: Added optional **Pay-on-Arrival Email Verification (6-Digit OTP)** under **Hotel Booking > Settings > General > Security** (disabled by default) to stop automated spam and fake calendar-blocking reservations before a pending public frontend booking is created.
@@ -423,14 +412,7 @@ All booking and guest data is stored locally in your WordPress database. The plu
 * **Updated**: Upgraded bundled FullCalendar scheduling engine to v7.1.5.
 * **Compatibility**: Restored WordPress core `jquery` script registration while maintaining 100% Zero-jQuery architecture in Modern Hotel Booking.
 
-= 3.0.2 =
-* **Improved**: WordPress.org catalog documentation and parser compliance optimizations.
-* **Improved**: Embedded tutorial and getting started video walkthrough references.
-
 == Upgrade Notice ==
 
-= 3.0.6 =
-Optional Pay-on-Arrival Email Verification (6-digit OTP) anti-spam protection for Free, Starter, and Pro (disabled by default — enable anytime under Settings > General > Security).
-
-= 3.0.5 =
-WordPress 7.2 & PHP 8.6 readiness release: full Abilities API & MCP schema hardening, native WP 7.2 inline SVG admin menu icon with WP 6.6–7.1 fallback, and Free/Starter daily cron fix.
+= 3.0.7 =
+Improves onboarding and booking page setup, adds Rooms Grid and Guest Portal blocks (10 total), fixes nested Guest Portal print itinerary layout, upgrades FullCalendar 7.2.0 and Chart.js 4.6.3 and completes WCAG 2.2 AA and 15-locale i18n parity.

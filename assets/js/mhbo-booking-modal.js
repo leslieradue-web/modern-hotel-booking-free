@@ -24,6 +24,8 @@
 	let _isOpen = false;
 	let _previousFocus = null;
 	let _activeAbortController = null;
+	let _closeTimer = null;
+	let _closeCleanup = null;
 
 	/* ── Build DOM (once) ───────────────────────────────────── */
 	function build() {
@@ -119,6 +121,14 @@
 	/* ── Open ────────────────────────────────────────────────── */
 	function open( title ) {
 		build();
+		if ( _closeTimer ) {
+			clearTimeout( _closeTimer );
+			_closeTimer = null;
+		}
+		if ( _closeCleanup ) {
+			overlay.removeEventListener( 'transitionend', _closeCleanup );
+			_closeCleanup = null;
+		}
 		if ( _isOpen ) {
 			return;
 		}
@@ -173,11 +183,18 @@
 
 		let cleaned = false;
 		const cleanup = () => {
-			if ( cleaned ) {
+			if ( cleaned || _isOpen ) {
 				return;
 			}
 			cleaned = true;
-			overlay.removeEventListener( 'transitionend', cleanup );
+			if ( _closeTimer ) {
+				clearTimeout( _closeTimer );
+				_closeTimer = null;
+			}
+			if ( _closeCleanup ) {
+				overlay.removeEventListener( 'transitionend', _closeCleanup );
+				_closeCleanup = null;
+			}
 			body.innerHTML = '';
 			if ( _previousFocus && _previousFocus.focus ) {
 				_previousFocus.focus();
@@ -185,8 +202,9 @@
 			document.dispatchEvent( new CustomEvent( 'mhboModalClosed' ) );
 		};
 
+		_closeCleanup = cleanup;
 		overlay.addEventListener( 'transitionend', cleanup, { once: true } );
-		setTimeout( cleanup, 350 );
+		_closeTimer = setTimeout( cleanup, 350 );
 	}
 
 	/* ── setLoading ──────────────────────────────────────────── */
@@ -320,9 +338,11 @@
 				: null;
 		const reqController = _activeAbortController;
 
+		const bookingFormBase =
+			restBase.replace( /\/$/, '' ) + '/modal/booking-form';
 		_fetchModalEndpoint(
-			restBase.replace( /\/$/, '' ) +
-				'/modal/booking-form?' +
+			bookingFormBase +
+				( bookingFormBase.includes( '?' ) ? '&' : '?' ) +
 				params.toString(),
 			restBase,
 			reqController ? reqController.signal : undefined
@@ -462,9 +482,11 @@
 				: null;
 		const reqController = _activeAbortController;
 
+		const confirmBase =
+			restBase.replace( /\/$/, '' ) + '/modal/confirmation';
 		_fetchModalEndpoint(
-			restBase.replace( /\/$/, '' ) +
-				'/modal/confirmation?' +
+			confirmBase +
+				( confirmBase.includes( '?' ) ? '&' : '?' ) +
 				params.toString(),
 			restBase,
 			reqController ? reqController.signal : undefined

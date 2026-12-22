@@ -46,12 +46,10 @@ class ChatSession {
 	private const COOKIE_TTL    = 8 * \HOUR_IN_SECONDS;
 
 	/**
-	 * Request-scoped active session ID so in-process ability calls resolve the
-	 * same session even when sessionStorage is passed via JSON body or on turn 1.
-	 *
-	 * @var string
-	 */
-	private static string $active_session_id = '';
+     * Request-scoped active session ID so in-process ability calls resolve the
+     * same session even when sessionStorage is passed via JSON body or on turn 1.
+     */
+    private static string $active_session_id = '';
 
 	// -------------------------------------------------------------------------
 	// Session ID
@@ -81,7 +79,7 @@ class ChatSession {
 
 		// 2. Check existing HttpOnly cookie first (resists client sessionStorage fixation).
 		$raw      = (string) ( \filter_input( \INPUT_COOKIE, self::COOKIE_NAME, \FILTER_UNSAFE_RAW ) ?? '' );
-		$existing = '' !== $raw ? \sanitize_text_field( \wp_unslash( (string) $raw ) ) : '';
+		$existing = '' !== $raw ? \sanitize_text_field( \wp_unslash( $raw ) ) : '';
 
 		if ( '' !== $existing && \preg_match( '/^[a-f0-9]{64}$/', (string) $existing ) ) {
 			self::$active_session_id = (string) $existing;
@@ -102,12 +100,12 @@ class ChatSession {
 
 		// Generate a cryptographically secure session ID (random_bytes — PHP 7.0+ built-in).
 		$session_id              = \bin2hex( \random_bytes( 32 ) );
-		self::$active_session_id = (string) $session_id;
+		self::$active_session_id = $session_id;
 		\set_transient( 'mhbo_chat_sid_' . self::session_hash( $session_id ), 1, (int) self::COOKIE_TTL );
 
-		self::send_session_cookie( (string) $session_id );
+		self::send_session_cookie( $session_id );
 
-		return (string) $session_id;
+		return $session_id;
 	}
 
 	/**
@@ -118,7 +116,7 @@ class ChatSession {
 	private static function send_session_cookie( string $session_id ): void {
 		if ( ! \headers_sent() ) {
 			\setcookie(
-				(string) self::COOKIE_NAME,
+				self::COOKIE_NAME,
 				$session_id,
 				array(
 					'expires'  => \time() + (int) self::COOKIE_TTL,
@@ -208,12 +206,12 @@ self::$active_session_id = $new_id;
 		$history = \array_values( $history );
 
 		// 1. Strip leading non-'user' messages (orphaned 'tool' or 'assistant' turns where the preceding 'user' was sliced off).
-		while ( ! empty( $history ) && 'user' !== ( $history[0]['role'] ?? '' ) ) {
+		while ( $history !== array() && 'user' !== ( $history[0]['role'] ?? '' ) ) {
 			\array_shift( $history );
 		}
 
 		// 2. Strip trailing unfulfilled assistant messages with tool_calls (no tool response followed).
-		while ( ! empty( $history ) ) {
+		while ( $history !== array() ) {
 			$last = \end( $history );
 			if ( 'assistant' === ( $last['role'] ?? '' ) && ! empty( $last['tool_calls'] ) ) {
 				\array_pop( $history );
@@ -223,7 +221,7 @@ self::$active_session_id = $new_id;
 		}
 
 		// 3. Re-verify leading messages: ensure history still starts with a 'user' turn.
-		while ( ! empty( $history ) && 'user' !== ( $history[0]['role'] ?? '' ) ) {
+		while ( $history !== array() && 'user' !== ( $history[0]['role'] ?? '' ) ) {
 			\array_shift( $history );
 		}
 
@@ -248,16 +246,16 @@ self::$active_session_id = $new_id;
 		}
 
 		$msg = array(
-			'role'    => (string) $role,
-			'content' => (string) $content,
+			'role'    => $role,
+			'content' => $content,
 		);
-		if ( array() !== (array) $meta ) {
-			$msg = \array_merge( $msg, (array) $meta );
+		if ( array() !== $meta ) {
+			$msg = \array_merge( $msg, $meta );
 		}
 		$history[] = $msg;
 
 		// Enforce free-tier limit (keep last N pairs of user+assistant).
-		$limit = (int) self::FREE_MAX_TURN * 2;
+		$limit = self::FREE_MAX_TURN * 2;
 		if ( \count( $history ) > $limit ) {
 			$history = \array_slice( $history, - $limit );
 		}
@@ -394,8 +392,8 @@ self::$active_session_id = $new_id;
 		\set_transient(
 			$key,
 			array(
-				'code'  => (string) $code,
-				'email' => (string) $email,
+				'code'  => $code,
+				'email' => $email,
 			),
 			10 * \MINUTE_IN_SECONDS
 		);
@@ -443,7 +441,7 @@ self::$active_session_id = $new_id;
 			);
 		}
 
-		if ( ! \hash_equals( (string) $stored['code'], (string) $code ) ) {
+		if ( ! \hash_equals( (string) $stored['code'], $code ) ) {
 			$new_sess_attempts  = $attempts + 1;
 			$new_email_attempts = $email_attempts + 1;
 			\set_transient( $fail_key, $new_sess_attempts, 1 * \HOUR_IN_SECONDS );
@@ -490,7 +488,7 @@ self::$active_session_id = $new_id;
 	 */
 	public static function is_email_verified( string $session_id, string $email ): bool {
 		$short_id     = self::session_hash( $session_id );
-		$verified_key = 'mhbo_chat_verified_' . $short_id . '_' . \md5( \strtolower( (string) $email ) );
+		$verified_key = 'mhbo_chat_verified_' . $short_id . '_' . \md5( \strtolower( $email ) );
 		return (bool) \get_transient( $verified_key );
 	}
 

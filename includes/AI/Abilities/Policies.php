@@ -107,14 +107,14 @@ class Policies {
 				$value = class_exists( \MHBO\Api\GuestPortalController::class ) ? \MHBO\Api\GuestPortalController::get_active_cancellation_policy() : '';
 			} else {
 				$raw_value = (string) get_option( $option, '' );
-				$value     = '' !== $raw_value ? (string) ( I18n::decode( $raw_value ) ?? $raw_value ) : '';
+				$value     = '' !== $raw_value ? I18n::decode( $raw_value ) ?? $raw_value : '';
 			}
 			if ( '' === $value ) {
 				$value = match ( (string) $key ) {
 					// translators: %s: check-in time
-					'checkin'      => sprintf( __( 'Check-in is from %s.', 'modern-hotel-booking' ), (string) $checkin_time ),
+					'checkin'      => sprintf( __( 'Check-in is from %s.', 'modern-hotel-booking' ), $checkin_time ),
 					// translators: %s: check-out time
-					'checkout'     => sprintf( __( 'Check-out is by %s.', 'modern-hotel-booking' ), (string) $checkout_time ),
+					'checkout'     => sprintf( __( 'Check-out is by %s.', 'modern-hotel-booking' ), $checkout_time ),
 					'payment'      => self::synthesize_payment_policy(),
 					'cancellation' => self::synthesize_cancellation_policy(),
 					default        => __( 'Please contact the hotel for details.', 'modern-hotel-booking' ),

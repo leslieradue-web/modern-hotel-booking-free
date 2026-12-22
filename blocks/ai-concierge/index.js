@@ -11,7 +11,7 @@
 	const { registerBlockType } = wp.blocks;
 	const { InspectorControls, useBlockProps } = wp.blockEditor;
 	const { PanelBody, SelectControl, TextControl } = wp.components;
-	const { __ } = wp.i18n;
+	const { __, sprintf } = wp.i18n;
 	const el = wp.element.createElement;
 
 	const robotIcon = el(
@@ -151,15 +151,21 @@
 				el(
 					'p',
 					{ className: 'mhbo-ai-concierge-preview__meta' },
-					__( 'Variant', 'modern-hotel-booking' ) +
-						': ' +
-						variant +
-						( variant === 'floating'
-							? ' · ' +
-								__( 'Position', 'modern-hotel-booking' ) +
-								': ' +
+					variant === 'floating'
+						? sprintf(
+								/* translators: 1: widget display variant (floating/inline), 2: corner position */
+								__(
+									'Variant: %1$s · Position: %2$s',
+									'modern-hotel-booking'
+								),
+								variant,
 								position
-							: '' )
+							)
+						: sprintf(
+								/* translators: %s: widget display variant (floating/inline) */
+								__( 'Variant: %s', 'modern-hotel-booking' ),
+								variant
+							)
 				),
 				el(
 					'span',

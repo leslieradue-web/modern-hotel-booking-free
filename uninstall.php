@@ -5,6 +5,8 @@
  * @package Modern_Hotel_Booking
  */
 
+declare(strict_types=1);
+
 // If uninstall not called from WordPress, exit.
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
@@ -33,6 +35,8 @@ $mhbo_cron_hooks = array(
 	'mhbo_send_balance_link',
 	'mhbo_webhook_deliver',
 	'check_updates-modern-hotel-booking',
+	'puc_cron_check_updates-modern-hotel-booking',
+	'puc_cron_check_updates-modern-hotel-booking-starter',
 	
 	'mhbo_generate_hotel_feeds',
 	'mhbo_ai_weekly_deep_sync',
@@ -43,6 +47,7 @@ $mhbo_cron_hooks = array(
 	'mhbo_access_dispatch_checkout_reset',
 	'mhbo_access_retry_provision',
 	'check_updates-modern-hotel-booking-pro',
+	'puc_cron_check_updates-modern-hotel-booking-pro',
 );
 
 $mhbo_clear_crons = static function () use ( $mhbo_cron_hooks ): void {
@@ -61,7 +66,14 @@ $mhbo_clear_crons = static function () use ( $mhbo_cron_hooks ): void {
 					continue;
 				}
 				foreach ( array_keys( $mhbo_cron_entries ) as $mhbo_registered_hook ) {
-					if ( is_string( $mhbo_registered_hook ) && 0 === strpos( $mhbo_registered_hook, 'mhbo_' ) ) {
+					if (
+						is_string( $mhbo_registered_hook )
+						&& (
+							0 === strpos( $mhbo_registered_hook, 'mhbo_' )
+							|| 0 === strpos( $mhbo_registered_hook, 'puc_cron_check_updates-modern-hotel-booking' )
+							|| 0 === strpos( $mhbo_registered_hook, 'check_updates-modern-hotel-booking' )
+						)
+					) {
 						if ( function_exists( 'wp_unschedule_hook' ) ) {
 							wp_unschedule_hook( $mhbo_registered_hook );
 						}
@@ -75,13 +87,19 @@ $mhbo_clear_crons = static function () use ( $mhbo_cron_hooks ): void {
 	if ( function_exists( 'as_unschedule_all_actions' ) ) {
 		\as_unschedule_all_actions( 'mhbo_analytics_nightly_rollup' );
 		\as_unschedule_all_actions( 'mhbo_migrate_guests_batch' );
+		\as_unschedule_all_actions( 'mhbo_migrate_guests_batch', array(), 'mhbo-crm-migration' );
 		\as_unschedule_all_actions( 'mhbo_recalculate_guest_stats' );
 		\as_unschedule_all_actions( 'mhbo_send_balance_link' );
+		\as_unschedule_all_actions( 'mhbo_send_balance_link', array(), 'mhbo_balance' );
 		\as_unschedule_all_actions( 'mhbo_ical_sync_async' );
 		\as_unschedule_all_actions( 'mhbo_access_hourly_sweep' );
+		\as_unschedule_all_actions( 'mhbo_access_hourly_sweep', array(), 'mhbo-access' );
 		\as_unschedule_all_actions( 'mhbo_access_dispatch_pin' );
+		\as_unschedule_all_actions( 'mhbo_access_dispatch_pin', array(), 'mhbo-access' );
 		\as_unschedule_all_actions( 'mhbo_access_dispatch_checkout_reset' );
+		\as_unschedule_all_actions( 'mhbo_access_dispatch_checkout_reset', array(), 'mhbo-access' );
 		\as_unschedule_all_actions( 'mhbo_access_retry_provision' );
+		\as_unschedule_all_actions( 'mhbo_access_retry_provision', array(), 'mhbo-access' );
 	}
 };
 
@@ -162,6 +180,7 @@ $mhbo_purge_single_blog = static function () use ( $wpdb, $mhbo_clear_crons ): v
 	// Delete widget settings, PUC external update state, and stale rewrite rules
 	delete_option( 'widget_mhbo_booking_widget' );
 	delete_option( 'external_updates-modern-hotel-booking' );
+	delete_option( 'external_updates-modern-hotel-booking-starter' );
 	delete_option( 'external_updates-modern-hotel-booking-pro' );
 	delete_option( 'rewrite_rules' );
 
@@ -247,27 +266,35 @@ $mhbo_purge_single_blog = static function () use ( $wpdb, $mhbo_clear_crons ): v
 		}
 	}
 
-	// Remove marketing email template posts if any exist
-	if ( function_exists( 'get_posts' ) && function_exists( 'wp_delete_post' ) ) {
-		do {
-			// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.get_posts_get_posts -- suppress_filters is false, bounded batch for uninstall cleanup.
-			$mhbo_tpl_posts = get_posts(
-				array(
-					'post_type'        => 'mhbo_email_template',
-					'posts_per_page'   => 100,
-					'post_status'      => 'any',
-					'fields'           => 'ids',
-					'suppress_filters' => false,
+	// Remove marketing email template posts across all statuses and languages (even if CPT is unregistered).
+	if ( function_exists( 'wp_delete_post' ) && ! empty( $wpdb->posts ) ) {
+		$mhbo_max_tpl_batches = 50;
+		$mhbo_tpl_prev_sig    = '';
+		for ( $mhbo_tpl_batch = 0; $mhbo_tpl_batch < $mhbo_max_tpl_batches; $mhbo_tpl_batch++ ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded uninstall cleanup across all post statuses and languages.
+			$mhbo_tpl_posts = $wpdb->get_col(
+				(string) $wpdb->prepare(
+					'SELECT ID FROM %i WHERE post_type = %s LIMIT 100',
+					$wpdb->posts,
+					'mhbo_email_template'
 				)
 			);
 			if ( ! is_array( $mhbo_tpl_posts ) || array() === $mhbo_tpl_posts ) {
 				break;
 			}
-			$mhbo_batch_count = count( $mhbo_tpl_posts );
+			$mhbo_tpl_sig = implode( ',', array_map( 'strval', $mhbo_tpl_posts ) );
+			if ( $mhbo_tpl_sig === $mhbo_tpl_prev_sig ) {
+				break;
+			}
+			$mhbo_tpl_prev_sig = $mhbo_tpl_sig;
+			$mhbo_batch_count  = count( $mhbo_tpl_posts );
 			foreach ( $mhbo_tpl_posts as $mhbo_tpl_id ) {
 				wp_delete_post( (int) $mhbo_tpl_id, true );
 			}
-		} while ( 100 === $mhbo_batch_count );
+			if ( $mhbo_batch_count < 100 ) {
+				break;
+			}
+		}
 	}
 
 	// Flush persistent object cache groups and options cache so subsequent fresh installs start clean
@@ -275,7 +302,11 @@ $mhbo_purge_single_blog = static function () use ( $wpdb, $mhbo_clear_crons ): v
 		wp_cache_delete( 'alloptions', 'options' );
 		wp_cache_delete( 'notoptions', 'options' );
 	}
-	if ( function_exists( 'wp_cache_flush_group' ) ) {
+	if (
+		function_exists( 'wp_cache_flush_group' )
+		&& function_exists( 'wp_cache_supports' )
+		&& wp_cache_supports( 'flush_group' )
+	) {
 		foreach ( array( 'mhbo_cache', 'mhbo', 'mhbo_bookings', 'mhbo_rooms', 'mhbo_guests', 'mhbo_privacy', 'mhbo_coupons' ) as $mhbo_cache_group ) {
 			wp_cache_flush_group( $mhbo_cache_group );
 		}
@@ -303,12 +334,13 @@ if ( function_exists( 'is_multisite' ) && is_multisite() ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Multisite network metadata cleanup with esc_like().
 		$wpdb->query(
 			(string) $wpdb->prepare(
-				'DELETE FROM %i WHERE meta_key LIKE %s OR meta_key LIKE %s OR meta_key LIKE %s OR meta_key IN (%s, %s)',
+				'DELETE FROM %i WHERE meta_key LIKE %s OR meta_key LIKE %s OR meta_key LIKE %s OR meta_key IN (%s, %s, %s)',
 				$wpdb->sitemeta,
 				$wpdb->esc_like( 'mhbo_' ) . '%',
 				$wpdb->esc_like( '_site_transient_mhbo_' ) . '%',
 				$wpdb->esc_like( '_site_transient_timeout_mhbo_' ) . '%',
 				'external_updates-modern-hotel-booking',
+				'external_updates-modern-hotel-booking-starter',
 				'external_updates-modern-hotel-booking-pro'
 			)
 		);
@@ -342,24 +374,25 @@ if ( WP_Filesystem() ) {
 			if ( $wp_filesystem->exists( $mhbo_llm_path ) ) {
 				$mhbo_llm_content = $wp_filesystem->get_contents( $mhbo_llm_path );
 				if ( false !== $mhbo_llm_content ) {
-					$mhbo_start      = false;
-					$mhbo_end        = false;
-					$mhbo_end_marker = '';
+					$mhbo_updated = $mhbo_llm_content;
+					$mhbo_changed = false;
 					foreach ( array(
 						'<!-- MHBO:START -->'              => '<!-- MHBO:END -->',
 						'<!-- MHBO_AI_DISCOVERY_START -->' => '<!-- MHBO_AI_DISCOVERY_END -->',
 					) as $mhbo_m_start => $mhbo_m_end ) {
-						$mhbo_s = strpos( $mhbo_llm_content, $mhbo_m_start );
-						$mhbo_e = false !== $mhbo_s ? strpos( $mhbo_llm_content, $mhbo_m_end, $mhbo_s ) : false;
-						if ( false !== $mhbo_s && false !== $mhbo_e && $mhbo_e > $mhbo_s ) {
-							$mhbo_start      = $mhbo_s;
-							$mhbo_end        = $mhbo_e;
-							$mhbo_end_marker = $mhbo_m_end;
-							break;
+						$mhbo_s = strpos( $mhbo_updated, $mhbo_m_start );
+						while ( false !== $mhbo_s ) {
+							$mhbo_e = strpos( $mhbo_updated, $mhbo_m_end, $mhbo_s );
+							if ( false === $mhbo_e || $mhbo_e <= $mhbo_s ) {
+								break;
+							}
+							$mhbo_updated = substr( $mhbo_updated, 0, $mhbo_s ) . substr( $mhbo_updated, $mhbo_e + strlen( $mhbo_m_end ) );
+							$mhbo_changed = true;
+							$mhbo_s       = strpos( $mhbo_updated, $mhbo_m_start );
 						}
 					}
-					if ( false !== $mhbo_start && false !== $mhbo_end && $mhbo_end > $mhbo_start ) {
-						$mhbo_rem = trim( substr( $mhbo_llm_content, 0, $mhbo_start ) . substr( $mhbo_llm_content, $mhbo_end + strlen( $mhbo_end_marker ) ) );
+					if ( $mhbo_changed ) {
+						$mhbo_rem = trim( $mhbo_updated );
 						if ( '' === $mhbo_rem ) {
 							$wp_filesystem->delete( $mhbo_llm_path );
 						} else {

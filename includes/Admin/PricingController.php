@@ -79,7 +79,7 @@ class PricingController {
 			if ( 'fixed' === $modifier_type ) {
 				try {
 					$amount_to_save = Money::fromDecimal( $price_modifier_input, $currency )->toDecimal();
-				} catch ( \Throwable $e ) {
+				} catch ( \Throwable ) {
 					$amount_to_save = '0.00';
 				}
 			} else {

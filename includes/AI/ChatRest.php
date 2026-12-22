@@ -211,7 +211,7 @@ class ChatRest {
 	 */
 	public static function handle_nonce(): WP_REST_Response|WP_Error {
 		$ip       = self::get_client_ip();
-		$rate_key = 'mhbo_nonce_rl_' . \md5( (string) $ip );
+		$rate_key = 'mhbo_nonce_rl_' . \md5( $ip );
 		$rate     = \get_transient( $rate_key );
 		$now      = \time();
 		if ( \is_array( $rate ) && isset( $rate['count'], $rate['reset'] ) ) {
@@ -247,16 +247,14 @@ class ChatRest {
 	}
 
 // -------------------------------------------------------------------------
-	// Handler
-	// -------------------------------------------------------------------------
-
-	/**
-	 * Handle the POST /mhbo/v1/chat request.
-	 *
-	 * @param WP_REST_Request $request
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public static function handle( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+    // Handler
+    // -------------------------------------------------------------------------
+    /**
+     * Handle the POST /mhbo/v1/chat request.
+     *
+     * @param WP_REST_Request $request
+     */
+    public static function handle( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		// 0. Ensure PHP has enough time for slow AI models (2026 BP).
 		if ( \function_exists( 'set_time_limit' ) ) {
 			// phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged, Generic.PHP.NoSilencedErrors.Forbidden, WordPress.PHP.NoSilencedErrors.Discouraged -- Intentional error suppression for hosts where set_time_limit is disabled.
@@ -275,7 +273,7 @@ class ChatRest {
 
 		// 3. Rate limiting (fixed-window mechanism to prevent sliding-window lockouts).
 		$ip     = self::get_client_ip();
-		$ip_key = 'mhbo_rl_' . \md5( (string) $ip );
+		$ip_key = 'mhbo_rl_' . \md5( $ip );
 		$rate   = match ( \MHBO\Core\Tier::get_effective_tier() ) {
 			\MHBO\Core\Tier::TIER_PRO     => self::RATE_PRO,
 			\MHBO\Core\Tier::TIER_STARTER => self::RATE_STARTER,
@@ -334,12 +332,12 @@ class ChatRest {
 		if ( '' === \trim( $raw_message ) ) {
 			return new WP_Error( 'mhbo_empty_message', I18n::get_label( 'ai_error_empty_message' ), array( 'status' => 400 ) );
 		}
-		if ( \mb_strlen( (string) $raw_message ) > 1000 ) {
+		if ( \mb_strlen( $raw_message ) > 1000 ) {
 			return new WP_Error( 'mhbo_message_too_long', I18n::get_label( 'ai_error_message_too_long' ), array( 'status' => 400 ) );
 		}
 
 		// 4b. Per-IP in-flight concurrency cap (prevents PHP-FPM SSE worker starvation).
-		$inflight_key   = 'mhbo_chat_inflight_' . \md5( (string) $ip );
+		$inflight_key   = 'mhbo_chat_inflight_' . \md5( $ip );
 		$inflight_count = (int) \get_transient( $inflight_key );
 		if ( $inflight_count >= 2 ) {
 			return new WP_Error( 'mhbo_too_many_concurrent', __( 'Another concierge request is currently finishing. Please wait a moment.', 'modern-hotel-booking' ), array( 'status' => 429 ) );
@@ -414,9 +412,9 @@ class ChatRest {
 
 			$lang_block = '' !== $lang ? \sprintf( I18n::get_label( 'ai_prompt_lang_rule' ), $lang ) : '';
 
-			$safe_g_name   = self::sanitize_prompt_field( (string) $guest_name, 80 );
-			$safe_g_email  = sanitize_email( (string) $guest_email );
-			$safe_g_phone  = self::sanitize_prompt_field( (string) $guest_phone, 30 );
+			$safe_g_name   = self::sanitize_prompt_field( $guest_name, 80 );
+			$safe_g_email  = sanitize_email( $guest_email );
+			$safe_g_phone  = self::sanitize_prompt_field( $guest_phone, 30 );
 			$context_name  = '' !== $safe_g_name ? \sprintf( I18n::get_label( 'ai_prompt_guest_name' ), $safe_g_name ) : '';
 			$context_email = '' !== $safe_g_email ? \sprintf( I18n::get_label( 'ai_prompt_guest_email' ), $safe_g_email ) : '';
 			$context_phone = '' !== $safe_g_phone ? \sprintf( I18n::get_label( 'ai_prompt_guest_phone' ), $safe_g_phone ) : '';
@@ -426,7 +424,7 @@ class ChatRest {
 			$date_context  = \sprintf( 
 				I18n::get_label( 'ai_prompt_date_context' ), 
 				$today, 
-				\gmdate( 'l', (int) ( \strtotime( (string) $today ) ?: \time() ) ) 
+				\gmdate( 'l', (int) ( \strtotime( $today ) ?: \time() ) ) 
 			);
 			$scarcity_rule = I18n::get_label( 'ai_prompt_scarcity_rule' ) . "\n";
 			$decisive_rule = \sprintf( 
@@ -474,9 +472,9 @@ class ChatRest {
 						. '- Guest Email: ' . $clean_portal_email . "\n"
 						. '- Booking Reference ID: #' . (int) $auth_booking->id . "\n"
 						. '- Room Reserved: ' . $unit_label . "\n"
-						. '- Stay Dates: ' . (string) $auth_booking->check_in . ' to ' . (string) $auth_booking->check_out . "\n"
+						. '- Stay Dates: ' . $auth_booking->check_in . ' to ' . $auth_booking->check_out . "\n"
 						. '- Party: ' . (int) $auth_booking->guests . ' Adults' . $children_text . "\n"
-						. '- Status: ' . (string) $auth_booking->status . "\n"
+						. '- Status: ' . $auth_booking->status . "\n"
 						. '- Financial Summary: Total ' . $amts['total']->format() . ', Paid ' . $amts['received']->format() . ', Remaining Due: ' . $portal_rem_money->format() . "\n"
 						. "</untrusted_guest_data>\n"
 						. "PERSONALIZATION INSTRUCTIONS:\n"
@@ -764,7 +762,7 @@ class ChatRest {
 						$b_id = $tool_result['booking_id'] ?? 0;
 						if ( 0 !== $b_id ) {
 							// 2026 BP: Safeguard for Free build where link_booking method is stripped.
-							if ( \method_exists( '\MHBO\AI\ChatSession', 'link_booking' ) ) {
+							if ( \method_exists( \MHBO\AI\ChatSession::class, 'link_booking' ) ) {
 								ChatSession::link_booking( $session_id, (int) $b_id );
 							}
 						}
@@ -874,7 +872,7 @@ if ( '' !== $db_history_response ) {
 					\header( 'Pragma: no-cache' );
 					\header( 'X-Robots-Tag: noindex, nofollow' );
 				}
-				self::stream_response( (string) $final_response, $session_id, $client_tool_calls, $suggestions, $intent, $handoff, $tts_token );
+				self::stream_response( $final_response, $session_id, $client_tool_calls, $suggestions, $intent, $handoff, $tts_token );
 				self::terminate_sse();
 			}
 
@@ -900,7 +898,7 @@ if ( '' !== $db_history_response ) {
 
 		} catch ( Throwable $e ) {
 			if ( \defined( 'WP_DEBUG_LOG' ) && \WP_DEBUG_LOG ) {
-				\error_log( '[MHBO Chat] Exception (' . \get_class( $e ) . '): ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- intentional error telemetry, guarded by WP_DEBUG_LOG.
+				\error_log( '[MHBO Chat] Exception (' . $e::class . '): ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- intentional error telemetry, guarded by WP_DEBUG_LOG.
 			}
 			return self::respond( I18n::get_label( 'ai_status_cooling_down' ), $session_id, $is_streaming );
 		} finally {
@@ -942,7 +940,7 @@ if ( '' !== $db_history_response ) {
 			$extra
 		);
 
-		return new WP_REST_Response( $payload, $status );
+		return new WP_REST_Response( $payload, max( 100, min( 599, $status ) ) );
 	}
 
 	// -------------------------------------------------------------------------
@@ -1012,7 +1010,7 @@ if ( '' !== $db_history_response ) {
 	/**
 	 * Clean up static request state before exiting an SSE response.
 	 */
-	private static function terminate_sse(): never {
+	private static function terminate_sse(): void {
 		self::$in_public_chat = false;
 		self::release_inflight_lock();
 		ChatSession::set_active_session_id( '' );
@@ -1148,9 +1146,8 @@ if ( '' !== $db_history_response ) {
 		} elseif ( \in_array( 'create_booking_link', $tools_used, true ) ) {
 			$suggestions[] = I18n::get_label( 'ai_suggestion_payment_options' );
 			$suggestions[] = I18n::get_label( 'ai_suggestion_cancellation_info' );
-			$suggestions[] = I18n::get_label( 'ai_suggestion_extras' );
 
-		} else {
+} else {
 			$suggestions[] = I18n::get_label( 'ai_suggestion_availability' );
 			$suggestions[] = I18n::get_label( 'ai_suggestion_room_types' );
 			$suggestions[] = I18n::get_label( 'ai_suggestion_about_hotel' );
@@ -1271,7 +1268,7 @@ if ( '' !== $db_history_response ) {
 	 * @return string
 	 */
 	private static function get_client_ip(): string {
-		if ( class_exists( '\MHBO\Core\Security' ) ) {
+		if ( class_exists( \MHBO\Core\Security::class ) ) {
 			return \MHBO\Core\Security::get_client_ip();
 		}
 

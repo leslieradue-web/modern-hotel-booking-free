@@ -31,7 +31,7 @@ class Settings {
     public function enqueue_scripts( mixed $hook = '' ): void {
         $hook = is_string( $hook ) ? $hook : '';
         // Only load on settings and pro pages
-        if (false === strpos($hook, 'mhbo-settings') && false === strpos($hook, 'mhbo-pro')) {
+        if ( ! str_contains($hook, 'mhbo-settings') && ! str_contains($hook, 'mhbo-pro')) {
             return;
         }
 
@@ -44,7 +44,7 @@ class Settings {
         );
 
         // Get active languages for custom fields
-        $langs = I18n::get_available_languages();
+        $langs = I18n::is_wpml_active() ? array( I18n::get_default_language() ) : I18n::get_available_languages();
         $lang_labels = array();
         foreach ($langs as $lang) {
             $lang_labels[ $lang ] = $lang;
@@ -86,6 +86,9 @@ class Settings {
         register_setting('mhbo_settings_group', 'mhbo_force_frontend_locale', array('type' => 'string', 'sanitize_callback' => array($this, 'sanitize_forced_locale'), 'default' => ''));
         register_setting('mhbo_settings_group', 'mhbo_notification_email', array('default' => get_option('admin_email'), 'sanitize_callback' => array($this, 'sanitize_notification_email')));
         register_setting('mhbo_settings_group', 'mhbo_additional_notification_email', array('default' => '', 'sanitize_callback' => array($this, 'sanitize_additional_notification_emails')));
+        foreach (array('mhbo_email_send_on_confirmed', 'mhbo_email_send_on_payment_collected', 'mhbo_email_send_on_pending') as $mhbo_email_opt) {
+            register_setting('mhbo_settings_group', $mhbo_email_opt, array('type' => 'integer', 'default' => 1, 'sanitize_callback' => 'absint'));
+        }
         register_setting('mhbo_settings_group', 'mhbo_modal_enabled', array('default' => 1, 'sanitize_callback' => 'absint'));
         
         // Global Stay Limits
@@ -126,11 +129,12 @@ class Settings {
 
         // Booking Page Settings
         register_setting('mhbo_settings_group', 'mhbo_booking_page', array('type' => 'integer', 'sanitize_callback' => 'absint', 'default' => 0));
+        register_setting('mhbo_settings_group', 'mhbo_rooms_page', array('type' => 'integer', 'sanitize_callback' => 'absint', 'default' => 0));
         register_setting('mhbo_settings_group', 'mhbo_booking_page_url', array('type' => 'string', 'sanitize_callback' => 'esc_url_raw', 'default' => ''));
 
 // Uninstall Settings
         register_setting('mhbo_settings_group', 'mhbo_save_data_on_uninstall', array('default' => 1, 'sanitize_callback' => 'absint'));
-        
+
         // Guest CRM Settings (v2.6.0) - Disabled by default
         register_setting('mhbo_settings_group', 'mhbo_guest_crm_enabled', array('type' => 'integer', 'default' => 0, 'sanitize_callback' => 'absint'));
 
@@ -225,7 +229,6 @@ class Settings {
     /**
      * Sanitize custom fields array.
      *
-     * @param mixed $fields
      * @return array<int, array<string, mixed>>
      */
     public function sanitize_custom_fields( mixed $fields ): array {
@@ -373,8 +376,6 @@ class Settings {
 
 /**
      * Lazy-initialized settings save handler.
-     *
-     * @var SettingsSaveHandler|null
      */
     private ?SettingsSaveHandler $save_handler = null;
 
@@ -384,9 +385,7 @@ class Settings {
      * @return SettingsSaveHandler
      */
     private function get_save_handler(): SettingsSaveHandler {
-        if ( null === $this->save_handler ) {
-            $this->save_handler = new SettingsSaveHandler( $this );
-        }
+        $this->save_handler ??= new SettingsSaveHandler( $this );
         return $this->save_handler;
     }
 
@@ -422,7 +421,7 @@ class Settings {
      */
     public function render_text_field( array $args ): void {
         $option = get_option($args['label_for']);
-        $value = (string) ( I18n::decode($option) ?? '' );
+        $value = I18n::decode($option) ?? '';
         echo '<input type="text" id="' . esc_attr($args['label_for']) . '" name="' . esc_attr($args['label_for']) . '" value="' . esc_attr($value) . '" class="regular-text">';
     }
 
@@ -434,7 +433,7 @@ class Settings {
      */
     public function render_number_field( array $args ): void {
         $option = get_option($args['label_for']);
-        
+
         echo '<input type="number" id="' . esc_attr($args['label_for']) . '" name="' . esc_attr($args['label_for']) . '" value="' . esc_attr( (string) $option) . '" class="regular-text"';
         if (isset($args['min'])) {
             echo ' min="' . esc_attr( (string) $args['min']) . '"';
@@ -446,7 +445,7 @@ class Settings {
             echo ' step="' . esc_attr( (string) $args['step']) . '"';
         }
         echo '>';
-        
+
         if (isset($args['description'])) {
             echo '<p class="description">' . esc_html($args['description']) . '</p>';
         }
@@ -517,9 +516,18 @@ class Settings {
         echo '<select id="mhbo_hotel_timezone" name="mhbo_hotel_timezone" class="regular-text">';
         echo '<option value=""' . selected($current, '', false) . '>'
            /* translators: %s: WordPress site timezone string (e.g. UTC, Europe/London) */
-           . esc_html(sprintf(__('— Same as WordPress site (%s) —', 'modern-hotel-booking'), (string) $wp_tz ?: 'UTC'))
+           . esc_html(sprintf(__('— Same as WordPress site (%s) —', 'modern-hotel-booking'), $wp_tz ?: 'UTC'))
            . '</option>';
-        echo wp_timezone_choice($current ?: $wp_tz, get_user_locale());
+        echo wp_kses(
+            wp_timezone_choice($current ?: $wp_tz, get_user_locale()),
+            array(
+                'optgroup' => array( 'label' => true ),
+                'option'   => array(
+                    'value'    => true,
+                    'selected' => true,
+                ),
+            )
+        );
         echo '</select>';
         echo '<p class="description">'
            . esc_html(__('All calendar dates, pricing rules, and iCal events use this timezone. Leave blank to inherit the WordPress site timezone.', 'modern-hotel-booking'))
@@ -555,7 +563,7 @@ class Settings {
      */
     public function render_textarea_field( array $args ): void {
         $option = get_option($args['label_for']);
-        $value = (string) ( I18n::decode($option) ?? '' );
+        $value = I18n::decode($option) ?? '';
         echo '<textarea id="' . esc_attr($args['label_for']) . '" name="' . esc_attr($args['label_for']) . '" rows="3" class="large-text code">' . esc_textarea($value) . '</textarea>';
         if (isset($args['description'])) {
             echo '<p class="description">' . esc_html($args['description']) . '</p>';
@@ -602,7 +610,7 @@ class Settings {
      * @return void
      */
     public function render_checkbox_field( array $args ): void {
-        $default = isset($args['default']) ? $args['default'] : 0;
+        $default = $args['default'] ?? 0;
         $option = get_option($args['label_for'], $default);
         echo '<input type="hidden" name="' . esc_attr($args['label_for']) . '" value="0">';
         echo '<input type="checkbox" id="' . esc_attr($args['label_for']) . '" name="' . esc_attr($args['label_for']) . '" value="1" ' . checked(1, $option, false) . '>';
@@ -619,10 +627,14 @@ class Settings {
      */
     public static function render_custom_fields_repeater( array $args = array() ): void {
         // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only render from get_option(), nonce verified in process_settings_save().
-        $fields = get_option('mhbo_custom_fields', array());
-        $langs = I18n::get_available_languages();
+        $fields      = get_option('mhbo_custom_fields', array());
+        $wpml_active = I18n::is_wpml_active();
+        $langs       = $wpml_active ? array( I18n::get_default_language() ) : I18n::get_available_languages();
         ?>
         <div id="mhbo-custom-fields-repeater" style="max-width: 800px;">
+            <?php if ($wpml_active) : ?>
+                <?php I18n::render_wpml_managed_notice('strings'); ?>
+            <?php endif; ?>
             <div class="mhbo-repeater-items">
                 <?php
                 if (isset($fields) && count($fields) > 0) :
@@ -668,7 +680,7 @@ class Settings {
                                             style="width: 35px; font-weight: 600; font-size: 11px;"><?php echo esc_html(strtoupper($lang)); ?>:</span>
                                         <input type="text"
                                             name="mhbo_custom_fields[<?php echo esc_attr($index); ?>][label][<?php echo esc_attr($lang); ?>]"
-                                            value="<?php echo esc_attr(isset($field['label'][ $lang ]) ? $field['label'][ $lang ] : ''); ?>"
+                                            value="<?php echo esc_attr($field['label'][ $lang ] ?? ''); ?>"
                                             class="widefat" style="flex: 1;">
                                     </div>
                                 <?php endforeach; ?>
@@ -702,7 +714,7 @@ endif;
 
     private static function is_tab_license_gated( string $tab ): bool {
         
-        if (class_exists('\MHBO\Core\Tier') && \MHBO\Core\Tier::get_package_tier() === \MHBO\Core\Tier::TIER_FREE) {
+        if (class_exists(\MHBO\Core\Tier::class) && \MHBO\Core\Tier::get_package_tier() === \MHBO\Core\Tier::TIER_FREE) {
             return false;
         }
 

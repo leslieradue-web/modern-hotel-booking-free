@@ -156,7 +156,7 @@ if ( 0 === $update_id && '' !== $session_token ) {
 			if ( true !== $is_current_room_avail ) {
 				$resolved_room = Pricing::find_available_room( $type_id, $check_in, $check_out, $guests );
 				if ( false !== $resolved_room && $resolved_room > 0 ) {
-					$room_id = (int) $resolved_room;
+					$room_id = $resolved_room;
 				}
 			}
 		}
@@ -275,7 +275,7 @@ $children     = 0;
 
 // Room capacity validation (Adults in Core, Children in Starter/Pro)
 		$room_obj = Pricing::get_room_pricing_data( $room_id );
-		if ( $room_obj ) {
+		if ( $room_obj instanceof \stdClass ) {
 			
 			if ( $guests > (int) $room_obj->max_adults ) {
 				return new \WP_Error( 'mhbo_max_adults', sprintf( I18n::get_label( 'label_max_adults_error' ), $room_obj->max_adults ) );
@@ -347,6 +347,9 @@ $children     = 0;
 			}
 			$booking_extras = $calc['extras_breakdown'] ?? array();
 			$tax_data       = $calc['tax'] ?? null;
+			if ( 'ical' === strtolower( $source ) && $total->isZero() ) {
+				$tax_data = null;
+			}
 
 $charge_amount = $total;
 			$deposit_data  = null;
@@ -368,8 +371,8 @@ $charge_amount = $total;
 // Canonical Invariant: If deposit mode is active and deposit charge was selected,
 			// the booking status cannot be 'confirmed' unless full payment was received or
 			// deposit payment was verified.
-			// Exception: Manual bookings via admin booking editor ('manual' or 'admin') allow manual staff overrides.
-			if ( ! in_array( $source, array( 'manual', 'admin' ), true ) && $is_deposit_charge && ! $payment_received && 'deposit_paid' !== $payment_status && 'checked_in' !== $status ) {
+			// Exception: Manual bookings via admin booking editor or tablet mode allow manual staff overrides.
+			if ( ! in_array( $source, array( 'manual', 'admin', 'tablet' ), true ) && $is_deposit_charge && ! $payment_received && 'deposit_paid' !== $payment_status && 'checked_in' !== $status ) {
 				$status = 'pending';
 			}
 
@@ -465,7 +468,7 @@ $raw_admin_notes = (string) ( $data['admin_notes'] ?? ( $data['notes'] ?? '' ) )
 				'payment_status'         => $payment_status,
 				'payment_transaction_id' => $transaction_id ?: null,
 				'payment_date'           => $payment_date,
-				'payment_amount'         => ( ( $payment_received || 'deposit_paid' === $payment_status ) && isset( $charge_amount ) && $charge_amount instanceof Money ) ? (string) $charge_amount->toDecimal() : null,
+				'payment_amount'         => ( ( $payment_received || 'deposit_paid' === $payment_status ) && isset( $charge_amount ) && $charge_amount instanceof Money ) ? $charge_amount->toDecimal() : null,
 				'guests'                 => $guests,
 				'children'               => $children,
 				'children_ages'          => $children > 0 ? wp_json_encode( $child_ages ) : null,
@@ -485,6 +488,7 @@ $raw_admin_notes = (string) ( $data['admin_notes'] ?? ( $data['notes'] ?? '' ) )
 						'customer_phone' => $customer_phone,
 						'first_name'     => $data['first_name'] ?? '',
 						'last_name'      => $data['last_name'] ?? '',
+						'source'         => $source,
 					)
 				);
 				if ( $resolved_guest_id > 0 ) {
@@ -514,7 +518,7 @@ $raw_admin_notes = (string) ( $data['admin_notes'] ?? ( $data['notes'] ?? '' ) )
 			$bp_currency    = Pricing::get_currency_code();
 			$final_paid_m   = isset( $insert_data['payment_amount'] ) ? Money::fromDecimal( (string) $insert_data['payment_amount'], $bp_currency ) : Money::fromCents( 0, $bp_currency );
 			if ( $final_paid_m->isPositive() && ( $payment_received || ! empty( $insert_data['deposit_received'] ) || in_array( (string) ( $insert_data['payment_status'] ?? '' ), array( 'completed', 'deposit_paid' ), true ) ) ) {
-				$entry_type = ( ! empty( $insert_data['deposit_received'] ) && 0 === (int) ( $insert_data['payment_received'] ?? 0 ) ) ? 'deposit' : 'payment';
+				$entry_type = ( ! empty( $insert_data['deposit_received'] ) && 0 === (int) $insert_data['payment_received'] ) ? 'deposit' : 'payment';
 				$entry_note = ( 'tablet' === $source )
 					? ( 'deposit' === $entry_type ? __( 'Front Desk Tablet deposit confirmed', 'modern-hotel-booking' ) : __( 'Front Desk Tablet payment confirmed', 'modern-hotel-booking' ) )
 					: ( ! empty( $transaction_id ) ? ( 'deposit' === $entry_type ? __( 'Online payment gateway deposit confirmed', 'modern-hotel-booking' ) : __( 'Online payment gateway transaction confirmed', 'modern-hotel-booking' ) ) : ( 'deposit' === $entry_type ? __( 'Initial booking deposit payment', 'modern-hotel-booking' ) : __( 'Initial booking payment confirmed', 'modern-hotel-booking' ) ) );
@@ -527,7 +531,7 @@ $raw_admin_notes = (string) ( $data['admin_notes'] ?? ( $data['notes'] ?? '' ) )
 				$insert_data['payment_ledger'] = wp_json_encode(
 					array(
 						array(
-							'id'             => 'pay_' . ( $insert_data['booking_token'] ?? wp_generate_password( 8, false ) ) . '_1',
+							'id'             => 'pay_' . ( '' !== (string) $insert_data['booking_token'] ? (string) $insert_data['booking_token'] : wp_generate_password( 8, false ) ) . '_1',
 							'type'           => $entry_type,
 							'amount'         => $final_paid_m->toDecimal(),
 							'currency'       => Pricing::get_currency_code(),
@@ -636,8 +640,8 @@ $raw_admin_notes = (string) ( $data['admin_notes'] ?? ( $data['notes'] ?? '' ) )
 				'message'      => I18n::get_label( 'label_booking_success' ),
 			);
 
-		} catch ( \Throwable $e ) {
-			return new \WP_Error( 'mhbo_exception', (string) I18n::get_label( 'label_booking_error' ) );
+		} catch ( \Throwable ) {
+			return new \WP_Error( 'mhbo_exception', I18n::get_label('label_booking_error') );
 		} finally {
 			// 2026 BP: Zero-Leak guarantee — lock released unless caller owns it (bypass_lock).
 			if ( ! $bypass_lock ) {

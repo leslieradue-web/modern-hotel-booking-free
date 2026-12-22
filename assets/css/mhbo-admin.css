@@ -1958,14 +1958,66 @@
 }
 
 /* Theme Card Styles */
-.mhbo-theme-card:hover {
-    border-color: #c5a059;
+.mhbo-theme-card {
+    position: relative;
+    cursor: pointer;
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 16px;
+    display: block;
+    background: #ffffff;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
-.mhbo-theme-card.active {
-    border-color: #c5a059;
-    background: #fffcf5;
-    box-shadow: 0 4px 12px rgba(197, 160, 89, 0.15);
+.mhbo-theme-card input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.mhbo-theme-card:hover {
+    border-color: #93c5fd;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+}
+
+.mhbo-theme-card.active,
+.mhbo-theme-card:has(input[type="radio"]:checked) {
+    border-color: #2563eb;
+    background: #eff6ff;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18), 0 6px 16px rgba(37, 99, 235, 0.14);
+}
+
+.mhbo-theme-card.active::after,
+.mhbo-theme-card:has(input[type="radio"]:checked)::after {
+    content: "✓";
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 22px;
+    height: 22px;
+    border-radius: 9999px;
+    background: #2563eb;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+}
+
+.mhbo-theme-card:has(input[type="radio"]:focus-visible) {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
 }
 
 #mhbo-calendar {
@@ -3672,6 +3724,24 @@
 /* Modern Hotel Booking - Calendar Backend UI Premium 2026 Styling */
 
 /* Modern Hotel Booking - 2026 Luxury Calendar Architecture */
+
+/* FullCalendar v7.2+ Scoped Classic Theme Tokens & Popover Stacking */
+.mhbo-fc-scope {
+    --fc-classic-toolbar-title-font-size: 1.35rem;
+    --fc-classic-toolbar-title-font-weight: 700;
+    --fc-classic-button-radius: 8px;
+    --fc-classic-event-radius: 6px;
+    --fc-classic-popover-radius: 10px;
+    --fc-classic-popover-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.mhbo-bookings-fc-scope {
+    --fc-classic-view-radius: 10px;
+}
+
+.mhbo-fc-popover {
+    z-index: 10000;
+}
 
 /* Calendar Card Container */
 .mhbo-calendar-card {
@@ -6975,8 +7045,16 @@
 }
 
 .mhbo-guide-pill-wrapper {
+    display: flex;
     justify-content: flex-end;
     margin-bottom: 16px;
+}
+
+.mhbo-guide-pill-wrapper.is-hidden,
+.mhbo-onboarding-welcome-banner.is-hidden,
+.mhbo-dash-setup-card.is-hidden,
+.mhbo-create-page-btn.is-hidden {
+    display: none;
 }
 
 .wp-admin .mhbo-admin-wrap .mhbo-guide-reopen-btn {
@@ -7008,13 +7086,14 @@
 }
 
 .mhbo-onboarding-welcome-banner {
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    background: #ffffff;
     border-radius: 12px;
-    padding: 24px 28px;
+    padding: 22px 24px;
     margin-bottom: 24px;
-    color: #f8fafc;
-    border: 1px solid #334155;
-    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid var(--mhbo-accent, #2563eb);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
     position: relative;
 }
 
@@ -7023,23 +7102,38 @@
     justify-content: space-between;
     align-items: flex-start;
     gap: 16px;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
     flex-wrap: wrap;
 }
 
 .mhbo-onboarding-brand {
     display: flex;
-    gap: 14px;
+    gap: 12px;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.mhbo-onboarding-title-row {
+    display: flex;
     align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.mhbo-onboarding-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 
 .mhbo-onboarding-hero-icon {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     border-radius: 10px;
-    background: rgba(56, 189, 248, 0.14);
-    border: 1px solid rgba(56, 189, 248, 0.28);
-    color: #38bdf8;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: var(--mhbo-accent, #2563eb);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -7047,38 +7141,45 @@
 }
 
 .mhbo-onboarding-hero-icon .dashicons {
-    font-size: 24px;
-    width: 24px;
-    height: 24px;
+    font-size: 22px;
+    width: 22px;
+    height: 22px;
 }
 
 .mhbo-onboarding-title {
     margin: 0;
-    color: #38bdf8;
-    font-size: 1.2rem;
+    color: #0f172a;
+    font-size: 1.125rem;
     font-weight: 700;
     letter-spacing: -0.01em;
+    line-height: 1.3;
 }
 
 .mhbo-onboarding-subtitle {
     margin: 4px 0 0 0;
-    color: #cbd5e1;
-    font-size: 0.9rem;
+    color: #475569;
+    font-size: 0.875rem;
+    line-height: 1.45;
 }
 
 .wp-admin .mhbo-admin-wrap .mhbo-onboarding-dismiss-btn {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    color: #e2e8f0;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #334155;
     border-radius: 6px;
-    font-size: 12px;
-    padding: 5px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    min-height: 36px;
+    padding: 4px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
 }
 
 .wp-admin .mhbo-admin-wrap .mhbo-onboarding-dismiss-btn:hover {
-    background: rgba(255, 255, 255, 0.18);
-    color: #ffffff;
-    border-color: rgba(255, 255, 255, 0.3);
+    background: #f1f5f9;
+    color: #0f172a;
+    border-color: #94a3b8;
 }
 
 .mhbo-calendar-legend.mhbo-pms-calendar-legend {
@@ -7172,6 +7273,12 @@
 }
 
 .mhbo-dropzone {
+    border: 2px dashed #cbd5e1;
+    border-radius: 12px;
+    padding: 24px 16px;
+    text-align: center;
+    background: #f8fafc;
+    cursor: pointer;
     transition: all 0.2s ease-in-out;
 }
 
@@ -7181,6 +7288,329 @@
     background: #eff6ff !important;
     outline: 2px solid #2563eb;
     outline-offset: 2px;
+}
+
+.mhbo-backup-recovery-notice {
+    margin: 0 0 20px;
+    padding: 14px 18px;
+    border-left: 4px solid #0284c7;
+    background: #f0f9ff;
+    border-radius: 8px;
+}
+
+.mhbo-backup-recovery-inner {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.mhbo-backup-recovery-icon {
+    font-size: 24px;
+    width: 24px;
+    height: 24px;
+    color: #0284c7;
+    margin-top: 2px;
+}
+
+.mhbo-backup-recovery-title {
+    font-size: 14px;
+    color: #0369a1;
+}
+
+.mhbo-backup-recovery-text {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: #334155;
+    line-height: 1.5;
+}
+
+.mhbo-backup-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+}
+
+.mhbo-backup-icon-export {
+    background: #e0f2fe;
+    color: #0284c7;
+}
+
+.mhbo-backup-icon-import {
+    background: #fef3c7;
+    color: #d97706;
+}
+
+.mhbo-backup-card-title {
+    margin: 0;
+    font-size: 16px;
+    color: var(--mhbo-midnight, #0f172a);
+}
+
+.mhbo-backup-card-subtitle {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: #475569;
+}
+
+.mhbo-backup-form,
+.mhbo-restore-form {
+    margin-top: 18px;
+}
+
+.mhbo-backup-options-export {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.mhbo-backup-options-restore {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.mhbo-backup-option-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.mhbo-backup-option-cb {
+    margin-top: 3px;
+}
+
+.mhbo-backup-option-help {
+    font-size: 11px;
+    color: #475569;
+}
+
+.mhbo-backup-zip-warning {
+    font-size: 11px;
+    color: #b45309;
+    margin-top: 2px;
+}
+
+.mhbo-backup-option-secrets {
+    border-top: 1px dashed #cbd5e1;
+    padding-top: 10px;
+    margin-top: 4px;
+}
+
+.mhbo-backup-secrets-title {
+    color: #b91c1c;
+}
+
+.mhbo-backup-actions {
+    margin-top: 20px;
+}
+
+.mhbo-backup-primary-btn {
+    min-height: 44px;
+    padding: 0 20px;
+    font-weight: 700;
+}
+
+.mhbo-quick-export-strip {
+    margin-top: 24px;
+    padding-top: 18px;
+    border-top: 1px solid #f1f5f9;
+}
+
+.mhbo-quick-export-title {
+    margin: 0 0 8px;
+    font-size: 13px;
+    color: #475569;
+}
+
+.mhbo-quick-export-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.mhbo-quick-export-btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+}
+
+.mhbo-quick-export-hint {
+    margin: 8px 0 0;
+    font-size: 11px;
+    color: #475569;
+    line-height: 1.4;
+}
+
+.mhbo-backup-dropzone-icon {
+    font-size: 32px;
+    width: 32px;
+    height: 32px;
+    color: #475569;
+}
+
+.mhbo-backup-dropzone-title {
+    margin: 8px 0 4px;
+    font-weight: 600;
+    color: #1e293b;
+    font-size: 13px;
+}
+
+.mhbo-backup-dropzone-hint {
+    font-size: 11px;
+    color: #475569;
+}
+
+.mhbo-backup-selected-file {
+    margin-top: 8px;
+    font-weight: 700;
+    color: #1d4ed8;
+    display: none;
+    font-size: 12px;
+}
+
+.mhbo-backup-file-preview {
+    margin-top: 8px;
+    font-size: 11px;
+    color: #166534;
+    background: #f0fdf4;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid #bbf7d0;
+    display: none;
+}
+
+.mhbo-backup-clear-wrap {
+    margin-top: 6px;
+    text-align: center;
+}
+
+.mhbo-backup-clear-btn {
+    display: none;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 12px;
+    color: #b91c1c;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.mhbo-backup-restore-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mhbo-conflict-mode-group {
+    margin-top: 16px;
+    padding: 12px 14px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+}
+
+.mhbo-conflict-mode-legend {
+    padding: 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.mhbo-conflict-mode-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.mhbo-conflict-mode-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.mhbo-backup-muted {
+    color: #475569;
+}
+
+.mhbo-backup-results {
+    display: none;
+    margin-top: 20px;
+    padding: 16px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+}
+
+.mhbo-backup-reconcile-card {
+    margin-top: 24px;
+    padding: 20px;
+    border-left: 4px solid #10b981;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.mhbo-backup-reconcile-layout {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.mhbo-backup-reconcile-copy {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    max-width: 780px;
+}
+
+.mhbo-backup-reconcile-icon {
+    font-size: 28px;
+    width: 28px;
+    height: 28px;
+    color: #10b981;
+    margin-top: 2px;
+}
+
+.mhbo-backup-reconcile-title {
+    margin: 0 0 4px;
+    font-size: 15px;
+    color: var(--mhbo-midnight, #0f172a);
+}
+
+.mhbo-backup-reconcile-desc {
+    margin: 0;
+    font-size: 13px;
+    color: #475569;
+    line-height: 1.5;
+}
+
+.mhbo-backup-reconcile-btn {
+    min-height: 44px;
+    padding: 0 16px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.mhbo-backup-reconcile-results {
+    display: none;
+    margin-top: 14px;
+    padding: 12px 16px;
+    border-radius: 6px;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    font-size: 13px;
+    color: #166534;
 }
 
 .mhbo-btn-warning {
@@ -8603,19 +9033,19 @@
 
 .mhbo-pms-calendar-wrapper .flatpickr-day .mhbo-day-number,
 .flatpickr-calendar.mhbo-pms-calendar .flatpickr-day .mhbo-day-number {
-    font-size: 13px !important;
-    font-weight: 700 !important;
-    line-height: 1 !important;
-    color: #0f172a !important;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    color: #0f172a;
 }
 
 .mhbo-pms-calendar-wrapper .flatpickr-day .mhbo-fp-price,
 .flatpickr-calendar.mhbo-pms-calendar .flatpickr-day .mhbo-fp-price {
-    display: block !important;
-    font-size: 11px !important;
-    font-weight: 700 !important;
-    line-height: 1 !important;
-    color: #047857 !important;
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    color: #047857;
     letter-spacing: -0.02em;
     white-space: nowrap;
     padding: 1px 3px;
@@ -8625,14 +9055,14 @@
 /* Status Pills */
 .mhbo-pms-calendar-wrapper .flatpickr-day .mhbo-pms-day-status-pill,
 .flatpickr-calendar.mhbo-pms-calendar .flatpickr-day .mhbo-pms-day-status-pill {
-    display: inline-block !important;
-    font-size: 9px !important;
-    font-weight: 700 !important;
-    text-transform: uppercase !important;
-    line-height: 1 !important;
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    line-height: 1;
     letter-spacing: -0.01em;
-    padding: 2px 4px !important;
-    border-radius: 4px !important;
+    padding: 2px 4px;
+    border-radius: 4px;
     white-space: nowrap;
 }
 
@@ -10711,5 +11141,1311 @@
     .mhbo-room-form-grid,
     .mhbo-room-access-grid {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.mhbo-dash-setup-card {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #2563eb;
+    border-radius: 10px;
+    padding: 20px 22px;
+    margin-bottom: 22px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+.mhbo-dash-setup-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.mhbo-dash-setup-title-group {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.mhbo-dash-setup-badge {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.mhbo-dash-setup-title {
+    margin: 0 0 3px 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.mhbo-dash-setup-desc {
+    margin: 0;
+    font-size: 13px;
+    color: #475569;
+}
+
+.mhbo-dash-setup-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.mhbo-dash-setup-progress {
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+
+.mhbo-dash-setup-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #2563eb 0%, #10b981 100%);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+}
+
+.mhbo-dash-setup-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+}
+
+.mhbo-dash-setup-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+.mhbo-dash-setup-step.is-current {
+    background: #eff6ff;
+    border-color: #93c5fd;
+}
+
+.mhbo-dash-setup-step.is-done {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+}
+
+.mhbo-dash-setup-step-status {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.mhbo-dash-setup-step.is-current .mhbo-dash-setup-step-status {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.mhbo-dash-setup-step.is-done .mhbo-dash-setup-step-status {
+    background: #16a34a;
+    color: #ffffff;
+}
+
+.mhbo-dash-setup-step-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.mhbo-dash-setup-step-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 4px;
+}
+
+.mhbo-dash-setup-step-desc {
+    font-size: 12px;
+    color: #475569;
+    line-height: 1.45;
+    margin: 0 0 8px 0;
+}
+
+.mhbo-dash-setup-step-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.mhbo-dash-setup-cues {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed #cbd5e1;
+}
+
+.mhbo-dash-setup-cue {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+}
+
+.mhbo-dash-setup-cue:hover {
+    background: #fef3c7;
+    color: #78350f;
+}
+
+.wp-admin .mhbo-admin-wrap .mhbo-dash-setup-card .mhbo-dash-dismiss-btn {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #334155;
+}
+
+.wp-admin .mhbo-admin-wrap .mhbo-dash-setup-card .mhbo-dash-dismiss-btn:hover {
+    background: #e2e8f0;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.mhbo-dash-setup-card .button:focus-visible,
+.mhbo-create-page-btn:focus-visible,
+.mhbo-copy-shortcode-btn:focus-visible,
+.mhbo-onboarding-welcome-banner a:focus-visible,
+.mhbo-onboarding-welcome-banner button:focus-visible,
+.mhbo-onboarding-welcome-banner summary:focus-visible,
+.mhbo-guide-reopen-btn:focus-visible,
+.mhbo-jump-pill:focus-visible,
+.mhbo-flow-mode-card:focus-visible,
+.mhbo-page-ready-chip:focus-visible,
+.mhbo-page-status-region a:focus-visible,
+.mhbo-rooms-ref-summary:focus-visible,
+.mhbo-dev-code-disclosure summary:focus-visible {
+    outline: 2px solid var(--mhbo-accent, #2563eb);
+    outline-offset: 2px;
+}
+
+.mhbo-create-page-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.mhbo-create-page-row .mhbo-form-input {
+    flex: 1;
+    min-width: 220px;
+}
+
+.mhbo-page-status-region {
+    margin-top: 6px;
+}
+
+.mhbo-page-status-inline {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.mhbo-page-status-inline a {
+    font-weight: 600;
+    text-decoration: underline;
+    color: #1d4ed8;
+}
+
+.mhbo-page-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+    color: #166534;
+    background: #dcfce7;
+    padding: 3px 9px;
+    border-radius: 6px;
+}
+
+.mhbo-page-status-badge.is-ready {
+    color: #166534;
+    background: #dcfce7;
+}
+
+.mhbo-page-status-badge.is-warn {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+.mhbo-page-status-badge.is-info {
+    color: #1e40af;
+    background: #eff6ff;
+}
+
+.mhbo-copy-shortcode-btn.is-copied {
+    color: #15803d;
+    border-color: #86efac;
+}
+
+/* Unified 4-Step Setup Grid (Settings > General) */
+.mhbo-setup-steps-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.mhbo-setup-step-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.mhbo-setup-step-card.is-current {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.12);
+}
+
+.mhbo-setup-step-card.is-done {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+}
+
+.mhbo-setup-step-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.mhbo-setup-step-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.mhbo-setup-step-card.is-current .mhbo-setup-step-num {
+    background: var(--mhbo-accent, #2563eb);
+    color: #ffffff;
+}
+
+.mhbo-setup-step-card.is-done .mhbo-setup-step-num {
+    background: #16a34a;
+    color: #ffffff;
+}
+
+.mhbo-setup-step-tag {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+    white-space: nowrap;
+}
+
+.mhbo-setup-step-card.is-current .mhbo-setup-step-tag {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.mhbo-setup-step-card.is-done .mhbo-setup-step-tag {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.mhbo-setup-step-title {
+    margin: 0 0 6px 0;
+    color: #0f172a;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.mhbo-setup-step-desc {
+    margin: 0 0 14px 0;
+    font-size: 12.5px;
+    color: #475569;
+    line-height: 1.5;
+    flex: 1;
+}
+
+.mhbo-setup-step-footer {
+    margin-top: auto;
+}
+
+.wp-admin .mhbo-admin-wrap .mhbo-setup-step-cta,
+.wp-admin .mhbo-admin-wrap .mhbo-page-slot:not(.mhbo-page-slot-compact) .mhbo-create-page-btn {
+    width: 100%;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.mhbo-page-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+}
+
+.mhbo-page-slot-compact {
+    flex-direction: row;
+    align-items: center;
+}
+
+.mhbo-setup-secondary-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 24px;
+    box-sizing: border-box;
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+    text-align: center;
+    text-decoration: underline;
+    padding: 4px 6px;
+}
+
+.mhbo-setup-secondary-link:hover {
+    color: #0f172a;
+}
+
+.mhbo-page-ready-chip,
+.mhbo-page-draft-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.mhbo-page-ready-chip {
+    background: #dcfce7;
+    border: 1px solid #86efac;
+    color: #166534;
+}
+
+.mhbo-page-ready-chip-compact {
+    width: auto;
+    padding: 3px 10px;
+    border-radius: 999px;
+}
+
+.mhbo-page-draft-chip {
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+    color: #92400e;
+}
+
+.mhbo-page-draft-chip a {
+    color: #92400e;
+    text-decoration: underline;
+    font-weight: 700;
+}
+
+.mhbo-page-ready-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.mhbo-page-ready-check {
+    font-weight: 800;
+}
+
+.mhbo-page-ready-links {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.mhbo-page-ready-links a {
+    color: #166534;
+    text-decoration: underline;
+    font-weight: 700;
+}
+
+.mhbo-page-ready-sep {
+    color: #15803d;
+}
+
+.mhbo-setup-extras {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed #cbd5e1;
+}
+
+.mhbo-setup-extras-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    white-space: nowrap;
+}
+
+.mhbo-setup-extra-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.mhbo-setup-extra-link:hover {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+/* Live-Reactive Booking Flow Mode Cards */
+.mhbo-flow-mode-callout {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-top: 10px;
+}
+
+.mhbo-flow-mode-callout-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 10px;
+}
+
+.mhbo-flow-mode-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.mhbo-flow-mode-card {
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.mhbo-flow-mode-card.is-active {
+    background: #eff6ff;
+    border-color: var(--mhbo-accent, #2563eb);
+    box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.14);
+}
+
+.mhbo-flow-mode-card.is-inactive {
+    opacity: 0.8;
+}
+
+.mhbo-flow-mode-card:hover {
+    border-color: #93c5fd;
+    opacity: 1;
+}
+
+.mhbo-flow-mode-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+    flex-wrap: wrap;
+}
+
+.mhbo-flow-mode-card-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.mhbo-flow-mode-card.is-active .mhbo-flow-mode-card-title {
+    color: #1d4ed8;
+}
+
+.mhbo-flow-mode-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.mhbo-flow-mode-card-desc {
+    margin: 0;
+    font-size: 12px;
+    color: #475569;
+    line-height: 1.5;
+}
+
+/* Shortcode & Rooms Reference Cards */
+.mhbo-shortcode-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.mhbo-shortcode-item {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.mhbo-shortcode-item-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.mhbo-shortcode-item-title {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.mhbo-shortcode-item-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+    white-space: nowrap;
+}
+
+.mhbo-shortcode-item-desc {
+    margin: 0;
+    font-size: 12px;
+    color: #475569;
+    line-height: 1.5;
+}
+
+.mhbo-shortcode-code-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.mhbo-shortcode-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #334155;
+    min-width: 78px;
+}
+
+.mhbo-shortcode-block-hint {
+    font-size: 12px;
+    color: #0f172a;
+}
+
+.mhbo-shortcode-code {
+    user-select: all;
+    background: #ffffff;
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.mhbo-shortcode-code-raw {
+    font-weight: 400;
+    color: #0369a1;
+    word-break: break-all;
+}
+
+.mhbo-dev-code-disclosure {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: #475569;
+}
+
+.mhbo-dev-code-disclosure summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: #475569;
+    padding: 2px 0;
+}
+
+.mhbo-dev-code-disclosure[open] summary {
+    margin-bottom: 6px;
+}
+
+.mhbo-shortcode-item-footer {
+    margin-top: auto;
+    padding-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.mhbo-shortcode-item-footer a {
+    color: #1d4ed8;
+    text-decoration: underline;
+}
+
+.mhbo-rooms-ref-details summary {
+    cursor: pointer;
+    list-style-position: inside;
+}
+
+.mhbo-rooms-ref-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-weight: 700;
+    font-size: 14px;
+    color: #0f172a;
+}
+
+.mhbo-rooms-ref-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.mhbo-rooms-ref-title .dashicons {
+    color: var(--mhbo-accent, #2563eb);
+}
+
+.mhbo-rooms-ref-hint {
+    font-size: 12px;
+    font-weight: 500;
+    color: #475569;
+}
+
+.mhbo-rooms-ref-intro {
+    margin: 10px 0 12px 0;
+    font-size: 12.5px;
+    color: #475569;
+    line-height: 1.5;
+}
+
+.mhbo-room-id-pill {
+    display: inline-block;
+    background: #f1f5f9;
+    color: #0f172a;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+    font-size: 12px;
+}
+
+.mhbo-col-action-right {
+    text-align: right;
+}
+
+.mhbo-rooms-empty-box {
+    padding: 24px;
+    text-align: center;
+    background: #f8fafc;
+    border-radius: 8px;
+    border: 1.5px dashed #cbd5e1;
+}
+
+.mhbo-rooms-empty-icon {
+    font-size: 32px;
+    width: 32px;
+    height: 32px;
+    color: #475569;
+    margin-bottom: 8px;
+}
+
+.mhbo-rooms-empty-title {
+    margin: 0 0 6px 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.mhbo-rooms-empty-desc {
+    margin: 0 auto 14px auto;
+    font-size: 12.5px;
+    color: #475569;
+    max-width: 520px;
+    line-height: 1.5;
+}
+
+@media (max-width: 1279px) {
+    .mhbo-setup-steps-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.mhbo-setup-completed-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+}
+
+.mhbo-setup-completed-chips {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.mhbo-completed-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #86efac;
+    color: #166534;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.mhbo-setup-completed-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.mhbo-completed-steps-disclosure {
+    margin-bottom: 10px;
+}
+
+.mhbo-completed-steps-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--wp-admin-theme-color, #2563eb);
+    padding: 6px 2px;
+}
+
+.mhbo-completed-steps-disclosure .mhbo-setup-steps-grid {
+    margin-top: 10px;
+}
+
+.mhbo-next-steps-section {
+    display: block;
+}
+
+.mhbo-next-steps-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.mhbo-next-steps-sub {
+    display: block;
+    font-size: 12px;
+    color: #475569;
+    margin-top: 2px;
+}
+
+.mhbo-next-steps-head-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.mhbo-next-steps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    align-items: stretch;
+}
+
+.mhbo-next-step-card {
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px 14px;
+    gap: 6px;
+    box-sizing: border-box;
+}
+
+.mhbo-next-step-card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mhbo-next-step-icon {
+    color: var(--wp-admin-theme-color, #2563eb);
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.mhbo-card .mhbo-next-step-title {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #0f172a;
+}
+
+.mhbo-next-step-status {
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.mhbo-next-step-status.is-done {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.mhbo-settings-section-card.is-just-revealed {
+    outline: 2px solid var(--wp-admin-theme-color, #2563eb);
+    outline-offset: 2px;
+    transition: outline-color 0.3s ease;
+}
+
+.mhbo-next-step-desc {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #475569;
+    flex: 1 0 auto;
+}
+
+.mhbo-next-step-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.mhbo-next-step-primary {
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.mhbo-next-step-doc {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--wp-admin-theme-color, #1d4ed8);
+    text-decoration: none;
+}
+
+.mhbo-next-step-doc:hover {
+    text-decoration: underline;
+}
+
+.mhbo-next-step-doc .dashicons,
+.mhbo-setup-completed-actions .dashicons {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+    line-height: 14px;
+    margin-left: 2px;
+}
+
+.mhbo-dash-setup-links-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed #cbd5e1;
+}
+
+.mhbo-grow-strip {
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.mhbo-grow-strip-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.mhbo-grow-strip-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.mhbo-grow-strip-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.mhbo-grow-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.mhbo-grow-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    color: #0f172a;
+}
+
+.mhbo-grow-card p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #475569;
+    flex: 1;
+}
+
+.mhbo-grow-tier-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+}
+
+.mhbo-grow-tier-badge--starter {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.mhbo-grow-tier-badge--pro {
+    background: #f3e8ff;
+    color: #6d28d9;
+}
+
+.mhbo-grow-strip--compact {
+    padding: 10px 14px;
+}
+
+.mhbo-grow-strip-inline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12.5px;
+    color: #334155;
+}
+
+.mhbo-grow-strip-inline span {
+    margin-left: 6px;
+    color: #475569;
+}
+
+.mhbo-settings-view-toggle {
+    display: inline-flex;
+    align-items: center;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    padding: 2px;
+    margin-right: 8px;
+}
+
+.mhbo-view-mode-btn {
+    border: 0;
+    background: transparent;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mhbo-view-mode-btn.is-active {
+    background: var(--wp-admin-theme-color, #0f172a);
+    color: #ffffff;
+}
+
+.mhbo-view-mode-btn:focus-visible,
+.mhbo-completed-steps-summary:focus-visible,
+.mhbo-inline-disclosure-summary:focus-visible,
+.mhbo-dash-preview-summary:focus-visible,
+.mhbo-next-step-doc:focus-visible {
+    outline: 2px solid var(--wp-admin-theme-color, #2563eb);
+    outline-offset: 2px;
+}
+
+[data-view-mode="essentials"][data-setting-tier="advanced"],
+[data-view-mode="essentials"] [data-setting-tier="advanced"],
+[data-view-mode="all"] .mhbo-advanced-settings-banner {
+    display: none;
+}
+
+.mhbo-advanced-settings-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 18px;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+}
+
+.mhbo-advanced-settings-banner p {
+    margin: 0;
+    font-size: 13px;
+    color: #334155;
+}
+
+.mhbo-inline-disclosure {
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: 1px dashed #e2e8f0;
+}
+
+.mhbo-inline-disclosure-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+    padding: 4px 2px;
+}
+
+.mhbo-inline-disclosure-summary .dashicons {
+    color: var(--wp-admin-theme-color, #2563eb);
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+}
+
+.mhbo-inline-disclosure-body {
+    margin-top: 12px;
+}
+
+.mhbo-visibility-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.mhbo-visibility-head .mhbo-switch-desc {
+    margin: 0;
+    max-width: 680px;
+}
+
+.mhbo-visibility-links {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.mhbo-visibility-matrix {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+}
+
+.mhbo-visibility-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px 14px;
+}
+
+.mhbo-visibility-card-title {
+    font-weight: 700;
+    color: #0f172a;
+    font-size: 13px;
+    margin-bottom: 4px;
+}
+
+.mhbo-visibility-card-desc {
+    margin: 0 0 10px 0;
+    font-size: 11.5px;
+    color: #475569;
+}
+
+.mhbo-visibility-checks {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.mhbo-visibility-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #1e293b;
+    cursor: pointer;
+}
+
+.mhbo-dash-preview-disclosure {
+    margin-top: 18px;
+}
+
+.mhbo-dash-preview-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    padding: 12px 16px;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 16px;
+}
+
+@media (max-width: 1180px) {
+    .mhbo-next-steps-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 782px) {
+    .mhbo-setup-steps-grid,
+    .mhbo-next-steps-grid,
+    .mhbo-flow-mode-grid,
+    .mhbo-grow-strip-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (pointer: coarse), (max-width: 782px) {
+    .wp-admin .mhbo-admin-wrap .mhbo-onboarding-dismiss-btn,
+    .wp-admin .mhbo-admin-wrap .mhbo-guide-reopen-btn,
+    .wp-admin .mhbo-admin-wrap .mhbo-setup-step-cta,
+    .wp-admin .mhbo-admin-wrap .mhbo-create-page-btn,
+    .wp-admin .mhbo-admin-wrap .mhbo-sample-data-btn,
+    .wp-admin .mhbo-admin-wrap .mhbo-show-all-settings-btn,
+    .mhbo-view-mode-btn,
+    .mhbo-next-step-doc,
+    .mhbo-setup-extra-link,
+    .mhbo-page-ready-links a,
+    .mhbo-rooms-ref-summary,
+    .mhbo-dev-code-disclosure summary {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mhbo-dash-setup-progress-fill,
+    .mhbo-flow-mode-card,
+    .mhbo-settings-section-card.is-just-revealed {
+        transition: none;
     }
 }

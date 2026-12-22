@@ -24,7 +24,7 @@ class Menu {
 	 * assets/{js,css}/vendor/fullcalendar*. V7 skeleton CSS uses hashed class names that
 	 * change on every release, so JS + CSS MUST always be upgraded together.
 	 */
-	private const FULLCALENDAR_VERSION = '7.1.5';
+	public const FULLCALENDAR_VERSION = '7.2.0';
 
 	/**
 	 * Public FullCalendar handles. Consumers declare these as dependencies; WordPress
@@ -100,25 +100,19 @@ public function add_dashboard_widgets(): void {
 	}
 
 	/**
-	 * Lazy-initialized dashboard controller.
-	 *
-	 * @var DashboardController|null
-	 */
-	private ?DashboardController $dashboard_controller = null;
+     * Lazy-initialized dashboard controller.
+     */
+    private ?DashboardController $dashboard_controller = null;
 
 	/**
-	 * Lazy-initialized bookings controller.
-	 *
-	 * @var BookingsController|null
-	 */
-	private ?BookingsController $bookings_controller = null;
+     * Lazy-initialized bookings controller.
+     */
+    private ?BookingsController $bookings_controller = null;
 
 	/**
-	 * Lazy-initialized inventory controller.
-	 *
-	 * @var InventoryController|null
-	 */
-	private ?InventoryController $inventory_controller = null;
+     * Lazy-initialized inventory controller.
+     */
+    private ?InventoryController $inventory_controller = null;
 
 /**
 	 * Get the dashboard controller instance.
@@ -126,9 +120,7 @@ public function add_dashboard_widgets(): void {
 	 * @return DashboardController
 	 */
 	private function get_dashboard_controller(): DashboardController {
-		if ( null === $this->dashboard_controller ) {
-			$this->dashboard_controller = new DashboardController();
-		}
+		$this->dashboard_controller ??= new DashboardController();
 		return $this->dashboard_controller;
 	}
 
@@ -138,9 +130,7 @@ public function add_dashboard_widgets(): void {
 	 * @return BookingsController
 	 */
 	private function get_bookings_controller(): BookingsController {
-		if ( null === $this->bookings_controller ) {
-			$this->bookings_controller = new BookingsController();
-		}
+		$this->bookings_controller ??= new BookingsController();
 		return $this->bookings_controller;
 	}
 
@@ -150,9 +140,7 @@ public function add_dashboard_widgets(): void {
 	 * @return InventoryController
 	 */
 	private function get_inventory_controller(): InventoryController {
-		if ( null === $this->inventory_controller ) {
-			$this->inventory_controller = new InventoryController();
-		}
+		$this->inventory_controller ??= new InventoryController();
 		return $this->inventory_controller;
 	}
 
@@ -197,7 +185,7 @@ public function add_dashboard_widgets(): void {
 			return;
 		}
 
-		if ( false === strpos( $hook, 'mhbo-hotel-booking' ) && false === strpos( $hook, 'mhbo-' ) ) {
+		if ( ! str_contains( $hook, 'mhbo-hotel-booking' ) && ! str_contains( $hook, 'mhbo-' ) ) {
 			return;
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Screen tab routing check
@@ -212,8 +200,47 @@ public function add_dashboard_widgets(): void {
 			true
 		);
 
+		$setup_config = array(
+			'restBase'  => esc_url_raw( rest_url( 'mhbo/v1/admin/system/setup' ) ),
+			'homeUrl'   => esc_url_raw( home_url( '/', is_ssl() ? 'https' : 'http' ) ),
+			'restNonce' => wp_create_nonce( 'wp_rest' ),
+			'i18n'      => array(
+				'creating'            => __( 'Creating…', 'modern-hotel-booking' ),
+				'created'             => __( 'Page created and linked!', 'modern-hotel-booking' ),
+				'reused'              => __( 'Existing page linked.', 'modern-hotel-booking' ),
+				'copied'              => __( 'Copied!', 'modern-hotel-booking' ),
+				'loadingSample'       => __( 'Loading sample rooms…', 'modern-hotel-booking' ),
+				'creatingDemo'        => __( 'Setting up demo…', 'modern-hotel-booking' ),
+				'removingSample'      => __( 'Removing sample rooms…', 'modern-hotel-booking' ),
+				'confirmRemove'       => __( 'Remove sample room types and physical rooms? Sample rooms with bookings will be kept safely.', 'modern-hotel-booking' ),
+				'activeBadge'         => __( '✓ Page active', 'modern-hotel-booking' ),
+				'viewPage'            => __( 'View Page →', 'modern-hotel-booking' ),
+				'viewShort'           => __( 'View ↗', 'modern-hotel-booking' ),
+				'editPage'            => __( 'Edit', 'modern-hotel-booking' ),
+				'readySuffix'         => __( 'Ready', 'modern-hotel-booking' ),
+				/* translators: %s: title of the created WordPress page */
+				'pageCreatedAnnounce' => __( '%s page created and linked. View and Edit links are now available.', 'modern-hotel-booking' ),
+				/* translators: 1: completed setup steps, 2: total setup steps */
+				'ofComplete'          => __( '%1$d of %2$d done', 'modern-hotel-booking' ),
+				'allDone'             => __( 'All 4 steps done ✓', 'modern-hotel-booking' ),
+				'liveBadge'           => __( 'Live ✓', 'modern-hotel-booking' ),
+				'bookingFlowLink'     => __( 'Booking Flow ↓', 'modern-hotel-booking' ),
+				'readyBannerTitle'    => __( 'Your Property Is Ready for Direct Bookings', 'modern-hotel-booking' ),
+				'readyBannerSub'      => __( 'All 4 setup basics are complete. Hide this guide anytime or explore optional extras below.', 'modern-hotel-booking' ),
+				'setupComplete'       => __( 'Setup Complete', 'modern-hotel-booking' ),
+				/* translators: 1: completed setup steps, 2: total setup steps */
+				'shortProgress'       => __( '%1$d/%2$d done', 'modern-hotel-booking' ),
+				'saveToVerify'        => __( 'Selection changed — click Save Changes below to verify this page.', 'modern-hotel-booking' ),
+				'selectBookingHint'   => __( 'No booking page linked yet. Click "Create Booking Page" above to publish one in 1 click, or pick an existing page.', 'modern-hotel-booking' ),
+				'selectPortalHint'    => __( 'Optional: Click "Create Portal Page" above to publish a ready-made guest portal page in 1 click.', 'modern-hotel-booking' ),
+				'selectBalanceHint'   => __( 'Optional (Pro): Click "Create Balance Page" above to publish a page for guests paying remaining deposit balances.', 'modern-hotel-booking' ),
+				'errorGeneric'        => __( 'Action failed. Please try again.', 'modern-hotel-booking' ),
+			),
+		);
+		wp_add_inline_script( 'mhbo-admin-js', 'window.mhboAdminSetupConfig = ' . wp_json_encode( $setup_config ) . ';', 'before' );
+
 // Enqueue React DataViews bundle strictly on pages that mount #mhbo-dataviews-root (Guest CRM).
-		if ( false !== strpos( $hook, 'mhbo-guests' ) ) {
+		if ( str_contains( $hook, 'mhbo-guests' ) ) {
 			$asset_file_path = MHBO_PLUGIN_DIR . 'build/admin/dataviews.asset.php';
 			if ( file_exists( $asset_file_path ) ) {
 				// phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable
@@ -256,7 +283,7 @@ public function add_dashboard_widgets(): void {
 			}
 		}
 
-		if ( false !== strpos( $hook, 'mhbo-bookings' ) || false !== strpos( $hook, 'mhbo-calendar' ) ) {
+		if ( str_contains( $hook, 'mhbo-bookings' ) || str_contains( $hook, 'mhbo-calendar' ) ) {
 			// Flatpickr date range picker assets for add/edit workstations
 			wp_enqueue_style( 'mhbo-flatpickr-css', MHBO_PLUGIN_URL . 'assets/css/vendor/flatpickr.min.css', array(), '4.6.13' );
 			wp_enqueue_script( 'mhbo-flatpickr-js', MHBO_PLUGIN_URL . 'assets/js/vendor/flatpickr.min.js', array(), '4.6.13', true );
@@ -288,38 +315,51 @@ public function add_dashboard_widgets(): void {
 			// Inject configuration
 			$config = array(
 				'nonce'           => wp_create_nonce( 'wp_rest' ),
+				'bookingsUrl'     => admin_url( 'admin.php?page=mhbo-bookings' ),
 				'currencySymbol'  => (string) get_option( 'mhbo_currency_symbol', '$' ),
 				'currencyCode'    => strtoupper( (string) get_option( 'mhbo_currency_code', 'USD' ) ),
+				'childrenEnabled' => (int) get_option( 'mhbo_children_enabled', 0 ),
 				'extrasCount'     => 0,
-				'preventTurnover' => ( class_exists( '\MHBO\Core\Tier' ) && \MHBO\Core\Tier::has_feature( 'prevent_same_day_turnover' ) ) && (int) get_option( 'mhbo_prevent_same_day_turnover', 0 ) === 1,
+				'preventTurnover' => ( class_exists( \MHBO\Core\Tier::class ) && \MHBO\Core\Tier::has_feature( 'prevent_same_day_turnover' ) ) && (int) get_option( 'mhbo_prevent_same_day_turnover', 0 ) === 1,
 				'minNights'       => (int) get_option( 'mhbo_global_min_stay', 0 ),
 				'maxNights'       => (int) get_option( 'mhbo_global_max_stay', 0 ),
-				'gapAutocorrect'  => ( class_exists( '\MHBO\Core\Tier' ) && \MHBO\Core\Tier::has_feature( 'orphan_gap_optimization' ) ) && (int) get_option( 'mhbo_orphan_gap_autocorrection', 0 ) === 1,
+				'gapAutocorrect'  => ( class_exists( \MHBO\Core\Tier::class ) && \MHBO\Core\Tier::has_feature( 'orphan_gap_optimization' ) ) && (int) get_option( 'mhbo_orphan_gap_autocorrection', 0 ) === 1,
 				'gapMinNights'    => (int) get_option( 'mhbo_orphan_gap_min_stay', 1 ),
 				'dateFormat'      => (string) get_option( 'date_format', 'Y-m-d' ),
-				'depositsEnabled' => ( class_exists( '\MHBO\Core\Tier' ) && \MHBO\Core\Tier::has_feature( 'deposits' ) ) && (int) get_option( 'mhbo_deposits_enabled', 0 ) === 1,
+				'depositsEnabled' => ( class_exists( \MHBO\Core\Tier::class ) && \MHBO\Core\Tier::has_feature( 'deposits' ) ) && (int) get_option( 'mhbo_deposits_enabled', 0 ) === 1,
 				'depositType'     => (string) get_option( 'mhbo_deposit_type', 'percentage' ),
 				'depositValue'    => (float) get_option( 'mhbo_deposit_value', 20 ),
 				'i18n'            => array(
-					'confirmBulkDelete'  => I18n::get_label( 'msg_confirm_bulk_delete' ),
-					'noBookingsSelected' => I18n::get_label( 'msg_no_bookings_selected' ),
-					'selectedCount'      => __( 'selected', 'modern-hotel-booking' ),
-					'creditBalance'      => __( 'Credit Balance', 'modern-hotel-booking' ),
-					'paidInFull'         => __( 'Paid in Full', 'modern-hotel-booking' ),
-					'balanceDue'         => __( 'Balance Due', 'modern-hotel-booking' ),
-					'nights'             => __( 'nights', 'modern-hotel-booking' ),
-					'night'              => _x( 'night', 'singular stay duration', 'modern-hotel-booking' ),
-					'selectDates'        => __( 'Choose Dates', 'modern-hotel-booking' ),
-					'available'          => __( '✓ Room is available for selected stay', 'modern-hotel-booking' ),
-					'unavailable'        => __( '⚠️ Room is already reserved for selected dates', 'modern-hotel-booking' ),
-					'accommodation'      => __( 'Accommodation', 'modern-hotel-booking' ),
-					'couponInvalid'      => __( 'Invalid or expired promo code', 'modern-hotel-booking' ),
+					'confirmBulkDelete'   => I18n::get_label( 'msg_confirm_bulk_delete' ),
+					'noBookingsSelected'  => I18n::get_label( 'msg_no_bookings_selected' ),
+					'selectedCount'       => __( 'selected', 'modern-hotel-booking' ),
+					'creditBalance'       => __( 'Credit Balance', 'modern-hotel-booking' ),
+					'paidInFull'          => __( 'Paid in Full', 'modern-hotel-booking' ),
+					'balanceDue'          => __( 'Balance Due', 'modern-hotel-booking' ),
+					'nights'              => __( 'nights', 'modern-hotel-booking' ),
+					'night'               => _x( 'night', 'singular stay duration', 'modern-hotel-booking' ),
+					'selectDates'         => __( 'Choose Dates', 'modern-hotel-booking' ),
+					'available'           => __( '✓ Room is available for selected stay', 'modern-hotel-booking' ),
+					'unavailable'         => __( '⚠️ Room is already reserved for selected dates', 'modern-hotel-booking' ),
+					'accommodation'       => __( 'Accommodation', 'modern-hotel-booking' ),
+					'couponInvalid'       => __( 'Invalid or expired promo code', 'modern-hotel-booking' ),
+					'childSupplement'     => __( 'Child Supplements', 'modern-hotel-booking' ),
+					'childrenOccupancy'   => __( 'Children Occupancy', 'modern-hotel-booking' ),
+					'complimentary'       => __( 'Complimentary', 'modern-hotel-booking' ),
+					'adultsOnly'          => __( 'Adults only for this room type.', 'modern-hotel-booking' ),
+					'childAgePlaceholder' => __( 'Age', 'modern-hotel-booking' ),
+					'calcError'           => __( 'Could not recalculate pricing for the selected occupancy or dates.', 'modern-hotel-booking' ),
+					/* translators: %d: maximum number of children allowed */
+					'maxChildrenExceeded' => __( 'This room allows at most %d children.', 'modern-hotel-booking' ),
+					/* translators: %d: maximum number of adults allowed */
+					'maxAdultsExceeded'   => __( 'This room allows at most %d adults.', 'modern-hotel-booking' ),
+					'childPolicyDisabled' => __( 'Children pricing is disabled in General Settings.', 'modern-hotel-booking' ),
 				),
 			);
 			wp_add_inline_script( 'mhbo-admin-bookings', 'window.mhboAdminBookingsConfig = ' . wp_json_encode( $config ) . ';', 'before' );
 		}
 
-		if ( false !== strpos( $hook, 'mhbo-room-types' ) || false !== strpos( $hook, 'mhbo-rooms' ) ) {
+		if ( str_contains( $hook, 'mhbo-room-types' ) || str_contains( $hook, 'mhbo-rooms' ) ) {
 			wp_enqueue_media();
 			wp_enqueue_script(
 				'mhbo-admin-media-upload',
@@ -394,8 +434,8 @@ public function add_dashboard_widgets(): void {
 		}
 		add_submenu_page( 'mhbo-hotel-booking', I18n::get_label( 'menu_room_types' ), I18n::get_label( 'menu_room_types' ), $rooms_cap, 'mhbo-room-types', array( $this, 'display_room_types_page' ) );
 		add_submenu_page( 'mhbo-hotel-booking', I18n::get_label( 'menu_rooms' ), I18n::get_label( 'menu_rooms' ), $rooms_cap, 'mhbo-rooms', array( $this, 'display_rooms_page' ) );
-		add_submenu_page( 'mhbo-hotel-booking', I18n::get_label( 'menu_advanced_pricing' ), I18n::get_label( 'menu_pricing' ), $pricing_cap, 'mhbo-pricing-rules', array( 'MHBO\\Admin\\PricingController', 'render' ) );
-		add_submenu_page( 'mhbo-hotel-booking', I18n::get_label( 'menu_settings' ), I18n::get_label( 'menu_settings' ), $set_cap, 'mhbo-settings', array( 'MHBO\\Admin\\Settings', 'render' ) );
+		add_submenu_page( 'mhbo-hotel-booking', I18n::get_label( 'menu_advanced_pricing' ), I18n::get_label( 'menu_pricing' ), $pricing_cap, 'mhbo-pricing-rules', array( \MHBO\Admin\PricingController::class, 'render' ) );
+		add_submenu_page( 'mhbo-hotel-booking', I18n::get_label( 'menu_settings' ), I18n::get_label( 'menu_settings' ), $set_cap, 'mhbo-settings', array( \MHBO\Admin\Settings::class, 'render' ) );
 
 }
 
@@ -492,16 +532,20 @@ public function add_dashboard_widgets(): void {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 		if ( str_starts_with( $page, 'mhbo-pro-' ) || 'mhbo-tablet-mode' === $page ) {
-			$slug   = str_replace( array( 'mhbo-pro-', 'mhbo-' ), '', $page );
+			$slug          = str_replace( array( 'mhbo-pro-', 'mhbo-' ), '', $page );
+			$t_lbl_extras  = __( 'Extras', 'modern-hotel-booking' );
+			$t_lbl_ical    = __( 'iCal Sync', 'modern-hotel-booking' );
+			$t_lbl_wh      = __( 'Webhooks', 'modern-hotel-booking' );
+			
 			$titles = array(
 				'tablet-mode'  => __( 'Tablet Mode', 'modern-hotel-booking' ),
 				'housekeeping' => __( 'Housekeeping', 'modern-hotel-booking' ),
 				'marketing'    => __( 'Marketing & Templates', 'modern-hotel-booking' ),
 				'reviews'      => __( 'Review Engine', 'modern-hotel-booking' ),
-				'extras'       => I18n::get_label( 'menu_extras' ),
-				'ical'         => I18n::get_label( 'menu_ical' ),
+				'extras'       => $t_lbl_extras,
+				'ical'         => $t_lbl_ical,
 				'payments'     => I18n::get_label( 'menu_payments' ),
-				'webhooks'     => I18n::get_label( 'menu_webhooks' ),
+				'webhooks'     => $t_lbl_wh,
 				'analytics'    => I18n::get_label( 'menu_analytics' ),
 				'themes'       => I18n::get_label( 'menu_appearance' ),
 				'pricing'      => I18n::get_label( 'menu_advanced_pricing' ),

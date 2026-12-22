@@ -145,8 +145,8 @@ class RoomDetails {
 
 		return array(
 			'room_id'         => $type_id,
-			'name'            => (string) I18n::decode( (string) ( $type->name ?? '' ) ),
-			'description'     => wp_strip_all_tags( (string) I18n::decode( (string) ( $type->description ?? '' ) ) ),
+			'name'            => I18n::translate_room_type_field( $type_id, 'name', (string) ( $type->name ?? '' ) ),
+			'description'     => wp_strip_all_tags( I18n::translate_room_type_field( $type_id, 'description', (string) ( $type->description ?? '' ) ) ),
 			'type'            => 'room_type',
 			'capacity'        => array(
 				'adults'   => (int) ( $type->max_adults ?? 0 ),

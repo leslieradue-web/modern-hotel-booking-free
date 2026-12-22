@@ -33,11 +33,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 class BookingsController {
 
 	/**
-	 * Lazy-initialized booking workstation view renderer.
-	 *
-	 * @var BookingWorkstationView|null
-	 */
-	private ?BookingWorkstationView $workstation_view = null;
+     * Lazy-initialized booking workstation view renderer.
+     */
+    private ?BookingWorkstationView $workstation_view = null;
 
 	/**
 	 * Get the booking workstation view instance.
@@ -45,9 +43,7 @@ class BookingsController {
 	 * @return BookingWorkstationView
 	 */
 	private function get_workstation_view(): BookingWorkstationView {
-		if ( null === $this->workstation_view ) {
-			$this->workstation_view = new BookingWorkstationView();
-		}
+		$this->workstation_view ??= new BookingWorkstationView();
 		return $this->workstation_view;
 	}
 
@@ -63,17 +59,26 @@ class BookingsController {
 		global $wpdb;
 		$tb = $wpdb->prefix . 'mhbo_bookings';
 
-		// Self-heal: ensure pending bookings with verified full payment progress to confirmed (Law 46)
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- 2026 BP: Using %i for safe table placeholder.
-		$wpdb->query(
-			$wpdb->prepare(
-				'UPDATE %i SET status = %s WHERE status = %s AND (payment_received = 1 OR payment_status = %s)',
-				$tb,
-				'confirmed',
-				'pending',
-				'completed'
-			)
-		);
+		// Self-heal: ensure pending bookings with verified full payment progress to confirmed (Law 46).
+		if (
+			( Capabilities::current_user_can( Capabilities::MANAGE_LHBO ) || Capabilities::current_user_can( Capabilities::MANAGE_SETTINGS ) )
+			&& false === get_transient( 'mhbo_pending_paid_healed' )
+		) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- 2026 BP: Using %i for safe table placeholder.
+			$healed = $wpdb->query(
+				$wpdb->prepare(
+					'UPDATE %i SET status = %s WHERE status = %s AND (payment_received = 1 OR payment_status = %s)',
+					$tb,
+					'confirmed',
+					'pending',
+					'completed'
+				)
+			);
+			if ( is_int( $healed ) && $healed > 0 ) {
+				Cache::bump( Cache::TABLE_BOOKINGS );
+			}
+			set_transient( 'mhbo_pending_paid_healed', 1, 5 * MINUTE_IN_SECONDS );
+		}
 
 		$edit_mode = false;
 		$add_mode  = false;
@@ -114,8 +119,7 @@ class BookingsController {
 					// Opening the reservation editor is a read-only GET view (matching WP core post.php?post=ID&action=edit),
 					// enabling admin email, iCal, and bookmark deep links. All state mutations enforce check_admin_referer() / nonces.
 					$edit_mode = true;
-                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-					$edit_data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}mhbo_bookings WHERE id = %d", $id ) );
+					$edit_data = Booking_Query::get_one( $id );
 				} elseif ( 'confirm' === $action ) {
 					if ( ! Capabilities::current_user_can( Capabilities::MANAGE_LHBO ) && ! Capabilities::current_user_can( Capabilities::MANAGE_SETTINGS ) ) {
 						wp_die( esc_html( I18n::get_label( 'msg_insufficient_permissions' ) ) );
@@ -181,8 +185,7 @@ class BookingsController {
 					&& ( Capabilities::current_user_can( Capabilities::MANAGE_LHBO ) || Capabilities::current_user_can( Capabilities::MANAGE_SETTINGS ) )
 				) {
 					$edit_mode = true;
-					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-					$edit_data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}mhbo_bookings WHERE id = %d", $id ) );
+					$edit_data = Booking_Query::get_one( $id );
 				}
 			}
 		}
@@ -200,7 +203,7 @@ class BookingsController {
 				$raw_booking_ids = isset( $_POST['booking_ids'] ) && is_array( $_POST['booking_ids'] ) ? (array) wp_unslash( $_POST['booking_ids'] ) : array();
 				$booking_ids     = array_values( array_filter( array_map( 'absint', $raw_booking_ids ) ) );
 
-				if ( empty( $booking_ids ) ) {
+				if ( $booking_ids === array() ) {
 					echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html( I18n::get_label( 'msg_no_bookings_selected' ) ) . '</p></div>';
 				} else {
 					$in_clause = implode( ',', array_fill( 0, count( $booking_ids ), '%d' ) );
@@ -230,7 +233,7 @@ class BookingsController {
 						Cache::invalidate_booking();
 					}
 
-					if ( ! empty( $affected_guest_ids ) && class_exists( GuestAsyncTasks::class ) ) {
+					if ( $affected_guest_ids !== array() && class_exists( GuestAsyncTasks::class ) ) {
 						foreach ( array_unique( $affected_guest_ids ) as $gid ) {
 							if ( $gid > 0 ) {
 								GuestAsyncTasks::queue_stats_recalculation( $gid );
@@ -238,18 +241,8 @@ class BookingsController {
 						}
 					}
 
-					// Invalidate dashboard statistics transients
-					$today_date = wp_date( 'Y-m-d' );
-					delete_transient( 'mhbo_widget_total_bookings' );
-					delete_transient( 'mhbo_widget_pending_bookings' );
-					delete_transient( 'mhbo_widget_today_bookings_' . $today_date );
-					delete_transient( 'mhbo_dashboard_total_bookings' );
-					delete_transient( 'mhbo_dashboard_pending_bookings' );
-					delete_transient( 'mhbo_dashboard_stats_' . $today_date );
-					delete_transient( 'mhbo_dashboard_ops_v260_' . $today_date );
-
 					/* translators: %d: number of deleted bookings */
-					echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( sprintf( I18n::get_label( 'msg_bulk_bookings_deleted' ), (int) $deleted_count ) ) . '</p></div>';
+					echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( sprintf( I18n::get_label( 'msg_bulk_bookings_deleted' ), $deleted_count ) ) . '</p></div>';
 				}
 			}
 		}
@@ -283,8 +276,12 @@ class BookingsController {
 			$guests           = absint( wp_unslash( $_POST['guests'] ?? 1 ) );
 			$children_count   = absint( wp_unslash( $_POST['children'] ?? 0 ) );
 			$child_ages       = isset( $_POST['child_ages'] ) && is_array( $_POST['child_ages'] ) ? Pricing::sanitize_child_ages( map_deep( wp_unslash( $_POST['child_ages'] ), 'sanitize_text_field' ) ) : array();
-			$total_price      = $can_override_pricing ? floatval( wp_unslash( $_POST['total_price'] ?? 0 ) ) : 0.0;
-			$discount_amount  = $can_override_pricing ? floatval( wp_unslash( $_POST['discount_amount'] ?? 0 ) ) : 0.0;
+			$child_ages       = $children_count > 0 ? array_slice( $child_ages, 0, $children_count ) : array();
+			
+			$total_price               = $can_override_pricing ? floatval( wp_unslash( $_POST['total_price'] ?? 0 ) ) : 0.0;
+			$has_manual_override_flag  = isset( $_POST['total_price_manual_override'] );
+			$is_manual_total_override  = $can_override_pricing && ( $has_manual_override_flag ? ( '1' === sanitize_text_field( (string) wp_unslash( $_POST['total_price_manual_override'] ) ) ) : ( $total_price > 0.0 ) );
+			$discount_amount  = $can_override_pricing ? max( 0.0, floatval( wp_unslash( $_POST['discount_amount'] ?? 0 ) ) ) : 0.0;
 			$coupon_code      = sanitize_text_field( wp_unslash( $_POST['coupon_code'] ?? '' ) );
 			$deposit_amount   = 0.0;
 			$deposit_received = 0;
@@ -315,9 +312,18 @@ class BookingsController {
 				|| ( '' !== $raw_payment_amount && floatval( $raw_payment_amount ) > 0 )
 				|| ( 0 !== $deposit_received && ( $deposit_amount > 0 || ( Tier::is_feature_enabled( 'deposits' ) && (bool) get_option( 'mhbo_deposits_enabled', 0 ) ) ) )
 			);
-			if ( $has_initial_payment && 'pending' === $post_status ) {
+			$has_explicit_status = isset( $_POST['status'] ) && '' !== sanitize_key( wp_unslash( $_POST['status'] ) );
+			if ( ! $has_explicit_status && $has_initial_payment && 'pending' === $post_status ) {
 				$post_status = 'confirmed';
 			}
+			$send_confirmed_email = isset( $_POST['send_confirmed_email'] )
+				? ( '1' === sanitize_text_field( wp_unslash( $_POST['send_confirmed_email'] ) ) )
+				: ( 1 === (int) get_option( 'mhbo_email_send_on_confirmed', 1 ) );
+			$send_payment_email   = $can_process_payments && (
+				isset( $_POST['send_payment_email'] )
+					? ( '1' === sanitize_text_field( wp_unslash( $_POST['send_payment_email'] ) ) )
+					: ( 1 === (int) get_option( 'mhbo_email_send_on_payment_collected', 1 ) )
+			);
 
 			$process_payload = array(
 				'customer_name'       => $customer_name,
@@ -345,7 +351,7 @@ class BookingsController {
 				'terms_accepted'      => 1,
 				'mhbo_terms_accepted' => 1,
 			);
-			if ( $can_override_pricing ) {
+			if ( $is_manual_total_override ) {
 				$process_payload['total_price'] = $total_price;
 			}
 			if ( is_array( $manual_tax_rates ) ) {
@@ -368,7 +374,7 @@ class BookingsController {
 				$submitted_pay_raw = ( $can_process_payments && isset( $_POST['payment_amount'] ) && '' !== $_POST['payment_amount'] )
 					? sanitize_text_field( (string) wp_unslash( $_POST['payment_amount'] ) )
 					: '';
-				$calc              = Pricing::calculate_booking_money( $room_id, $check_in, $check_out, $guests, $post_extras, $children_count, $child_ages, '' !== $posted_tax_mode ? $posted_tax_mode : null, $manual_tax_rates );
+				$calc              = Pricing::calculate_booking_money( $room_id, $check_in, $check_out, $guests, $post_extras, $children_count, $child_ages, '' !== $posted_tax_mode ? $posted_tax_mode : null, $manual_tax_rates, true );
 				$tax_data          = $calc['tax'] ?? null;
 				$curr_code         = ( is_array( $calc ) && isset( $calc['total'] ) && $calc['total'] instanceof Money ) ? $calc['total']->getCurrency() : Pricing::get_currency_code();
 
@@ -381,10 +387,20 @@ class BookingsController {
 
 				$eff_disc_m = Money::fromDecimal( (string) $discount_amount, $curr_code );
 
-if ( ! $can_override_pricing ) {
-					if ( is_array( $calc ) && isset( $calc['total'] ) && $calc['total'] instanceof Money ) {
-						$total_m = $calc['total'];
+if ( $eff_disc_m->isPositive() && is_array( $calc ) && isset( $calc['total'] ) ) {
+					$manual_recalc       = Tax::recalculate_with_coupon( $calc, $eff_disc_m, strtoupper( (string) $coupon_code ), $curr_code );
+					$tax_data            = $manual_recalc['tax'];
+					$calc['service_fee'] = $manual_recalc['service_fee'];
+					$calc['total']       = $manual_recalc['total'];
+					if ( ! $is_manual_total_override ) {
+						$eff_disc_m = $manual_recalc['applied_discount'];
 					}
+				}
+
+				if ( ! $is_manual_total_override ) {
+					$total_m = ( is_array( $calc ) && isset( $calc['total'] ) && $calc['total'] instanceof Money ) ? $calc['total'] : $total_m;
+				}
+				if ( ! $can_override_pricing ) {
 					
 				}
 
@@ -405,7 +421,8 @@ if ( ! $can_override_pricing ) {
 					'deposit_amount'    => $deposit_m->toDecimal(),
 					'deposit_received'  => 0,
 					'payment_amount'    => '0.00',
-					'remaining_balance' => $total_m->toDecimal(),
+					'remaining_balance'       => $total_m->toDecimal(),
+					'balance_expected_amount' => $total_m->toDecimal(),
 					'payment_received'  => 0,
 					'payment_status'    => 'pending',
 				);
@@ -453,16 +470,17 @@ if ( ! $can_override_pricing ) {
 				$wpdb->update( $tb, $update_data, array( 'id' => $new_id ) );
 
 				// Law 59: Record verified initial payment/deposit to Folio Payment Ledger
+				$manual_pay_type = '';
 				if ( $submitted_pay_m->isPositive() && class_exists( Pricing::class ) ) {
-					$current_user = wp_get_current_user();
-					$staff_label  = ( $current_user && $current_user->exists() ) ? $current_user->display_name : 'Staff';
-					$pay_type     = ( $payment_received || $submitted_pay_m->compare( $total_m ) >= 0 ) ? 'balance' : 'deposit';
-					$pay_memo     = ( 'deposit' === $pay_type ) ? __( 'Initial deposit recorded upon reservation creation', 'modern-hotel-booking' ) : __( 'Initial full payment recorded upon reservation creation', 'modern-hotel-booking' );
+					$current_user    = wp_get_current_user();
+					$staff_label     = ( $current_user && $current_user->exists() ) ? $current_user->display_name : 'Staff';
+					$manual_pay_type = ( $payment_received || $submitted_pay_m->compare( $total_m ) >= 0 ) ? 'balance' : 'deposit';
+					$pay_memo        = ( 'deposit' === $manual_pay_type ) ? __( 'Initial deposit recorded upon reservation creation', 'modern-hotel-booking' ) : __( 'Initial full payment recorded upon reservation creation', 'modern-hotel-booking' );
 					Pricing::record_payment(
 						$new_id,
 						$submitted_pay_m->toDecimal(),
 						$payment_method,
-						$pay_type,
+						$manual_pay_type,
 						'',
 						$pay_memo,
 						'Staff: ' . $staff_label
@@ -471,11 +489,37 @@ if ( ! $can_override_pricing ) {
 
 				Cache::invalidate_booking( $new_id, $room_id );
 				Pricing::clear_payment_amounts_cache();
-				do_action( 'mhbo_booking_created', $new_id );
-				if ( 'confirmed' === $post_status ) {
-					do_action( 'mhbo_booking_confirmed', $new_id );
-				} elseif ( 'checked_in' === $post_status ) {
-					do_action( 'mhbo_booking_status_changed', $new_id, 'checked_in' );
+
+				remove_action( 'mhbo_booking_created', array( Email::class, 'handle_booking_created' ), 20 );
+				remove_action( 'mhbo_booking_confirmed', array( Email::class, 'handle_booking_confirmed' ), 20 );
+				try {
+					do_action( 'mhbo_booking_created', $new_id );
+					if ( 'confirmed' === $post_status ) {
+						do_action( 'mhbo_booking_confirmed', $new_id );
+					} elseif ( 'checked_in' === $post_status ) {
+						do_action( 'mhbo_booking_status_changed', $new_id, 'checked_in' );
+					}
+				} finally {
+					add_action( 'mhbo_booking_created', array( Email::class, 'handle_booking_created' ), 20 );
+					add_action( 'mhbo_booking_confirmed', array( Email::class, 'handle_booking_confirmed' ), 20 );
+				}
+
+				if ( 'confirmed' === $post_status && $send_confirmed_email ) {
+					Email::send_booking_email( $new_id, 'confirmed', false );
+				} elseif ( 'pending' === $post_status && ! $submitted_pay_m->isPositive() && $send_confirmed_email && 1 === (int) get_option( 'mhbo_email_send_on_pending', 1 ) ) {
+					Email::send_booking_email( $new_id, 'pending', false );
+				}
+
+				if ( $submitted_pay_m->isPositive() ) {
+					do_action( 'mhbo_payment_recorded', $new_id, $manual_pay_type );
+					$manual_pay_payload = array(
+						'amount' => $submitted_pay_m->toDecimal(),
+						'method' => $payment_method,
+					);
+					if ( $send_payment_email ) {
+						Email::send_payment_confirmation_email( $new_id, $manual_pay_payload, $manual_pay_type );
+					}
+					Email::send_admin_payment_notification( $new_id, $manual_pay_payload );
 				}
 				$view_url = wp_nonce_url( admin_url( 'admin.php?page=mhbo-bookings&action=edit&id=' . $new_id ), 'mhbo_edit_booking_' . $new_id );
 				echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( I18n::get_label( 'msg_manual_booking_added' ) ) . ' <a href="' . esc_url( $view_url ) . '" class="button button-small" style="margin-left:8px;">' . esc_html__( 'Open Reservation Workstation →', 'modern-hotel-booking' ) . '</a></p></div>';
@@ -579,9 +623,12 @@ if ( ! $can_override_pricing ) {
 		$bookings_base_url = add_query_arg( $base_url_args, admin_url( 'admin.php' ) );
 
 		$all_rooms = Cache::is_enabled() ? wp_cache_get( 'mhbo_all_rooms', 'mhbo_rooms' ) : false;
+		if ( is_array( $all_rooms ) && array() !== $all_rooms && is_object( $all_rooms[0] ) && ! property_exists( $all_rooms[0], 'max_children' ) ) {
+			$all_rooms = false;
+		}
 		if ( false === $all_rooms ) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$all_rooms = $wpdb->get_results( "SELECT r.id, r.room_number, t.name as type_name, t.base_price FROM {$wpdb->prefix}mhbo_rooms r JOIN {$wpdb->prefix}mhbo_room_types t ON r.type_id = t.id ORDER BY (r.room_number + 0) ASC, r.room_number ASC, r.id ASC" );
+			$all_rooms = $wpdb->get_results( "SELECT r.id, r.room_number, t.name as type_name, t.base_price, t.max_adults, t.max_children, t.child_rate, t.child_age_free_limit FROM {$wpdb->prefix}mhbo_rooms r JOIN {$wpdb->prefix}mhbo_room_types t ON r.type_id = t.id ORDER BY (r.room_number + 0) ASC, r.room_number ASC, r.id ASC" );
 			if ( is_array( $all_rooms ) ) {
 				usort(
 					$all_rooms,
@@ -749,7 +796,8 @@ if ( Capabilities::current_user_can( Capabilities::MANAGE_GUESTS ) && class_exis
 				<?php if ( '' !== $payment_status_filter ) : ?>
 					<?php
 					if ( 'unpaid' === $payment_status_filter ) {
-						$pay_filter_label = I18n::get_label( 'label_outstanding_balance' );
+						$pay_filter_label = __( 'Outstanding Balance', 'modern-hotel-booking' );
+						
 					} elseif ( 'partial' === $payment_status_filter ) {
 						$pay_filter_label = I18n::get_label( 'label_status_partially_paid' );
 					} else {
@@ -868,7 +916,7 @@ if ( Capabilities::current_user_can( Capabilities::MANAGE_GUESTS ) && class_exis
 			if ( $pre_booking ) {
 				$curr_code         = class_exists( Pricing::class ) ? Pricing::get_currency_code() : 'USD';
 				$staged_discount_m = $can_override_pricing
-					? Money::fromDecimal( sanitize_text_field( (string) wp_unslash( $_POST['discount_amount'] ?? '0' ) ), $curr_code )
+					? Money::fromDecimal( (string) max( 0.0, floatval( sanitize_text_field( (string) wp_unslash( $_POST['discount_amount'] ?? '0' ) ) ) ), $curr_code )
 					: Money::fromDecimal( (string) ( $pre_booking->discount_amount ?? '0' ), $curr_code );
 				$staged_total_m    = Money::fromDecimal( sanitize_text_field( (string) wp_unslash( $_POST['total_price'] ?? '0' ) ), $curr_code );
 				$old_discount_m    = Money::fromDecimal( (string) ( $pre_booking->discount_amount ?? '0' ), $curr_code );
@@ -889,8 +937,88 @@ if ( Capabilities::current_user_can( Capabilities::MANAGE_GUESTS ) && class_exis
 				if ( '' !== $staged_coupon && $staged_is_new && ! $can_override_pricing ) {
 					$staged_discount_m = Money::fromCents( 0, $curr_code );
 				}
+				$pre_calc = null;
+				if ( ( '' !== $staged_coupon && $staged_is_new ) || ! $staged_discount_m->equals( $old_discount_m ) ) {
+					$pre_extras_in = array();
+					foreach ( Pricing::decode_stored_extras( $pre_booking->booking_extras ?? null ) as $pek => $pev ) {
+						$pid = sanitize_text_field( (string) ( $pev['id'] ?? $pek ) );
+						if ( '' !== $pid ) {
+							$pre_extras_in[ $pid ] = max( 1, (int) ( $pev['quantity'] ?? 1 ) );
+						}
+					}
+					$pre_cf = ! empty( $pre_booking->custom_fields ) ? json_decode( (string) $pre_booking->custom_fields, true ) : array();
+					if ( is_array( $pre_cf ) ) {
+						if ( ! empty( $pre_cf['_early_checkin'] ) && empty( $pre_extras_in['_early_checkin'] ) ) {
+							$pre_extras_in['_early_checkin'] = 1;
+						}
+						if ( ! empty( $pre_cf['_late_checkout'] ) && empty( $pre_extras_in['_late_checkout'] ) ) {
+							$pre_extras_in['_late_checkout'] = 1;
+						}
+					}
+					$pre_ages_raw  = ! empty( $pre_booking->children_ages ) ? ( is_string( $pre_booking->children_ages ) ? json_decode( (string) $pre_booking->children_ages, true ) : (array) $pre_booking->children_ages ) : array();
+					$pre_ages      = Pricing::sanitize_child_ages( $pre_ages_raw );
+					$pre_tax_mode  = (string) ( $pre_booking->tax_mode ?? '' );
+					$pre_tax_rates = null;
+					if ( class_exists( Tax::class ) && Tax::MODE_DISABLED === Tax::normalize_mode( $pre_tax_mode ) ) {
+						$pre_tax_rates = array(
+							'accommodation' => 0.0,
+							'extras'        => 0.0,
+						);
+					} else {
+						$tmp_pre_rates = array();
+						if ( isset( $pre_booking->tax_rate_accommodation ) && '' !== (string) $pre_booking->tax_rate_accommodation && is_numeric( $pre_booking->tax_rate_accommodation ) ) {
+							$tmp_pre_rates['accommodation'] = (float) $pre_booking->tax_rate_accommodation;
+						}
+						if ( isset( $pre_booking->tax_rate_extras ) && '' !== (string) $pre_booking->tax_rate_extras && is_numeric( $pre_booking->tax_rate_extras ) ) {
+							$tmp_pre_rates['extras'] = (float) $pre_booking->tax_rate_extras;
+						}
+						if ( array() !== $tmp_pre_rates ) {
+							$pre_tax_rates = $tmp_pre_rates;
+						}
+					}
+					$pre_calc      = Pricing::calculate_booking_money(
+						(int) $pre_booking->room_id,
+						(string) $pre_booking->check_in,
+						(string) $pre_booking->check_out,
+						max( 1, (int) ( $pre_booking->guests ?? 1 ) ),
+						$pre_extras_in,
+						max( 0, (int) ( $pre_booking->children ?? 0 ) ),
+						$pre_ages,
+						'' !== $pre_tax_mode ? $pre_tax_mode : null,
+						$pre_tax_rates,
+						true
+					);
+				}
 
-if ( ! $staged_discount_m->equals( $old_discount_m ) ) {
+if ( ! $recalc_staged && ! $staged_discount_m->equals( $old_discount_m ) ) {
+					if ( is_array( $pre_calc ) && isset( $pre_calc['total'] ) && $pre_calc['total'] instanceof Money ) {
+						$pre_recalc                           = Tax::recalculate_with_coupon( $pre_calc, $staged_discount_m, strtoupper( trim( $staged_coupon ) ), $curr_code );
+						$rt_totals                            = $pre_recalc['tax']['totals'] ?? array();
+						$rt_to_str                            = static fn( mixed $val ): string => ( $val instanceof Money )
+							? $val->toDecimal()
+							: Money::fromDecimal( (string) ( $val ?? '0' ), $curr_code )->toDecimal();
+						$staged_updates['service_fee_amount'] = $pre_recalc['service_fee']->toDecimal();
+						$staged_updates['service_fee_net']    = $rt_to_str( $rt_totals['service_fee_net'] ?? null );
+						$staged_updates['service_fee_tax']    = $rt_to_str( $rt_totals['service_fee_tax'] ?? null );
+						$staged_updates['room_total_net']     = $rt_to_str( $rt_totals['room_net'] ?? null );
+						$staged_updates['room_tax']           = $rt_to_str( $rt_totals['room_tax'] ?? null );
+						$staged_updates['children_total_net'] = $rt_to_str( $rt_totals['children_net'] ?? null );
+						$staged_updates['children_tax']       = $rt_to_str( $rt_totals['children_tax'] ?? null );
+						$staged_updates['extras_total_net']   = $rt_to_str( $rt_totals['extras_net'] ?? null );
+						$staged_updates['extras_tax']         = $rt_to_str( $rt_totals['extras_tax'] ?? null );
+						$staged_updates['subtotal_net']       = $rt_to_str( $rt_totals['subtotal_net'] ?? null );
+						$staged_updates['total_tax']          = $rt_to_str( $rt_totals['total_tax'] ?? null );
+						$staged_updates['total_gross']        = $pre_recalc['total']->toDecimal();
+						$staged_updates['tax_breakdown']      = (string) wp_json_encode( $pre_recalc['tax'] );
+						if ( ! $total_touched ) {
+							$staged_discount_m             = $pre_recalc['applied_discount'];
+							$staged_updates['total_price'] = $pre_recalc['total']->toDecimal();
+							$recalc_staged                 = true;
+						}
+					}
+				}
+
+				if ( ! $staged_discount_m->equals( $old_discount_m ) ) {
 					$staged_updates['discount_amount'] = $staged_discount_m->toDecimal();
 				}
 
@@ -978,7 +1106,7 @@ if ( ! $staged_discount_m->equals( $old_discount_m ) ) {
 							$admin_ok         = Email::send_admin_payment_notification( $record_bid, $payment_payload );
 							$email_dispatched = ( $guest_ok || $admin_ok );
 						}
-					} catch ( \Throwable $e ) {
+					} catch ( \Throwable ) {
 						$email_dispatched = false;
 					}
 				}
@@ -1119,6 +1247,7 @@ if ( ! $staged_discount_m->equals( $old_discount_m ) ) {
 		$guests              = absint( wp_unslash( $_POST['guests'] ?? 1 ) );
 		$children_count      = absint( wp_unslash( $_POST['children'] ?? 0 ) );
 		$child_ages          = isset( $_POST['child_ages'] ) && is_array( $_POST['child_ages'] ) ? Pricing::sanitize_child_ages( map_deep( wp_unslash( $_POST['child_ages'] ), 'sanitize_text_field' ) ) : array();
+		$child_ages          = $children_count > 0 ? array_slice( $child_ages, 0, $children_count ) : array();
 		$payment_received    = ( $can_process_payments && isset( $_POST['payment_received'] ) && sanitize_text_field( wp_unslash( $_POST['payment_received'] ) ) === '1' ) ? 1 : 0;
 		$deposit_received    = 0;
 		$deposit_amount_edit = 0.0;
@@ -1126,7 +1255,7 @@ if ( ! $staged_discount_m->equals( $old_discount_m ) ) {
 		
 		$payment_status      = sanitize_key( wp_unslash( $_POST['payment_status'] ?? 'pending' ) );
 		$total_price_edit    = $can_override_pricing ? floatval( wp_unslash( $_POST['total_price'] ?? 0 ) ) : 0.0;
-		$discount_amount     = $can_override_pricing ? floatval( wp_unslash( $_POST['discount_amount'] ?? 0 ) ) : 0.0;
+		$discount_amount     = $can_override_pricing ? max( 0.0, floatval( wp_unslash( $_POST['discount_amount'] ?? 0 ) ) ) : 0.0;
 		$coupon_code         = sanitize_text_field( wp_unslash( $_POST['coupon_code'] ?? '' ) );
 		$customer_name       = sanitize_text_field( wp_unslash( $_POST['customer_name'] ?? '' ) );
 		$customer_email      = sanitize_email( wp_unslash( $_POST['customer_email'] ?? '' ) );
@@ -1146,6 +1275,13 @@ if ( ! $staged_discount_m->equals( $old_discount_m ) ) {
 		}
 
 		$old_status            = (string) ( $old_booking->status ?? '' );
+		$allowed_statuses      = array( 'pending', 'pending_payment', 'confirmed', 'checked_in', 'checked_out', 'cancelled', 'refunded', 'no_show', 'failed' );
+		if ( ! in_array( $new_status, $allowed_statuses, true ) ) {
+			$new_status = in_array( $old_status, $allowed_statuses, true ) ? $old_status : 'pending';
+		}
+		if ( ! $can_issue_refunds && 'refunded' === $new_status && 'refunded' !== $old_status ) {
+			$new_status = '' !== $old_status ? $old_status : 'pending';
+		}
 		$old_check_in          = (string) ( $old_booking->check_in ?? '' );
 		$old_check_out         = (string) ( $old_booking->check_out ?? '' );
 		$old_room_id           = (int) ( $old_booking->room_id ?? 0 );
@@ -1262,7 +1398,23 @@ $pricing_inputs_changed = $this->did_booking_pricing_inputs_change(
 			$coupon_code
 		);
 
+		$edit_room_data = Pricing::get_room_pricing_data( $room_id );
+		if ( $edit_room_data instanceof \stdClass ) {
+			$edit_max_adults = (int) ( $edit_room_data->max_adults ?? 0 );
+			if ( $guests < 1 || $guests > $edit_max_adults ) {
+				echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( sprintf( I18n::get_label( 'label_max_adults_error' ), $edit_max_adults ) ) . '</p></div>';
+				$edit_mode = true;
+				return;
+			}
+			
+		}
+
 		$calc     = Pricing::calculate_booking_money( $room_id, $check_in, $check_out, $guests, $post_extras, $children_count, $child_ages, $effective_tax_mode, $effective_tax_rates, true );
+		if ( ! is_array( $calc ) ) {
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( I18n::get_label( 'label_price_calc_error' ) ) . '</p></div>';
+			$edit_mode = true;
+			return;
+		}
 		$tax_data = $calc['tax'] ?? null;
 
 // Construct canonical serializable booking_extras map from pricing breakdown
@@ -1302,8 +1454,34 @@ $pricing_inputs_changed = $this->did_booking_pricing_inputs_change(
 		} else {
 			$edit_coupon_disc_m = Money::fromDecimal( (string) $discount_amount, $curr_code );
 		}
+		
+		$edit_recalc = null;
+		if ( $edit_coupon_disc_m->isPositive() && $calc && isset( $calc['total'] ) ) {
+			$edit_recalc         = Tax::recalculate_with_coupon( $calc, $edit_coupon_disc_m, $edit_coupon_code, $curr_code );
+			$tax_data            = $edit_recalc['tax'];
+			$calc['service_fee'] = $edit_recalc['service_fee'];
+			$calc['total']       = $edit_recalc['total'];
+		}
 
-$calc_curr = $curr_code;
+		$old_discount_m   = Money::fromDecimal( (string) ( $old_booking->discount_amount ?? '0' ), $curr_code );
+		$discount_changed = ! $edit_coupon_disc_m->equals( $old_discount_m );
+		$tax_changed      = false;
+		if ( $can_override_tax ) {
+			if ( $effective_tax_mode !== $old_tax_mode ) {
+				$tax_changed = true;
+			} elseif ( is_array( $effective_tax_rates ) ) {
+				$old_acc_r = isset( $old_booking->tax_rate_accommodation ) && '' !== (string) $old_booking->tax_rate_accommodation ? floatval( $old_booking->tax_rate_accommodation ) : null;
+				$old_ext_r = isset( $old_booking->tax_rate_extras ) && '' !== (string) $old_booking->tax_rate_extras ? floatval( $old_booking->tax_rate_extras ) : null;
+				if ( isset( $effective_tax_rates['accommodation'] ) && ( null === $old_acc_r || abs( $effective_tax_rates['accommodation'] - $old_acc_r ) > 0.0001 ) ) {
+					$tax_changed = true;
+				}
+				if ( isset( $effective_tax_rates['extras'] ) && ( null === $old_ext_r || abs( $effective_tax_rates['extras'] - $old_ext_r ) > 0.0001 ) ) {
+					$tax_changed = true;
+				}
+			}
+		}
+
+		$calc_curr = $curr_code;
 		if ( ! $can_override_pricing ) {
 			if ( $pricing_inputs_changed && isset( $calc['total'] ) && $calc['total'] instanceof Money && $calc['total']->isPositive() ) {
 				$total_money_val  = $calc['total'];
@@ -1315,16 +1493,24 @@ $calc_curr = $curr_code;
 		} else {
 			$total_money_val = Money::fromDecimal( (string) $total_price_edit, $calc_curr );
 
-			if ( isset( $calc['total'] ) && $calc['total'] instanceof Money && $calc['total']->isPositive() ) {
-				$calc_total_m      = $calc['total'];
-				$submitted_total_m = $total_money_val;
-				$snap_raw          = isset( $_POST['total_price_snapshot'] ) ? sanitize_text_field( (string) wp_unslash( $_POST['total_price_snapshot'] ) ) : (string) ( $old_booking->total_price ?? '0' );
-				$snapshot_total_m  = Money::fromDecimal( $snap_raw, $calc_curr );
-				$field_was_touched = ! $submitted_total_m->equals( $snapshot_total_m );
+			if ( isset( $calc['total'] ) && $calc['total'] instanceof Money && ! $calc['total']->isNegative() ) {
+				$calc_total_m           = $calc['total'];
+				$submitted_total_m      = $total_money_val;
+				$snap_raw               = isset( $_POST['total_price_snapshot'] ) ? sanitize_text_field( (string) wp_unslash( $_POST['total_price_snapshot'] ) ) : (string) ( $old_booking->total_price ?? '0' );
+				$snapshot_total_m       = Money::fromDecimal( $snap_raw, $calc_curr );
+				$field_was_touched      = ! $submitted_total_m->equals( $snapshot_total_m );
+				$has_override_flag      = isset( $_POST['total_price_manual_override'] );
+				$manual_override_active = $has_override_flag
+					? ( '1' === sanitize_text_field( (string) wp_unslash( $_POST['total_price_manual_override'] ) ) )
+					: $field_was_touched;
 
-				if ( ! $field_was_touched && ! $calc_total_m->equals( $submitted_total_m ) ) {
+				if ( ! $manual_override_active && ( $pricing_inputs_changed || $discount_changed || $tax_changed || ! $field_was_touched ) && ! $calc_total_m->equals( $submitted_total_m ) ) {
 					$total_price_edit = $calc_total_m->toDecimal();
 					$total_money_val  = $calc_total_m;
+				}
+				if ( ! $manual_override_active && is_array( $edit_recalc ) ) {
+					$edit_coupon_disc_m = $edit_recalc['applied_discount'];
+					$discount_amount    = floatval( $edit_coupon_disc_m->toDecimal() );
 				}
 			}
 		}
@@ -1437,7 +1623,7 @@ $calc_curr = $curr_code;
 
 			// Stage ledger adjustment to commit AFTER room lock + availability check + DB update succeed.
 			$existing_ledger_txns  = class_exists( Pricing::class ) ? Pricing::get_payment_ledger( $old_booking ) : array();
-			$has_ledger_txns       = ! empty( $existing_ledger_txns );
+			$has_ledger_txns       = $existing_ledger_txns !== array();
 			$should_record_initial = ! $has_ledger_txns && $final_pay_m->isPositive() && ( 1 === $payment_received || 1 === $deposit_received );
 
 			$pay_diff_m = $final_pay_m->subtract( $old_pay_m );
@@ -1510,10 +1696,10 @@ $calc_curr = $curr_code;
 				'status'                  => $new_status,
 				'booking_language'        => $booking_language,
 				'admin_notes'             => $admin_notes,
-				'booking_extras'          => ! empty( $booking_extras ) ? wp_json_encode( $booking_extras ) : null,
+				'booking_extras'          => $booking_extras !== array() ? wp_json_encode( $booking_extras ) : null,
 				'guests'                  => $guests,
 
-'custom_fields'           => ! empty( $mhbo_custom ) ? wp_json_encode( $mhbo_custom ) : null,
+'custom_fields'           => $mhbo_custom !== array() ? wp_json_encode( $mhbo_custom ) : null,
 				'tax_enabled'             => $preserve_financial_ledger ? (int) ( $old_booking->tax_enabled ?? 0 ) : ( ( $tax_data && $tax_data['enabled'] ) ? 1 : 0 ),
 				'tax_mode'                => $preserve_financial_ledger ? (string) ( $old_booking->tax_mode ?? $effective_tax_mode ) : $effective_tax_mode,
 				'tax_rate_accommodation'  => $preserve_financial_ledger ? ( $old_booking->tax_rate_accommodation ?? 0 ) : ( $tax_data['rates']['accommodation'] ?? 0 ),
@@ -1560,14 +1746,14 @@ $calc_curr = $curr_code;
 				}
 			}
 
-// Invalidate booking, date-range & payment caches BEFORE firing email hooks so templates read fresh DB data.
-			Cache::invalidate_booking( $booking_id, $room_id );
-			if ( $old_room_id > 0 && $old_room_id !== $room_id ) {
-				Cache::invalidate_booking( $booking_id, $old_room_id );
-			}
+// Invalidate date-range transients BEFORE bumping table version, then clear booking & payment caches.
 			if ( $dates_changed || ( $old_room_id > 0 && $old_room_id !== $room_id ) ) {
 				Cache::invalidate_date_range( $old_check_in, $old_check_out, $old_room_id > 0 ? $old_room_id : $room_id );
 				Cache::invalidate_date_range( $check_in, $check_out, $room_id );
+			}
+			Cache::invalidate_booking( $booking_id, $room_id );
+			if ( $old_room_id > 0 && $old_room_id !== $room_id ) {
+				Cache::invalidate_booking( $booking_id, $old_room_id );
 			}
 			Pricing::clear_payment_amounts_cache();
 
@@ -1589,11 +1775,38 @@ $calc_curr = $curr_code;
 				// Send email notification when status changes
 				do_action( 'mhbo_booking_status_changed', $booking_id, $new_status );
 				if ( 'confirmed' === $new_status ) {
-					do_action( 'mhbo_booking_confirmed', $booking_id );
-					$status_email_dispatched = ( 0 === (int) ( $old_booking->email_sent ?? 0 ) );
+					$send_edit_confirmed = isset( $_POST['send_confirmed_email'] )
+						? ( '1' === sanitize_text_field( wp_unslash( $_POST['send_confirmed_email'] ) ) )
+						: ( 1 === (int) get_option( 'mhbo_email_send_on_confirmed', 1 ) );
+					if ( ! $send_edit_confirmed ) {
+						remove_action( 'mhbo_booking_confirmed', array( Email::class, 'handle_booking_confirmed' ), 20 );
+						try {
+							do_action( 'mhbo_booking_confirmed', $booking_id );
+						} finally {
+							add_action( 'mhbo_booking_confirmed', array( Email::class, 'handle_booking_confirmed' ), 20 );
+						}
+					} else {
+						do_action( 'mhbo_booking_confirmed', $booking_id );
+						$status_email_dispatched = ( 0 === (int) ( $old_booking->email_sent ?? 0 ) );
+					}
 				} elseif ( 'cancelled' === $new_status ) {
 					do_action( 'mhbo_booking_cancelled', $booking_id );
 					$status_email_dispatched = true;
+				}
+			}
+
+			if ( is_array( $pending_ledger_adj ) && 'refund' !== $pending_ledger_adj['type'] && class_exists( Email::class ) ) {
+				$send_edit_payment = isset( $_POST['send_payment_email'] )
+					? ( '1' === sanitize_text_field( wp_unslash( $_POST['send_payment_email'] ) ) )
+					: ( 1 === (int) get_option( 'mhbo_email_send_on_payment_collected', 1 ) );
+				if ( $send_edit_payment ) {
+					$edit_pay_payload = array(
+						'amount' => $pending_ledger_adj['amount'],
+						'method' => $payment_method,
+						'note'   => $pending_ledger_adj['note'],
+					);
+					Email::send_payment_confirmation_email( $booking_id, $edit_pay_payload, $pending_ledger_adj['type'] );
+					Email::send_admin_payment_notification( $booking_id, $edit_pay_payload );
 				}
 			}
 
@@ -1605,15 +1818,6 @@ $calc_curr = $curr_code;
 			) {
 				Email::send_stay_dates_updated_email( $booking_id, $old_check_in, $old_check_out, $old_total_str );
 			}
-
-			// Invalidate dashboard statistics transients
-			$today_date = wp_date( 'Y-m-d' );
-			delete_transient( 'mhbo_widget_total_bookings' );
-			delete_transient( 'mhbo_widget_pending_bookings' );
-			delete_transient( 'mhbo_widget_today_bookings_' . $today_date );
-			delete_transient( 'mhbo_dashboard_total_bookings' );
-			delete_transient( 'mhbo_dashboard_pending_bookings' );
-			delete_transient( 'mhbo_dashboard_stats_' . $today_date );
 
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( I18n::get_label( 'msg_booking_updated' ) ) . '</p></div>';
 			$edit_mode = false;
@@ -1650,7 +1854,7 @@ $calc_curr = $curr_code;
 
 		$is_crm_active = class_exists( GuestManager::class ) && GuestManager::is_enabled();
 
-		if ( $is_crm_active && ! empty( $calendar_bookings ) ) {
+		if ( $is_crm_active && $calendar_bookings !== array() ) {
 			$mismatched_emails = array();
 			foreach ( $calendar_bookings as $b ) {
 				$c_email = strtolower( trim( (string) ( $b->customer_email ?? '' ) ) );
@@ -1663,20 +1867,18 @@ $calc_curr = $curr_code;
 				}
 			}
 
-			if ( ! empty( $mismatched_emails ) ) {
+			if ( $mismatched_emails !== array() ) {
 				$matched_guests = GuestManager::get_active_guests_by_emails( array_keys( $mismatched_emails ) );
 
 				$email_to_guest = array();
-				if ( ! empty( $matched_guests ) ) {
-					foreach ( $matched_guests as $mg ) {
+				foreach ( $matched_guests as $mg ) {
 						$e1 = strtolower( trim( (string) $mg->email_normalized ) );
 						$e2 = strtolower( trim( (string) $mg->email ) );
-						if ( '' !== $e1 && ! isset( $email_to_guest[ $e1 ] ) ) {
-							$email_to_guest[ $e1 ] = $mg;
-						}
-						if ( '' !== $e2 && ! isset( $email_to_guest[ $e2 ] ) ) {
-							$email_to_guest[ $e2 ] = $mg;
-						}
+					if ( '' !== $e1 && ! isset( $email_to_guest[ $e1 ] ) ) {
+						$email_to_guest[ $e1 ] = $mg;
+					}
+					if ( '' !== $e2 && ! isset( $email_to_guest[ $e2 ] ) ) {
+						$email_to_guest[ $e2 ] = $mg;
 					}
 				}
 
@@ -1746,9 +1948,7 @@ $calc_curr = $curr_code;
 
 			while ( $current_time < $end_time ) {
 				$date_str = gmdate( 'Y-m-d', $current_time );
-				if ( ! isset( $occupancy[ $date_str ] ) ) {
-					$occupancy[ $date_str ] = array();
-				}
+				$occupancy[ $date_str ] ??= array();
 				$occupancy[ $date_str ][ $room_key ] = true;
 				$current_time                        = strtotime( '+1 day', $current_time );
 			}
@@ -1803,7 +2003,7 @@ $extended_props = array(
 				'crm_url'             => $crm_url,
 				'balance_url'         => $balance_link,
 				'remaining_balance'   => $rem_bal_m->isPositive() ? I18n::format_currency( $rem_bal_m ) : '',
-				'access_enabled'      => class_exists( 'ProRemoved' ) && ProRemoved::is_system_enabled(),
+				'access_enabled'      => class_exists( ProRemoved::class ) && ProRemoved::is_system_enabled(),
 			);
 
 			// Check if this booking checks out on a Sunday (w === '0')
@@ -1852,7 +2052,7 @@ $extended_props = array(
 		if ( $total_rooms > 0 ) {
 			foreach ( $occupancy as $date => $rooms ) {
 				if ( count( $rooms ) >= $total_rooms ) {
-					$full_days[] = (string) $date;
+					$full_days[] = $date;
 				}
 			}
 		}

@@ -9,7 +9,7 @@
  *
  * @package ModernHotelBooking
  * @since 2.0.1
- * @version 3.0.6
+ * @version 3.0.7
  */
 
 ( function () {
@@ -126,32 +126,255 @@
 		} // Not on Add or Edit page for this prefix
 
 		const form = totalPriceInput.closest( 'form' );
+		const manualOverrideInput = document.getElementById(
+			prefix + '_total_price_manual_override'
+		);
+		const guestsInput = document.getElementById( prefix + '_guests' );
+		const childrenInput = document.getElementById( prefix + '_children' );
+		const childrenPolicyHint = document.getElementById(
+			prefix + '_children_policy_hint'
+		);
+		const agesRow = document.getElementById( prefix + '_child_ages_row' );
+		const agesContainer = document.getElementById(
+			prefix + '_child_ages_container'
+		);
 		let calculationTimeout = null;
 		let pendingCalculation = false;
 
-		// List for changes in child ages (dynamically added inputs)
-		const childAgesContainers = [
-			'mhbo_add_child_ages_container',
-			'mhbo_edit_child_ages_container',
-		];
-		childAgesContainers.forEach( ( id ) => {
-			const container = document.getElementById( id );
-			if ( container ) {
-				container.addEventListener( 'change', function ( e ) {
-					if ( e.target && e.target.name === 'child_ages[]' ) {
-						updatePrices();
-					}
-				} );
-				// Also listen for input event for more real-time feedback
-				container.addEventListener( 'input', function ( e ) {
-					if ( e.target && e.target.name === 'child_ages[]' ) {
-						// Debounce price update for typing
-						clearTimeout( window.mhboPriceTimer );
-						window.mhboPriceTimer = setTimeout( updatePrices, 300 );
-					}
-				} );
+		function getCurrencySymbol() {
+			return (
+				( config && config.currencySymbol ) ||
+				( window.mhboAdminBookingsConfig &&
+					window.mhboAdminBookingsConfig.currencySymbol ) ||
+				( window.mhboAdminBookingsData &&
+					window.mhboAdminBookingsData.currencySymbol ) ||
+				'$'
+			);
+		}
+
+		function getSelectedRoomPolicy() {
+			const opt =
+				roomSelect && roomSelect.selectedOptions
+					? roomSelect.selectedOptions[ 0 ]
+					: null;
+			if ( ! opt || ! opt.value ) {
+				return null;
 			}
-		} );
+			const maxAdults =
+				opt.dataset.maxAdults !== undefined
+					? parseInt( opt.dataset.maxAdults, 10 )
+					: 20;
+			const maxChildren =
+				opt.dataset.maxChildren !== undefined
+					? parseInt( opt.dataset.maxChildren, 10 )
+					: 20;
+			const childRate =
+				opt.dataset.childRate !== undefined
+					? parseFloat( opt.dataset.childRate ) || 0
+					: 0;
+			const freeLimit =
+				opt.dataset.childFreeLimit !== undefined
+					? parseInt( opt.dataset.childFreeLimit, 10 ) || 0
+					: 0;
+			return {
+				maxAdults: isNaN( maxAdults ) || maxAdults < 1 ? 1 : maxAdults,
+				maxChildren:
+					isNaN( maxChildren ) || maxChildren < 0 ? 0 : maxChildren,
+				childRate,
+				freeLimit: freeLimit < 0 ? 0 : freeLimit,
+			};
+		}
+
+		function syncOccupancyPill() {
+			if ( prefix !== 'mhbo_add' ) {
+				return;
+			}
+			const gPill = document.getElementById( 'mhbo_add_occupancy_pill' );
+			if ( ! gPill ) {
+				return;
+			}
+			const gVal = parseInt( guestsInput ? guestsInput.value : 1, 10 ) || 1;
+			const cVal = parseInt( childrenInput ? childrenInput.value : 0, 10 ) || 0;
+			const totalGuests = gVal + cVal;
+			gPill.textContent =
+				'👥 ' + totalGuests + ( totalGuests === 1 ? ' Guest' : ' Guests' );
+		}
+
+		function syncChildAgeInputs( clampToRoom ) {
+			if ( ! childrenInput || ! agesRow || ! agesContainer ) {
+				return;
+			}
+			if ( childrenInput.type === 'hidden' ) {
+				agesRow.style.display = 'none';
+				agesContainer.innerHTML = '';
+				return;
+			}
+			let count = Math.max( 0, parseInt( childrenInput.value, 10 ) || 0 );
+			if ( clampToRoom ) {
+				const policy = getSelectedRoomPolicy();
+				if ( policy && count > policy.maxChildren ) {
+					count = policy.maxChildren;
+					childrenInput.value = String( count );
+				}
+			}
+			if ( count > 0 ) {
+				agesRow.style.display = '';
+				const existing = agesContainer.querySelectorAll(
+					'input[name="child_ages[]"]'
+				);
+				const vals = [];
+				existing.forEach( function ( inp ) {
+					vals.push( inp.value );
+				} );
+				if ( existing.length === count ) {
+					return;
+				}
+				const agePlaceholder =
+					config.i18n && config.i18n.childAgePlaceholder
+						? config.i18n.childAgePlaceholder
+						: 'Age';
+				agesContainer.innerHTML = '';
+				for ( let i = 0; i < count; i++ ) {
+					const lbl = document.createElement( 'label' );
+					lbl.style.display = 'inline-flex';
+					lbl.style.alignItems = 'center';
+					lbl.style.gap = '4px';
+					lbl.style.fontSize = '12px';
+					const span = document.createElement( 'span' );
+					span.textContent = 'Child ' + ( i + 1 ) + ' Age:';
+					const inp = document.createElement( 'input' );
+					inp.type = 'number';
+					inp.name = 'child_ages[]';
+					inp.value = vals[ i ] !== undefined ? vals[ i ] : '';
+					inp.placeholder = agePlaceholder;
+					inp.min = '0';
+					inp.max = '17';
+					inp.className = 'small-text';
+					inp.style.width = '60px';
+					lbl.appendChild( span );
+					lbl.appendChild( inp );
+					agesContainer.appendChild( lbl );
+				}
+			} else {
+				agesRow.style.display = 'none';
+				agesContainer.innerHTML = '';
+			}
+		}
+
+		function syncRoomOccupancyPolicy( clampValues ) {
+			const policy = getSelectedRoomPolicy();
+			const childrenEnabled =
+				config.childrenEnabled !== undefined
+					? parseInt( config.childrenEnabled, 10 ) !== 0
+					: true;
+			const currSymbol = getCurrencySymbol();
+
+			if ( guestsInput && policy ) {
+				guestsInput.max = String( policy.maxAdults );
+				const currentGuests = parseInt( guestsInput.value, 10 ) || 1;
+				if ( clampValues && currentGuests > policy.maxAdults ) {
+					guestsInput.value = String( policy.maxAdults );
+					const msgTpl =
+						config.i18n && config.i18n.maxAdultsExceeded
+							? config.i18n.maxAdultsExceeded
+							: 'This room allows at most %d adults.';
+					showAdminNotice(
+						msgTpl.replace( '%d', String( policy.maxAdults ) ),
+						'warning'
+					);
+				}
+			}
+
+			if ( childrenInput && childrenInput.type === 'number' && policy ) {
+				childrenInput.max = String( policy.maxChildren );
+				const currentChildren = parseInt( childrenInput.value, 10 ) || 0;
+				if ( clampValues && currentChildren > policy.maxChildren ) {
+					childrenInput.value = String( policy.maxChildren );
+					const msgTpl =
+						config.i18n && config.i18n.maxChildrenExceeded
+							? config.i18n.maxChildrenExceeded
+							: 'This room allows at most %d children.';
+					showAdminNotice(
+						msgTpl.replace( '%d', String( policy.maxChildren ) ),
+						'warning'
+					);
+				}
+			}
+
+			if ( childrenPolicyHint ) {
+				if ( ! childrenEnabled ) {
+					childrenPolicyHint.textContent =
+						config.i18n && config.i18n.childPolicyDisabled
+							? config.i18n.childPolicyDisabled
+							: 'Children pricing is disabled in General Settings.';
+				} else if ( ! policy ) {
+					childrenPolicyHint.textContent = '';
+				} else if ( policy.maxChildren <= 0 ) {
+					childrenPolicyHint.textContent =
+						config.i18n && config.i18n.adultsOnly
+							? config.i18n.adultsOnly
+							: 'Adults only for this room type.';
+				} else {
+					const parts = [
+						'Max ' +
+							policy.maxChildren +
+							' ' +
+							( policy.maxChildren === 1 ? 'child' : 'children' ),
+					];
+					if ( policy.childRate > 0 ) {
+						parts.push(
+							currSymbol + policy.childRate.toFixed( 2 ) + '/night'
+						);
+					} else {
+						parts.push( 'Free' );
+					}
+					if ( policy.freeLimit > 0 ) {
+						parts.push(
+							'ages 0–' + policy.freeLimit + ' free'
+						);
+					} else {
+						parts.push( 'age 0 (infant) free' );
+					}
+					const activeGuests =
+						parseInt( guestsInput ? guestsInput.value : 1, 10 ) || 1;
+					if ( policy.childRate > 0 && activeGuests < policy.maxAdults ) {
+						const openSlots = policy.maxAdults - activeGuests;
+						parts.push(
+							openSlots +
+								' empty adult slot' +
+								( openSlots === 1 ? '' : 's' ) +
+								' fill free'
+						);
+					}
+					childrenPolicyHint.textContent = parts.join( ' • ' );
+				}
+			}
+		}
+
+		// Listen for changes in child ages (dynamically added inputs) scoped to this form prefix
+		if ( agesContainer ) {
+			agesContainer.addEventListener( 'change', function ( e ) {
+				if ( e.target && e.target.name === 'child_ages[]' ) {
+					updatePrices();
+				}
+			} );
+			agesContainer.addEventListener( 'input', function ( e ) {
+				if ( e.target && e.target.name === 'child_ages[]' ) {
+					clearTimeout( window.mhboPriceTimer );
+					window.mhboPriceTimer = setTimeout( updatePrices, 300 );
+				}
+			} );
+		}
+
+		// Track explicit manual total overrides by managers/administrators
+		if ( manualOverrideInput && ! totalPriceInput.readOnly ) {
+			totalPriceInput.addEventListener( 'input', function () {
+				manualOverrideInput.value = '1';
+			} );
+			totalPriceInput.addEventListener( 'change', function () {
+				manualOverrideInput.value = '1';
+			} );
+		}
 
 		/**
 		 * Helper to perform the calculation
@@ -278,11 +501,17 @@
 					check_out: checkOut,
 					guests,
 					children,
-					children_ages: childrenAges,
+					child_ages: childrenAges,
 					extras,
 					coupon_code: couponCode,
 					source: 'admin',
 				};
+				if ( ! couponCode && discountInput ) {
+					const manualDiscVal = parseFloat( discountInput.value ) || 0;
+					if ( manualDiscVal > 0 ) {
+						calcPayload.discount_amount = manualDiscVal;
+					}
+				}
 				if ( bookingIdVal > 0 ) {
 					calcPayload.booking_id = bookingIdVal;
 					calcPayload.exclude_id = bookingIdVal;
@@ -328,13 +557,16 @@
 									const disc = parseFloat( data.coupon_discount ) || 0;
 									discountInput.value = disc.toFixed( 2 );
 								}
-							} else {
+							} else if ( data.manual_discount === undefined ) {
 								const manualDiscount = parseFloat( discountInput ? discountInput.value : 0 ) || 0;
 								if ( manualDiscount > 0 ) {
 									total = Math.max( 0, total - manualDiscount );
 								}
 							}
 							totalPriceInput.value = total.toFixed( 2 );
+							if ( manualOverrideInput ) {
+								manualOverrideInput.value = '0';
+							}
 
 							// If in edit mode and total increased above currently paid amount, uncheck full payment received
 							if ( prefix === 'mhbo_edit' ) {
@@ -419,12 +651,25 @@
 							}
 
 							calculateOutstanding();
+						} else {
+							const apiErrMsg =
+								( data && data.message ) ||
+								( config.i18n && config.i18n.calcError
+									? config.i18n.calcError
+									: 'Could not recalculate pricing for the selected occupancy or dates.' );
+							showAdminNotice( apiErrMsg, 'warning' );
 						}
 					} )
 					.catch( function ( err ) {
 						totalPriceInput.style.opacity = '1';
 						pendingCalculation = false;
 						window.mhboCalcStartTime = null;
+						const errMsg =
+							( err && err.message ) ||
+							( config.i18n && config.i18n.calcError
+								? config.i18n.calcError
+								: 'Could not recalculate pricing for the selected occupancy or dates.' );
+						showAdminNotice( errMsg, 'warning' );
 						debugLog( 'Calculation Error:', err );
 					} );
 			}, 300 );
@@ -743,8 +988,6 @@
 		} );
 
 		// Stay parameter listeners trigger rate recalculation
-		const guestsInput = document.getElementById( prefix + '_guests' );
-		const childrenInput = document.getElementById( prefix + '_children' );
 		const taxModeSelect = document.getElementById( prefix + '_tax_mode' );
 		const taxRatesWrap = document.getElementById( prefix + '_tax_rates_wrap' );
 		const taxAccRateInput = document.getElementById( prefix + '_tax_rate_accommodation' );
@@ -858,12 +1101,39 @@
 			}
 		} );
 
+		if ( roomSelect ) {
+			roomSelect.addEventListener( 'change', function () {
+				syncRoomOccupancyPolicy( true );
+				syncChildAgeInputs( true );
+				syncOccupancyPill();
+				updatePrices();
+			} );
+		}
+
+		if ( guestsInput ) {
+			const handleGuestsChange = function () {
+				syncRoomOccupancyPolicy( false );
+				syncOccupancyPill();
+				updatePrices();
+			};
+			guestsInput.addEventListener( 'change', handleGuestsChange );
+			guestsInput.addEventListener( 'input', handleGuestsChange );
+		}
+
+		if ( childrenInput && childrenInput.type !== 'hidden' ) {
+			const handleChildrenChange = function () {
+				syncChildAgeInputs( false );
+				syncRoomOccupancyPolicy( false );
+				syncOccupancyPill();
+				updatePrices();
+			};
+			childrenInput.addEventListener( 'change', handleChildrenChange );
+			childrenInput.addEventListener( 'input', handleChildrenChange );
+		}
+
 		const rateListeners = [
-			roomSelect,
 			checkInInput,
 			checkOutInput,
-			guestsInput,
-			childrenInput,
 			discountInput,
 		];
 		rateListeners.forEach( function ( el ) {
@@ -937,6 +1207,28 @@
 			let submitAttempts = 0;
 
 			form.addEventListener( 'submit', function ( e ) {
+				if (
+					prefix === 'mhbo_add' &&
+					( ! checkInInput || ! checkInInput.value || ! checkOutInput || ! checkOutInput.value )
+				) {
+					e.preventDefault();
+					showAdminNotice(
+						'Please select check-in and check-out stay dates before creating the reservation.',
+						'error'
+					);
+					const scrollTarget = document.getElementById( 'mhbo_add_calendar_mount' );
+					const dateInput = document.getElementById( 'mhbo_add_date_range_picker' );
+					if ( scrollTarget && scrollTarget.style.display !== 'none' && typeof scrollTarget.scrollIntoView === 'function' ) {
+						scrollTarget.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+					} else if ( dateInput && typeof dateInput.scrollIntoView === 'function' ) {
+						dateInput.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+					}
+					if ( dateInput && typeof dateInput.focus === 'function' ) {
+						dateInput.focus();
+					}
+					return;
+				}
+
 				if ( ! pendingCalculation ) {
 					return;
 				}
@@ -1040,19 +1332,159 @@
 			rowsHtml += '<td class="mhbo-ws-td-total" data-label="Total" style="text-align:right; font-weight:700; font-variant-numeric:tabular-nums;">' + escapeHtml( roomTotalFormatted ) + '</td>';
 			rowsHtml += '</tr>';
 
-			// 2. Child supplements
-			if ( data.children_total && parseFloat( data.children_total ) > 0 ) {
-				let childTaxDisplay = '—';
-				if ( taxEnabled && accRate > 0 ) {
-					childTaxDisplay = accRate + '%' + ( isVat ? ' <span style="font-size:10px; color:#0369a1; font-weight:600;">(Incl.)</span>' : '' );
+			// 2. Child supplements (render whenever children > 0 or server returns a child charge)
+			const childrenTotalNum = parseFloat( data.children_total ) || 0;
+			const resolvedChildrenCount = Math.max(
+				0,
+				parseInt(
+					data.children_count !== undefined
+						? data.children_count
+						: children,
+					10
+				) || 0
+			);
+			if ( resolvedChildrenCount > 0 || childrenTotalNum > 0 ) {
+				const childBilled = Math.max(
+					0,
+					parseInt( data.children_billed || 0, 10 ) || 0
+				);
+				const childFree = Math.max(
+					0,
+					parseInt(
+						data.children_free !== undefined
+							? data.children_free
+							: resolvedChildrenCount - childBilled,
+						10
+					) || 0
+				);
+				const adultSlotFilled = Math.max(
+					0,
+					parseInt( data.children_adult_slot_filled || 0, 10 ) || 0
+				);
+				const childRatePerNight =
+					parseFloat( data.children_rate_per_night ) || 0;
+				const childFreeAgeLimit = Math.max(
+					0,
+					parseInt( data.children_free_age_limit || 0, 10 ) || 0
+				);
+				const childEnabledFlag =
+					data.children_enabled !== undefined
+						? Boolean( data.children_enabled )
+						: true;
+				const enteredAges = [];
+				if ( form ) {
+					form
+						.querySelectorAll( 'input[name="child_ages[]"]' )
+						.forEach( function ( inp ) {
+							const v = inp.value.trim();
+							if ( v !== '' ) {
+								enteredAges.push( v );
+							}
+						} );
 				}
+				const childDetails = [];
+				if ( enteredAges.length > 0 ) {
+					childDetails.push( 'Ages: ' + enteredAges.join( ', ' ) );
+				}
+				if ( childrenTotalNum > 0 ) {
+					if ( childFree > 0 && childBilled > 0 ) {
+						childDetails.push(
+							childBilled + ' billed, ' + childFree + ' free'
+						);
+					}
+					if ( adultSlotFilled > 0 ) {
+						childDetails.push(
+							adultSlotFilled +
+								' in empty adult bed slot' +
+								( adultSlotFilled === 1 ? '' : 's' )
+						);
+					}
+				} else if ( ! childEnabledFlag ) {
+					childDetails.push(
+						( config.i18n && config.i18n.childPolicyDisabled ) ||
+							'Children pricing is disabled in General Settings'
+					);
+				} else if ( adultSlotFilled > 0 && adultSlotFilled >= resolvedChildrenCount ) {
+					childDetails.push(
+						'Included in empty adult bed slot' +
+							( adultSlotFilled === 1 ? '' : 's' )
+					);
+				} else if ( childRatePerNight <= 0 ) {
+					childDetails.push(
+						'Complimentary ($0.00 room child rate)'
+					);
+				} else if ( childFreeAgeLimit > 0 ) {
+					childDetails.push(
+						'Complimentary (ages ≤ ' + childFreeAgeLimit + ' free)'
+					);
+				} else {
+					childDetails.push(
+						'Complimentary under hotel family policy'
+					);
+				}
+
+				const childHeading =
+					( ( config.i18n && config.i18n.childrenOccupancy ) ||
+						'Children Occupancy' ) +
+					' (' +
+					resolvedChildrenCount +
+					' ' +
+					( resolvedChildrenCount === 1 ? 'child' : 'children' ) +
+					')';
+				let childTaxDisplay = '—';
+				if ( childrenTotalNum > 0 && taxEnabled && accRate > 0 ) {
+					childTaxDisplay =
+						accRate +
+						'%' +
+						( isVat
+							? ' <span style="font-size:10px; color:#0369a1; font-weight:600;">(Incl.)</span>'
+							: '' );
+				}
+				const childRateCell =
+					childrenTotalNum > 0 && childRatePerNight > 0
+						? safeCurrSymbol +
+						  childRatePerNight.toFixed( 2 ) +
+						  '/nt'
+						: 'Free';
+				const childTotalCell =
+					childrenTotalNum > 0
+						? escapeHtml(
+								data.children_total_formatted ||
+									currSymbol + childrenTotalNum.toFixed( 2 )
+						  )
+						: safeCurrSymbol + '0.00';
+
 				rowsHtml += '<tr>';
-				rowsHtml += '<td class="mhbo-ws-td-cat" data-label="Category"><span class="mhbo-charge-category-badge mhbo-cat-children">CHILDREN</span></td>';
-				rowsHtml += '<td class="mhbo-ws-td-desc" data-label="Charge Description"><strong>' + escapeHtml( ( config.i18n && config.i18n.childSupplement ) ? config.i18n.childSupplement : 'Child Supplements' ) + '</strong></td>';
-				rowsHtml += '<td class="mhbo-ws-td-rate" data-label="Rate" style="text-align:right; font-variant-numeric:tabular-nums;">—</td>';
-				rowsHtml += '<td class="mhbo-ws-td-qty" data-label="Qty / Nights" style="text-align:center; font-variant-numeric:tabular-nums;">' + children + '</td>';
-				rowsHtml += '<td class="mhbo-ws-td-tax" data-label="Tax" style="text-align:right; color:#475569; font-size:12px; font-variant-numeric:tabular-nums;">' + childTaxDisplay + '</td>';
-				rowsHtml += '<td class="mhbo-ws-td-total" data-label="Total" style="text-align:right; font-weight:700; font-variant-numeric:tabular-nums;">' + escapeHtml( data.children_total_formatted || ( currSymbol + parseFloat( data.children_total ).toFixed( 2 ) ) ) + '</td>';
+				rowsHtml +=
+					'<td class="mhbo-ws-td-cat" data-label="Category"><span class="mhbo-charge-category-badge mhbo-cat-children">CHILDREN</span></td>';
+				rowsHtml +=
+					'<td class="mhbo-ws-td-desc" data-label="Charge Description"><strong>' +
+					escapeHtml( childHeading ) +
+					'</strong>' +
+					( childDetails.length > 0
+						? '<div style="font-size:11px; color:#475569; margin-top:2px;">' +
+						  escapeHtml( childDetails.join( ' • ' ) ) +
+						  '</div>'
+						: '' ) +
+					'</td>';
+				rowsHtml +=
+					'<td class="mhbo-ws-td-rate" data-label="Rate" style="text-align:right; font-variant-numeric:tabular-nums;">' +
+					childRateCell +
+					'</td>';
+				rowsHtml +=
+					'<td class="mhbo-ws-td-qty" data-label="Qty / Nights" style="text-align:center; font-variant-numeric:tabular-nums;">' +
+					resolvedChildrenCount +
+					'</td>';
+				rowsHtml +=
+					'<td class="mhbo-ws-td-tax" data-label="Tax" style="text-align:right; color:#475569; font-size:12px; font-variant-numeric:tabular-nums;">' +
+					childTaxDisplay +
+					'</td>';
+				rowsHtml +=
+					'<td class="mhbo-ws-td-total" data-label="Total" style="text-align:right; font-weight:700; font-variant-numeric:tabular-nums;' +
+					( childrenTotalNum <= 0 ? ' color:#047857;' : '' ) +
+					'">' +
+					childTotalCell +
+					'</td>';
 				rowsHtml += '</tr>';
 			}
 
@@ -1118,7 +1550,9 @@
 			}
 
 			// 5. Courtesy discount
-			const manualDisc = parseFloat( discountInput ? discountInput.value : 0 ) || 0;
+			const manualDisc = ( ! data.coupon_applied && data.manual_discount !== undefined )
+				? ( parseFloat( data.manual_discount ) || 0 )
+				: ( parseFloat( discountInput ? discountInput.value : 0 ) || 0 );
 			if ( manualDisc > 0 && ! data.coupon_applied ) {
 				rowsHtml += '<tr>';
 				rowsHtml += '<td class="mhbo-ws-td-cat" data-label="Category"><span class="mhbo-charge-category-badge mhbo-cat-discount">CONCESSION</span></td>';
@@ -1148,7 +1582,11 @@
 			folioTbody.innerHTML = rowsHtml;
 
 			if ( folioFootTotal ) {
-				folioFootTotal.textContent = data.total_formatted || ( currSymbol + total.toFixed( 2 ) );
+				const serverTotalNum = parseFloat( data.total ) || 0;
+				const useServerFmt = data.total_formatted && Math.abs( serverTotalNum - total ) < 0.005;
+				folioFootTotal.textContent = useServerFmt
+					? data.total_formatted
+					: ( currSymbol + total.toFixed( 2 ) );
 			}
 
 			// Footer tax & subtotal net rows
@@ -1246,6 +1684,61 @@
 			const roomCalendarCache = {};
 			let currentRoomCalendarData = null;
 			let pmsFlatpickrInstance = null;
+			let currentRoomDisabledDates = [];
+			let currentCheckIn = null;
+			let currentCheckOut = null;
+			let currentTurnoverTarget = null;
+
+			function resetSelectedDates( keepBanner ) {
+				if ( pmsFlatpickrInstance ) {
+					pmsFlatpickrInstance.clear();
+					pmsFlatpickrInstance.set( 'disable', currentRoomDisabledDates );
+					pmsFlatpickrInstance.set( 'maxDate', null );
+				}
+				currentCheckIn = null;
+				currentCheckOut = null;
+				currentTurnoverTarget = null;
+				if ( checkInInput ) { checkInInput.value = ''; }
+				if ( checkOutInput ) { checkOutInput.value = ''; }
+				if ( dateRangeInput ) { dateRangeInput.value = ''; }
+				if ( ! keepBanner && availBanner ) { availBanner.style.display = 'none'; }
+				if ( clearDatesBtn ) { clearDatesBtn.style.display = 'none'; }
+				const nightsPill = document.getElementById( 'mhbo_add_nights_pill' );
+				const nightsIndicator = document.getElementById( 'mhbo_add_calendar_nights_indicator' );
+				const heroDates = document.getElementById( 'mhbo_add_hero_dates_text' );
+				if ( nightsPill ) { nightsPill.textContent = '0 Nights'; }
+				if ( nightsIndicator ) {
+					nightsIndicator.textContent = pmsFlatpickrInstance ? 'Step 1: Click check-in date' : 'Select stay dates';
+				}
+				if ( heroDates ) {
+					heroDates.innerHTML = '<span class="dashicons dashicons-calendar-alt" aria-hidden="true"></span> Select stay dates';
+				}
+				if ( totalPriceInput ) {
+					totalPriceInput.value = '';
+				}
+				const folioTbody = document.getElementById( 'mhbo_add_folio_tbody' );
+				const folioFootTotal = document.getElementById( 'mhbo_add_folio_foot_total' );
+				const currSym = getCurrencySymbol();
+				if ( folioTbody ) {
+					folioTbody.innerHTML = '<tr class="mhbo-ws-empty-row"><td colspan="6" style="text-align:center; padding:20px; color:#475569;">Select room and dates above to calculate itemized folio charges.</td></tr>';
+				}
+				if ( folioFootTotal ) {
+					folioFootTotal.textContent = currSym + '0.00';
+				}
+				const folioFootSubtotalRow = document.getElementById( 'mhbo_add_folio_foot_subtotal_row' );
+				const folioFootTaxRow = document.getElementById( 'mhbo_add_folio_foot_tax_row' );
+				if ( folioFootSubtotalRow ) {
+					folioFootSubtotalRow.style.setProperty( 'display', 'none', 'important' );
+					folioFootSubtotalRow.classList.add( 'mhbo-hidden' );
+					folioFootSubtotalRow.setAttribute( 'hidden', '' );
+				}
+				if ( folioFootTaxRow ) {
+					folioFootTaxRow.style.setProperty( 'display', 'none', 'important' );
+					folioFootTaxRow.classList.add( 'mhbo-hidden' );
+					folioFootTaxRow.setAttribute( 'hidden', '' );
+				}
+				calculateOutstanding();
+			}
 
 			function checkSelectedDatesAvailability( d1, d2 ) {
 				if ( ! availBanner || ! currentRoomCalendarData || ! d1 || ! d2 ) {
@@ -1438,6 +1931,7 @@
 					}
 				} );
 				currentRoomCalendarData = map;
+				currentRoomDisabledDates = disabledDates;
 
 				if ( calendarMount && typeof window.flatpickr === 'function' ) {
 					calendarMount.style.display = 'block';
@@ -1447,11 +1941,23 @@
 
 					const curIn = checkInInput ? checkInInput.value : '';
 					const curOut = checkOutInput ? checkOutInput.value : '';
-					const defaultRange = ( curIn && curOut ) ? [ curIn, curOut ] : [];
+					let defaultRange = [];
+					let hadRoomConflictReset = false;
 
-					let currentCheckIn = curIn || null;
-					let currentCheckOut = curOut || null;
-					let currentTurnoverTarget = null;
+					if ( curIn && curOut ) {
+						if ( disabledDates.indexOf( curIn ) === -1 ) {
+							defaultRange = [ curIn, curOut ];
+						} else {
+							hadRoomConflictReset = true;
+							if ( checkInInput ) { checkInInput.value = ''; }
+							if ( checkOutInput ) { checkOutInput.value = ''; }
+							if ( dateRangeInput ) { dateRangeInput.value = ''; }
+						}
+					}
+
+					currentCheckIn = defaultRange.length === 2 ? curIn : null;
+					currentCheckOut = defaultRange.length === 2 ? curOut : null;
+					currentTurnoverTarget = null;
 
 					if ( pmsFlatpickrInstance ) {
 						pmsFlatpickrInstance.destroy();
@@ -1465,7 +1971,7 @@
 					mountTarget.style.display = 'none';
 					calendarMount.appendChild( mountTarget );
 
-					const initialDisable = curOut
+					const initialDisable = defaultRange.length === 2
 						? disabledDates.filter( function ( d ) { return d !== curOut; } )
 						: disabledDates;
 
@@ -1498,23 +2004,7 @@
 								if ( currentCheckIn && ! currentCheckOut && dateStr === currentCheckIn ) {
 									e.preventDefault();
 									e.stopPropagation();
-									fp.clear();
-									currentCheckIn = null;
-									currentCheckOut = null;
-									currentTurnoverTarget = null;
-									fp.set( 'disable', disabledDates );
-									fp.set( 'maxDate', null );
-									if ( checkInInput ) { checkInInput.value = ''; }
-									if ( checkOutInput ) { checkOutInput.value = ''; }
-									if ( dateRangeInput ) { dateRangeInput.value = ''; }
-									if ( availBanner ) { availBanner.style.display = 'none'; }
-									if ( clearDatesBtn ) { clearDatesBtn.style.display = 'none'; }
-									const nightsPill = document.getElementById( 'mhbo_add_nights_pill' );
-									const nightsIndicator = document.getElementById( 'mhbo_add_calendar_nights_indicator' );
-									const heroDates = document.getElementById( 'mhbo_add_hero_dates_text' );
-									if ( nightsPill ) { nightsPill.textContent = '🌙 0 Nights'; }
-									if ( nightsIndicator ) { nightsIndicator.textContent = 'Select stay dates'; }
-									if ( heroDates ) { heroDates.textContent = '📅 Select stay dates'; }
+									resetSelectedDates( false );
 								}
 							} );
 
@@ -1626,6 +2116,23 @@
 								}
 								instance.set( 'maxDate', null );
 
+								if ( checkInInput ) {
+									checkInInput.value = '';
+								}
+								if ( checkOutInput ) {
+									checkOutInput.value = '';
+								}
+								if ( dateRangeInput ) {
+									dateRangeInput.value = instance.formatDate( checkIn, 'M j, Y' ) + ' → Select check-out...';
+								}
+								const nightsIndicator = document.getElementById( 'mhbo_add_calendar_nights_indicator' );
+								const heroDates = document.getElementById( 'mhbo_add_hero_dates_text' );
+								if ( nightsIndicator ) {
+									nightsIndicator.textContent = 'Step 2: Click check-out date';
+								}
+								if ( heroDates ) {
+									heroDates.textContent = '📅 ' + instance.formatDate( checkIn, 'M j, Y' ) + ' → ...';
+								}
 								if ( clearDatesBtn ) {
 									clearDatesBtn.style.display = 'flex';
 								}
@@ -1663,23 +2170,7 @@
 
 								// Unselect gesture: Clicking the same date again produces a 0-night stay
 								if ( d1.getTime() === d2.getTime() ) {
-									instance.clear();
-									currentCheckIn = null;
-									currentCheckOut = null;
-									currentTurnoverTarget = null;
-									instance.set( 'disable', disabledDates );
-									instance.set( 'maxDate', null );
-									if ( checkInInput ) { checkInInput.value = ''; }
-									if ( checkOutInput ) { checkOutInput.value = ''; }
-									if ( dateRangeInput ) { dateRangeInput.value = ''; }
-									if ( availBanner ) { availBanner.style.display = 'none'; }
-									if ( clearDatesBtn ) { clearDatesBtn.style.display = 'none'; }
-									const nightsPill = document.getElementById( 'mhbo_add_nights_pill' );
-									const nightsIndicator = document.getElementById( 'mhbo_add_calendar_nights_indicator' );
-									const heroDates = document.getElementById( 'mhbo_add_hero_dates_text' );
-									if ( nightsPill ) { nightsPill.textContent = '🌙 0 Nights'; }
-									if ( nightsIndicator ) { nightsIndicator.textContent = 'Select stay dates'; }
-									if ( heroDates ) { heroDates.textContent = '📅 Select stay dates'; }
+									resetSelectedDates( false );
 									return;
 								}
 
@@ -1755,7 +2246,7 @@
 						}
 					} );
 
-					// Verify availability for initial range
+					// Verify availability for initial range, or guide user cleanly when no dates are pre-selected
 					if ( defaultRange.length === 2 && curIn && curOut ) {
 						checkSelectedDatesAvailability( new Date( curIn + 'T00:00:00' ), new Date( curOut + 'T00:00:00' ) );
 						updateRoomDropdownAvailability( curIn, curOut );
@@ -1764,6 +2255,33 @@
 						}
 						if ( clearDatesBtn ) {
 							clearDatesBtn.style.display = 'flex';
+						}
+					} else {
+						if ( clearDatesBtn ) {
+							clearDatesBtn.style.display = 'none';
+						}
+						const nightsIndicator = document.getElementById( 'mhbo_add_calendar_nights_indicator' );
+						if ( nightsIndicator ) {
+							nightsIndicator.textContent = 'Step 1: Click check-in date';
+						}
+						if ( hadRoomConflictReset && availBanner ) {
+							availBanner.style.display = 'block';
+							availBanner.className = 'mhbo-avail-banner-advisory';
+							availBanner.innerHTML = 'Previously selected dates are unavailable for this room. Click a check-in date on the calendar below.';
+						} else if ( availBanner ) {
+							availBanner.style.display = 'none';
+						}
+						if ( hadRoomConflictReset ) {
+							const nightsPill = document.getElementById( 'mhbo_add_nights_pill' );
+							const heroDates = document.getElementById( 'mhbo_add_hero_dates_text' );
+							if ( nightsPill ) { nightsPill.textContent = '0 Nights'; }
+							if ( heroDates ) {
+								heroDates.innerHTML = '<span class="dashicons dashicons-calendar-alt" aria-hidden="true"></span> Select stay dates';
+							}
+							if ( totalPriceInput ) {
+								totalPriceInput.value = '';
+							}
+							calculateOutstanding();
 						}
 					}
 				}
@@ -1852,24 +2370,7 @@
 				function handleManualDateInput() {
 					const val = dateRangeInput.value.trim();
 					if ( ! val ) {
-						if ( pmsFlatpickrInstance ) {
-							pmsFlatpickrInstance.clear();
-							pmsFlatpickrInstance.set( 'disable', disabledDates );
-							pmsFlatpickrInstance.set( 'maxDate', null );
-						}
-						currentCheckIn = null;
-						currentCheckOut = null;
-						currentTurnoverTarget = null;
-						if ( checkInInput ) { checkInInput.value = ''; }
-						if ( checkOutInput ) { checkOutInput.value = ''; }
-						if ( availBanner ) { availBanner.style.display = 'none'; }
-						if ( clearDatesBtn ) { clearDatesBtn.style.display = 'none'; }
-						const nightsPill = document.getElementById( 'mhbo_add_nights_pill' );
-						const nightsIndicator = document.getElementById( 'mhbo_add_calendar_nights_indicator' );
-						const heroDates = document.getElementById( 'mhbo_add_hero_dates_text' );
-						if ( nightsPill ) { nightsPill.textContent = '🌙 0 Nights'; }
-						if ( nightsIndicator ) { nightsIndicator.textContent = 'Select stay dates'; }
-						if ( heroDates ) { heroDates.textContent = '📅 Select stay dates'; }
+						resetSelectedDates( false );
 						return;
 					}
 					const wpFmt = ( config && config.dateFormat ) ? config.dateFormat : '';
@@ -1880,7 +2381,7 @@
 						}
 						if ( pmsFlatpickrInstance ) {
 							const iso2 = pmsFlatpickrInstance.formatDate( range[ 1 ], 'Y-m-d' );
-							const allowedDisabled = disabledDates.filter( function ( d ) { return d !== iso2; } );
+							const allowedDisabled = currentRoomDisabledDates.filter( function ( d ) { return d !== iso2; } );
 							pmsFlatpickrInstance.set( 'disable', allowedDisabled );
 							pmsFlatpickrInstance.set( 'maxDate', null );
 							pmsFlatpickrInstance.setDate( range, true );
@@ -1902,6 +2403,13 @@
 					}
 				}
 
+				dateRangeInput.addEventListener( 'focus', function () {
+					if ( ( ! roomSelect || ! roomSelect.value ) && availBanner ) {
+						availBanner.style.display = 'block';
+						availBanner.className = 'mhbo-avail-banner-advisory';
+						availBanner.innerHTML = 'Select a room above to open the interactive availability calendar, or type dates (e.g. 2026-10-08 to 2026-10-12).';
+					}
+				} );
 				dateRangeInput.addEventListener( 'change', handleManualDateInput );
 				dateRangeInput.addEventListener( 'keydown', function ( e ) {
 					if ( e.key === 'Enter' ) {
@@ -1915,25 +2423,7 @@
 				clearDatesBtn.addEventListener( 'click', function ( e ) {
 					e.preventDefault();
 					e.stopPropagation();
-					if ( pmsFlatpickrInstance ) {
-						pmsFlatpickrInstance.clear();
-						pmsFlatpickrInstance.set( 'disable', disabledDates );
-						pmsFlatpickrInstance.set( 'maxDate', null );
-					}
-					currentCheckIn = null;
-					currentCheckOut = null;
-					currentTurnoverTarget = null;
-					if ( checkInInput ) { checkInInput.value = ''; }
-					if ( checkOutInput ) { checkOutInput.value = ''; }
-					if ( dateRangeInput ) { dateRangeInput.value = ''; }
-					if ( availBanner ) { availBanner.style.display = 'none'; }
-					clearDatesBtn.style.display = 'none';
-					const nightsPill = document.getElementById( 'mhbo_add_nights_pill' );
-					const nightsIndicator = document.getElementById( 'mhbo_add_calendar_nights_indicator' );
-					const heroDates = document.getElementById( 'mhbo_add_hero_dates_text' );
-					if ( nightsPill ) { nightsPill.textContent = '🌙 0 Nights'; }
-					if ( nightsIndicator ) { nightsIndicator.textContent = 'Select stay dates'; }
-					if ( heroDates ) { heroDates.textContent = '📅 Select stay dates'; }
+					resetSelectedDates( false );
 				} );
 			}
 
@@ -2094,89 +2584,17 @@
 				} );
 			}
 
-			// Occupancy Pill synchronization
-			if ( guestsInput ) {
-				guestsInput.addEventListener( 'input', function () {
-					const gPill = document.getElementById( 'mhbo_add_occupancy_pill' );
-					if ( gPill ) {
-						const gVal = parseInt( guestsInput.value ) || 1;
-						const cVal = parseInt( childrenInput ? childrenInput.value : 0 ) || 0;
-						const totalGuests = gVal + cVal;
-						gPill.textContent = '👥 ' + totalGuests + ( totalGuests === 1 ? ' Guest' : ' Guests' );
-					}
-				} );
-			}
-			if ( childrenInput ) {
-				childrenInput.addEventListener( 'input', function () {
-					const gPill = document.getElementById( 'mhbo_add_occupancy_pill' );
-					if ( gPill ) {
-						const gVal = parseInt( guestsInput ? guestsInput.value : 1 ) || 1;
-						const cVal = parseInt( childrenInput.value ) || 0;
-						const totalGuests = gVal + cVal;
-						gPill.textContent = '👥 ' + totalGuests + ( totalGuests === 1 ? ' Guest' : ' Guests' );
-					}
-				} );
-			}
 		}
 
-		// Initial calculation from DOM values
+		// Initial calculation & occupancy policy sync from DOM values
+		syncRoomOccupancyPolicy( false );
+		syncOccupancyPill();
 		calculateOutstanding();
 
 		// In Add mode only, if room and dates are prefilled, recalculate price
 		if ( prefix === 'mhbo_add' && roomSelect && roomSelect.value && checkInInput && checkInInput.value && checkOutInput && checkOutInput.value ) {
 			updatePrices();
 		}
-	}
-
-	/**
-	 * Dynamic Child Ages Setup
-	 * @param prefix
-	 */
-	function setupChildAges( prefix ) {
-		const childrenInput = document.getElementById( prefix + '_children' );
-		const agesRow = document.getElementById( prefix + '_child_ages_row' );
-		const agesContainer = document.getElementById(
-			prefix + '_child_ages_container'
-		);
-
-		if ( ! childrenInput || ! agesRow || ! agesContainer ) {
-			return;
-		}
-
-		childrenInput.addEventListener( 'change', function () {
-			const count = parseInt( this.value ) || 0;
-			if ( count > 0 ) {
-				agesRow.style.display = '';
-				// Preserve existing values
-				const existing = agesContainer.querySelectorAll(
-					'input[name="child_ages[]"]'
-				);
-				const vals = [];
-				existing.forEach( function ( inp ) {
-					vals.push( inp.value );
-				} );
-				agesContainer.innerHTML = '';
-				for ( let i = 0; i < count; i++ ) {
-					const lbl = document.createElement( 'label' );
-					lbl.style.display = 'inline-block';
-					lbl.style.marginRight = '10px';
-					lbl.style.marginBottom = '5px';
-					lbl.textContent = 'Child ' + ( i + 1 ) + ': ';
-					const inp = document.createElement( 'input' );
-					inp.type = 'number';
-					inp.name = 'child_ages[]';
-					inp.value = vals[ i ] || 0;
-					inp.min = 0;
-					inp.max = 17;
-					inp.style.width = '60px';
-					lbl.appendChild( inp );
-					agesContainer.appendChild( lbl );
-				}
-			} else {
-				agesRow.style.display = 'none';
-				agesContainer.innerHTML = '';
-			}
-		} );
 	}
 
 	function onReady( fn ) {
@@ -2189,13 +2607,9 @@
 
 	// Initialize on DOM ready
 	onReady( function () {
-		// Run Price Setup for both Add and Edit forms
+		// Run Price & Child Occupancy Setup for both Add and Edit forms
 		setupCalculation( 'mhbo_add' );
 		setupCalculation( 'mhbo_edit' );
-
-		// Run Child Ages Setup
-		setupChildAges( 'mhbo_add' );
-		setupChildAges( 'mhbo_edit' );
 	} );
 
 	// Admin interactions
@@ -2367,18 +2781,6 @@
 		let showTimer = null;
 		let pinnedBookingId = null;
 		let isInsidePopover = false;
-
-		function escapeHtml( str ) {
-			if ( typeof str !== 'string' ) {
-				return str ?? '';
-			}
-			return str
-				.replace( /&/g, '&amp;' )
-				.replace( /</g, '&lt;' )
-				.replace( />/g, '&gt;' )
-				.replace( /"/g, '&quot;' )
-				.replace( /'/g, '&#039;' );
-		}
 
 		function showPopover( event, targetEl, isPinned = false ) {
 			if ( showTimer ) {
@@ -2618,6 +3020,8 @@
 		// eslint-disable-next-line no-undef
 		const calendar = new FullCalendar.Calendar( calendarEl, {
 			initialView: 'dayGridMonth',
+			scopeClass: 'mhbo-fc-scope mhbo-bookings-fc-scope',
+			popoverClass: 'mhbo-fc-popover',
 			headerToolbar: {
 				left: 'prev,next today',
 				center: 'title',

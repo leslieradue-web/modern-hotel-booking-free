@@ -104,12 +104,8 @@ class Tax {
 	 * @return string
 	 */
 	public static function get_label( ?string $language = null, ?string $mode = null ): string {
-		if ( null === $language ) {
-			$language = I18n::get_current_language();
-		}
-		if ( null === $mode ) {
-			$mode = self::get_mode();
-		}
+		$language ??= I18n::get_current_language();
+		$mode ??= self::get_mode();
 		$label     = get_option( 'mhbo_tax_label', '[:en]VAT[:ro]TVA[:]' );
 		$decoded   = I18n::decode( $label, $language );
 		$raw_label = ( null !== $decoded && '' !== $decoded ) ? $decoded : 'VAT';
@@ -136,9 +132,7 @@ class Tax {
 	 * @return string
 	 */
 	public static function get_display_label( ?string $language = null, ?string $mode = null ): string {
-		if ( null === $mode ) {
-			$mode = self::get_mode();
-		}
+		$mode ??= self::get_mode();
 		$base_label = self::get_label( $language, $mode );
 		if ( self::MODE_VAT === $mode || 'inclusive' === $mode ) {
 			return sprintf( I18n::get_label( 'label_tax_included' ), $base_label );
@@ -284,12 +278,13 @@ class Tax {
 	 */
 	public static function calculate_tax( float $amount, float $tax_rate, ?string $mode = null, bool $round = true ): array {
 		$mode = ( null === $mode || '' === $mode ) ? self::get_mode() : self::normalize_mode( $mode );
+        if (self::MODE_VAT === $mode) {
+            return self::calculate_from_gross( $amount, $tax_rate, $round );
+        }
 
-		if ( self::MODE_VAT === $mode ) {
-			return self::calculate_from_gross( $amount, $tax_rate, $round );
-		} elseif ( self::MODE_SALES_TAX === $mode ) {
-			return self::calculate_from_net( $amount, $tax_rate, $round );
-		}
+		if (self::MODE_SALES_TAX === $mode) {
+            return self::calculate_from_net( $amount, $tax_rate, $round );
+        }
 
 		// Disabled mode - no tax
 		$currency = strtoupper( (string) get_option( 'mhbo_currency_code', 'USD' ) );
@@ -319,12 +314,13 @@ class Tax {
 				'gross' => $amount,
 			);
 		}
+        if (self::MODE_VAT === $mode) {
+            return self::calculate_from_gross_money( $amount, $tax_rate );
+        }
 
-		if ( self::MODE_VAT === $mode ) {
-			return self::calculate_from_gross_money( $amount, $tax_rate );
-		} elseif ( self::MODE_SALES_TAX === $mode ) {
-			return self::calculate_from_net_money( $amount, $tax_rate );
-		}
+		if (self::MODE_SALES_TAX === $mode) {
+            return self::calculate_from_net_money( $amount, $tax_rate );
+        }
 
 		// Disabled mode
 		return array(
@@ -629,7 +625,116 @@ if ( class_exists( Tier::class ) && ! Tier::is_feature_enabled( 'tax_advanced' )
 		return self::calculate_booking_tax( $booking_data );
 	}
 
-/**
+	/**
+	 * Apply a coupon or manual courtesy discount to the room component first (then children if needed),
+	 * recalculate a percentage-based service fee on the discounted base, then return
+	 * a fresh calculate_booking_tax() result with the corrected totals.
+	 *
+	 * @param array<string, mixed> $calc            Return value of Pricing::calculate_booking_money().
+	 * @param Money                $coupon_discount Validated coupon or manual courtesy discount.
+	 * @param string               $coupon_code     Coupon code for display storage (empty for manual courtesy concession).
+	 * @param string               $currency        ISO 4217 upper-case currency code.
+	 * @return array{tax: array<string,mixed>, total: Money, service_fee: Money, applied_discount: Money}
+	 */
+	public static function recalculate_with_coupon( array $calc, Money $coupon_discount, string $coupon_code, string $currency ): array {
+		$orig_room     = isset( $calc['room_total'] ) && $calc['room_total'] instanceof Money ? $calc['room_total'] : Money::fromCents( 0, $currency );
+		$orig_children = isset( $calc['children_total'] ) && $calc['children_total'] instanceof Money ? $calc['children_total'] : Money::fromCents( 0, $currency );
+		$orig_sf       = isset( $calc['service_fee'] ) && $calc['service_fee'] instanceof Money ? $calc['service_fee'] : Money::fromCents( 0, $currency );
+
+		// Apply coupon to room first, cap at room total.
+		$coupon_on_room   = Money::fromCents( (string) min( (int) $coupon_discount->getAmount(), (int) $orig_room->getAmount() ), $currency );
+		$discounted_room  = $orig_room->subtract( $coupon_on_room );
+		$remaining_coupon = $coupon_discount->subtract( $coupon_on_room );
+
+		// Apply any remaining to children, then coupon-eligible extras (or all extras for manual courtesy concessions).
+		$coupon_on_children  = Money::fromCents( (string) min( (int) $remaining_coupon->getAmount(), (int) $orig_children->getAmount() ), $currency );
+		$discounted_children = $orig_children->subtract( $coupon_on_children );
+		$remaining_coupon    = $remaining_coupon->subtract( $coupon_on_children );
+
+		// Rebuild per-item extras list — manual concessions (empty coupon_code) apply to any extra; promo codes honor allow_coupon.
+		$extras_for_tax          = array();
+		$extras_reductions       = array();
+		$extras_reductions_meta  = array();
+		$discounted_extras_total = Money::fromCents( 0, $currency );
+		$extras_discount_total   = Money::fromCents( 0, $currency );
+		foreach ( (array) ( $calc['extras_breakdown'] ?? array() ) as $ex_id => $ex_item ) {
+			$ex_money = isset( $ex_item['total'] ) && $ex_item['total'] instanceof Money
+				? $ex_item['total']
+				: Money::fromDecimal( (string) ( $ex_item['total'] ?? '0' ), $currency );
+
+			$ex_discount = Money::fromCents( 0, $currency );
+			if ( ( '' === $coupon_code || ! empty( $ex_item['allow_coupon'] ) ) && $remaining_coupon->isPositive() ) {
+				$ex_discount      = Money::fromCents( (string) min( (int) $remaining_coupon->getAmount(), (int) $ex_money->getAmount() ), $currency );
+				$remaining_coupon = $remaining_coupon->subtract( $ex_discount );
+			}
+			if ( $ex_discount->isPositive() ) {
+				$extras_discount_total                      = $extras_discount_total->add( $ex_discount );
+				$extras_reductions[ (string) $ex_id ]      = $ex_discount->toDecimal();
+				$extras_reductions_meta[ (string) $ex_id ] = array(
+					'name'      => (string) ( $ex_item['name'] ?? '' ),
+					'tax_class' => (string) ( $ex_item['tax_class'] ?? 'extras' ),
+				);
+			}
+			$discounted_ex           = $ex_money->subtract( $ex_discount );
+			$discounted_extras_total = $discounted_extras_total->add( $discounted_ex );
+
+			$extras_for_tax[] = array(
+				'id'        => (string) $ex_id,
+				'name'      => (string) ( $ex_item['name'] ?? '' ),
+				'total'     => $discounted_ex->toDecimal(),
+				'tax_class' => $ex_item['tax_class'] ?? 'extras',
+			);
+		}
+
+		$applied_discount = $coupon_on_room->add( $coupon_on_children )->add( $extras_discount_total );
+
+		// Recalculate percentage service fee on the discounted pre-fee subtotal.
+		$new_service_fee = $orig_sf;
+
+$override_mode = isset( $calc['tax']['mode'] ) && '' !== (string) $calc['tax']['mode']
+			? (string) $calc['tax']['mode']
+			: null;
+		$norm_override = null !== $override_mode ? self::normalize_mode( $override_mode ) : self::get_mode();
+
+		$tax_input = array(
+			'room_total'        => $discounted_room->toDecimal(),
+			'children_total'    => $discounted_children->toDecimal(),
+			'extras_total'      => '0',
+			'extras'            => $extras_for_tax,
+			'service_fee'       => $new_service_fee->toDecimal(),
+			'service_fee_label' => (string) ( $calc['service_fee_label'] ?? '' ),
+		);
+		if ( self::MODE_DISABLED !== $norm_override && isset( $calc['tax']['rates'] ) && is_array( $calc['tax']['rates'] ) ) {
+			if ( isset( $calc['tax']['rates']['accommodation'] ) && is_numeric( $calc['tax']['rates']['accommodation'] ) ) {
+				$tax_input['tax_rate_accommodation'] = (float) $calc['tax']['rates']['accommodation'];
+			}
+			if ( isset( $calc['tax']['rates']['extras'] ) && is_numeric( $calc['tax']['rates']['extras'] ) ) {
+				$tax_input['tax_rate_extras'] = (float) $calc['tax']['rates']['extras'];
+			}
+		}
+
+		$tax_data = self::calculate_booking_tax(
+			$tax_input,
+			$override_mode
+		);
+
+		$tax_data['coupon_reductions'] = array(
+			'code'               => $coupon_code,
+			'room_reduction'     => $coupon_on_room->toDecimal(),
+			'children_reduction' => $coupon_on_children->toDecimal(),
+			'extras_reductions'  => $extras_reductions,
+			'extras_meta'        => $extras_reductions_meta,
+		);
+
+		return array(
+			'tax'              => $tax_data,
+			'total'            => $tax_data['totals']['total_gross'],
+			'service_fee'      => $new_service_fee,
+			'applied_discount' => $applied_discount,
+		);
+	}
+
+	/**
 	 * Get stored tax breakdown for a booking
 	 *
 	 * @param int $booking_id Booking ID
@@ -684,8 +789,8 @@ if ( class_exists( Tier::class ) && ! Tier::is_feature_enabled( 'tax_advanced' )
 
 		// Intelligent Reconstruction from booking line items, extras, children, and totals
 		$tax_mode = sanitize_key( $booking['tax_mode'] ?? ( self::is_enabled() ? self::get_mode() : self::MODE_DISABLED ) );
-		$acc_rate = isset( $booking['tax_rate_accommodation'] ) && '' !== (string) $booking['tax_rate_accommodation'] ? floatval( $booking['tax_rate_accommodation'] ) : (float) self::get_accommodation_rate();
-		$ext_rate = isset( $booking['tax_rate_extras'] ) && '' !== (string) $booking['tax_rate_extras'] ? floatval( $booking['tax_rate_extras'] ) : (float) self::get_extras_rate();
+		$acc_rate = isset( $booking['tax_rate_accommodation'] ) && '' !== (string) $booking['tax_rate_accommodation'] ? floatval( $booking['tax_rate_accommodation'] ) : self::get_accommodation_rate();
+		$ext_rate = isset( $booking['tax_rate_extras'] ) && '' !== (string) $booking['tax_rate_extras'] ? floatval( $booking['tax_rate_extras'] ) : self::get_extras_rate();
 
 		$coupon_discount_money = Money::fromDecimal( (string) ( $booking['coupon_discount'] ?? ( $booking['discount_amount'] ?? 0 ) ), $currency );
 		$children_net_money    = Money::fromDecimal( (string) ( $booking['children_total_net'] ?? '0' ), $currency );
@@ -906,9 +1011,7 @@ $extras_sum            = Money::fromCents( 0, $currency );
 	 * @return array<string, mixed> Formatted breakdown for display
 	 */
 	public static function format_tax_breakdown( array $breakdown, ?string $language = null, array $meta = array() ): array {
-		if ( null === $language ) {
-			$language = I18n::get_current_language();
-		}
+		$language ??= I18n::get_current_language();
 
 		$mode         = self::normalize_mode( (string) ( $breakdown['mode'] ?? self::get_mode() ) );
 		$base_label   = self::get_label( $language, $mode );
@@ -1005,7 +1108,8 @@ $extras_sum            = Money::fromCents( 0, $currency );
 				if ( '' !== $extra_name ) {
 					$extra_name = I18n::decode( $extra_name, $language );
 				} else {
-					$extra_name = I18n::get_label( 'label_extras' );
+					$extra_name = __( 'Extras', 'modern-hotel-booking' );
+					
 				}
 
 				$ex_amount_m = $is_exclusive ? $ex_disp_net_m : $ex_disp_gross_m;
@@ -1043,7 +1147,9 @@ $extras_sum            = Money::fromCents( 0, $currency );
 				}
 				$ex_meta_entry = is_array( $extras_meta_map[ $red_ex_key ] ?? null ) ? $extras_meta_map[ $red_ex_key ] : array();
 				$raw_ex_name   = (string) ( $ex_meta_entry['name'] ?? '' );
-				$ex_disp_name  = '' !== $raw_ex_name ? I18n::decode( $raw_ex_name, $language ) : I18n::get_label( 'label_extras' );
+				$ex_fb_name    = __( 'Extras', 'modern-hotel-booking' );
+				
+				$ex_disp_name  = '' !== $raw_ex_name ? I18n::decode( $raw_ex_name, $language ) : $ex_fb_name;
 				$ex_tclass     = (string) ( $ex_meta_entry['tax_class'] ?? 'extras' );
 				$ex_rate_disp  = ( 'accommodation' === $ex_tclass || in_array( $red_ex_key, array( '_early_checkin', '_late_checkout' ), true ) )
 					? ( $rates_map['accommodation'] ?? 0 )
@@ -1272,7 +1378,10 @@ $extras_sum            = Money::fromCents( 0, $currency );
 									<td class="<?php echo $is_email ? '' : esc_attr( $styles['td'] ); ?>"
 										style="<?php echo $is_email ? esc_attr( $styles['td'] ) : 'text-align: left;'; ?>">
 										<?php
-										echo esc_html( sprintf( I18n::get_label( 'label_tax_extras' ), $formatted['label'], self::format_rate( $extras_rate ) ) );
+										/* translators: %1$s: tax label, %2$s: tax rate percentage */
+										$tax_ext_lbl = __( '%1$s - Extras (%2$s%%)', 'modern-hotel-booking' );
+										
+										echo esc_html( sprintf( $tax_ext_lbl, $formatted['label'], self::format_rate( $extras_rate ) ) );
 										?>
 									</td>
 									<td class="<?php echo $is_email ? '' : esc_attr( $styles['td_right'] ); ?> mhbo-item-amount"
@@ -1408,8 +1517,11 @@ $extras_sum            = Money::fromCents( 0, $currency );
 				);
 			}
 			if ( $extras_tax > 0 ) {
+				/* translators: %1$s: tax label, %2$s: tax rate percentage */
+				$tax_ext_txt_lbl = __( '%1$s - Extras (%2$s%%)', 'modern-hotel-booking' );
+				
 				$lines[] = sprintf(
-					I18n::get_label( 'label_tax_extras' ),
+					$tax_ext_txt_lbl,
 					$formatted['label'],
 					$extras_rate,
 					I18n::format_currency( $extras_tax )

@@ -23,12 +23,10 @@ class Shortcodes {
 	private static ?self $instance = null;
 
 	/**
-	 * Tracks whether a floating WhatsApp button has already been output during the request
-	 * so the wp_footer hook does not duplicate an inline floating shortcode/block.
-	 *
-	 * @var bool
-	 */
-	private static bool $floating_rendered = false;
+     * Tracks whether a floating WhatsApp button has already been output during the request
+     * so the wp_footer hook does not duplicate an inline floating shortcode/block.
+     */
+    private static bool $floating_rendered = false;
 
 	/**
 	 * Allowed SVG tags and attributes for wp_kses().
@@ -55,9 +53,7 @@ class Shortcodes {
 
 	/** @return self */
 	public static function get_instance(): self {
-		if ( null === self::$instance ) {
-			self::$instance = new self();
-		}
+		self::$instance ??= new self();
 		return self::$instance;
 	}
 
@@ -189,9 +185,9 @@ class Shortcodes {
 		);
 
 		$data = Info::get_company();
-		if ( class_exists( '\MHBO\Core\I18n' ) ) {
+		if ( class_exists( \MHBO\Core\I18n::class ) ) {
 			foreach ( array( 'company_name', 'address_line_1', 'address_line_2', 'city', 'state', 'country', 'contact_name' ) as $t_key ) {
-				$data[ $t_key ] = (string) ( \MHBO\Core\I18n::decode( (string) ( $data[ $t_key ] ?? '' ) ) ?? '' );
+				$data[ $t_key ] = \MHBO\Core\I18n::decode( (string) ( $data[ $t_key ] ?? '' ) ) ?? '';
 			}
 		}
 		if ( '' === (string) ( $data['company_name'] ?? '' ) && '' === (string) ( $data['logo_url'] ?? '' ) ) {
@@ -282,9 +278,9 @@ class Shortcodes {
 
 		$msg_text = is_scalar( $atts['message'] ?? null ) ? (string) $atts['message'] : '';
 		$btn_text = is_scalar( $atts['text'] ?? null ) ? (string) $atts['text'] : '';
-		if ( class_exists( '\MHBO\Core\I18n' ) ) {
-			$msg_text = (string) ( \MHBO\Core\I18n::decode( $msg_text ) ?? $msg_text );
-			$btn_text = (string) ( \MHBO\Core\I18n::decode( $btn_text ) ?? $btn_text );
+		if ( class_exists( \MHBO\Core\I18n::class ) ) {
+			$msg_text = \MHBO\Core\I18n::decode( $msg_text ) ?? $msg_text;
+			$btn_text = \MHBO\Core\I18n::decode( $btn_text ) ?? $btn_text;
 		}
 		if ( '' === trim( $btn_text ) ) {
 			$btn_text = __( 'Chat on WhatsApp', 'modern-hotel-booking' );
@@ -363,9 +359,9 @@ class Shortcodes {
 	 */
 	public function render_banking( $atts ): string {
 		$data = Info::get_banking();
-		if ( class_exists( '\MHBO\Core\I18n' ) ) {
+		if ( class_exists( \MHBO\Core\I18n::class ) ) {
 			foreach ( array( 'bank_name', 'account_name', 'branch_address', 'instructions' ) as $t_key ) {
-				$data[ $t_key ] = (string) ( \MHBO\Core\I18n::decode( (string) ( $data[ $t_key ] ?? '' ) ) ?? '' );
+				$data[ $t_key ] = \MHBO\Core\I18n::decode( (string) ( $data[ $t_key ] ?? '' ) ) ?? '';
 			}
 		}
 		if ( ! (bool) ( $data['enabled'] ?? false ) || '' === (string) ( $data['iban'] ?? '' ) ) {
@@ -448,9 +444,9 @@ class Shortcodes {
 	 */
 	public function render_revolut( $atts ): string {
 		$data = Info::get_revolut();
-		if ( class_exists( '\MHBO\Core\I18n' ) ) {
+		if ( class_exists( \MHBO\Core\I18n::class ) ) {
 			foreach ( array( 'revolut_name', 'instructions' ) as $t_key ) {
-				$data[ $t_key ] = (string) ( \MHBO\Core\I18n::decode( (string) ( $data[ $t_key ] ?? '' ) ) ?? '' );
+				$data[ $t_key ] = \MHBO\Core\I18n::decode( (string) ( $data[ $t_key ] ?? '' ) ) ?? '';
 			}
 		}
 		if ( ! (bool) ( $data['enabled'] ?? false ) || ( '' === (string) ( $data['revolut_tag'] ?? '' ) && '' === (string) ( $data['revolut_iban'] ?? '' ) ) ) {

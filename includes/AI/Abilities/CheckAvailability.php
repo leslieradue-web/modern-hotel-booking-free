@@ -180,7 +180,7 @@ class CheckAvailability {
 		$guest_phone = \sanitize_text_field( (string) ( $args['guest_phone'] ?? '' ) );
 
 		// Validate dates.
-		$today = (string) HotelTime::today();
+		$today = HotelTime::today();
 		if ( $check_in < $today ) {
 			return array(
 				'available'    => false,
@@ -253,7 +253,7 @@ class CheckAvailability {
 
 		// Fetch rooms from DB (mirrors RestApi::get_availability).
 		$cache_key = 'rooms_with_types_ai';
-		$rooms     = Cache::get_query( (string) $cache_key, Cache::TABLE_ROOMS );
+		$rooms     = Cache::get_query( $cache_key, Cache::TABLE_ROOMS );
 
 		if ( false === $rooms ) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -289,13 +289,11 @@ class CheckAvailability {
 		// 1. Group rooms by type and count total physical units.
 		foreach ( (array) $rooms as $room ) {
 			$type_id = (int) $room->type_id;
-			if ( ! isset( $type_inventory[ $type_id ] ) ) {
-				$type_inventory[ $type_id ] = array(
-					'count'              => 0,
-					'room'               => $room,
-					'available_room_ids' => array(), // Only rooms that pass live availability check.
-				);
-			}
+			$type_inventory[ $type_id ] ??= array(
+				'count'              => 0,
+				'room'               => $room,
+				'available_room_ids' => array(), // Only rooms that pass live availability check.
+			);
 			if ( true === Pricing::is_room_available( (int) $room->room_id, $check_in, $check_out ) ) {
 				++$type_inventory[ $type_id ]['count'];
 				$type_inventory[ $type_id ]['available_room_ids'][] = array(
@@ -320,7 +318,7 @@ class CheckAvailability {
 			}
 
 			// Optional type filter.
-			if ( $room_type && $room_type !== (string) $type_id && \stripos( (string) I18n::decode( (string) $room->type_name ), $room_type ) === false ) {
+			if ( $room_type && $room_type !== (string) $type_id && \stripos( (string) I18n::decode( (string) $room->type_name ), (string) $room_type ) === false ) {
 				continue;
 			}
 
@@ -330,10 +328,7 @@ class CheckAvailability {
 				
 				// Fallback: estimate multi-room cost from single-room price when Pro pricing is unavailable.
 				if ( ! $multi_room_handled ) {
-					$min_rooms            = (int) \max(
-						$max_a > 0 ? (int) \ceil( $adults / $max_a ) : 1,
-						$max_c > 0 && $children > 0 ? (int) \ceil( $children / $max_c ) : 1
-					);
+					$min_rooms            = \max($max_a > 0 ? (int) \ceil( $adults / $max_a ) : 1, $max_c > 0 && $children > 0 ? (int) \ceil( $children / $max_c ) : 1);
 					$avail_rooms_for_type = (array) $data['available_room_ids'];
 
 					if ( $count >= $min_rooms ) {
@@ -348,7 +343,7 @@ class CheckAvailability {
 						if ( isset( $single_calc['total'] ) && $single_calc['total'] instanceof Money ) {
 							$est_decimal = $single_calc['total']->multiply( $min_rooms )->toDecimal();
 							$est_total   = (float) $est_decimal;
-							$est_fmt     = '~' . Money::fromDecimal( $est_decimal, (string) $currency )->format();
+							$est_fmt     = '~' . Money::fromDecimal( $est_decimal, $currency )->format();
 							$single_rt   = ( isset( $single_calc['room_total'] ) && $single_calc['room_total'] instanceof Money ) ? $single_calc['room_total'] : $single_calc['total'];
 							$est_room_t  = (float) $single_rt->multiply( $min_rooms )->toDecimal();
 							$est_fn_amt  = Pricing::resolve_first_night_money( $room_id, $check_in, $slot_a_est, null, array(), $slot_c_est, $slot_ages, $currency )->multiply( $min_rooms )->toDecimal();
@@ -381,8 +376,8 @@ class CheckAvailability {
 
 						$available[] = array(
 							'room_id'            => $room_id,
-							'room_name'          => I18n::decode( (string) $room->type_name ),
-							'room_type'          => 'type_' . (int) $type_id,
+							'room_name'          => I18n::translate_room_type_field( (int) $type_id, 'name', (string) $room->type_name ),
+							'room_type'          => 'type_' . $type_id,
 							'is_multi_room'      => true,
 							'num_rooms'          => $min_rooms,
 							'units_remaining'    => (int) \floor( $count / $min_rooms ),
@@ -411,10 +406,10 @@ $calc = Pricing::calculate_booking_money( $room_id, $check_in, $check_out, $adul
 			$total_money   = $calc['total'];
 			$room_only_m   = ( isset( $calc['room_total'] ) && $calc['room_total'] instanceof Money ) ? $calc['room_total'] : $total_money;
 			$first_night_m = Pricing::resolve_first_night_money( $room_id, $check_in, $adults, null, array(), $children, $child_ages, $currency );
-			$night_rate    = (int) $nights > 0
+			$night_rate    = $nights > 0
 				? ( \function_exists( 'bcdiv' )
-					? (float) \bcdiv( $room_only_m->toDecimal(), (string) (int) $nights, 2 )
-					: (float) $room_only_m->divide( (int) $nights )->toDecimal() )
+					? (float) \bcdiv( $room_only_m->toDecimal(), (string) $nights, 2 )
+					: (float) $room_only_m->divide( $nights )->toDecimal() )
 				: 0.0;
 
 			$room_amenities = array();
@@ -428,7 +423,7 @@ $calc = Pricing::calculate_booking_money( $room_id, $check_in, $check_out, $adul
 			// PRE-FILLED LINK GENERATION (2026 HANDSHAKE)
 			$nonce = \wp_create_nonce( 'mhbo_auto_action' );
 			if ( \count( $child_ages ) > 0 ) {
-				\set_transient( 'mhbo_child_ages_' . (string) $nonce, \wp_json_encode( $child_ages ), \HOUR_IN_SECONDS );
+				\set_transient( 'mhbo_child_ages_' . $nonce, \wp_json_encode( $child_ages ), \HOUR_IN_SECONDS );
 			}
 
 			$room_booking_url = \add_query_arg(
@@ -451,8 +446,8 @@ $calc = Pricing::calculate_booking_money( $room_id, $check_in, $check_out, $adul
 
 			$single_entry = array(
 				'room_id'            => $room_id,
-				'room_name'          => I18n::decode( (string) $room->type_name ),
-				'room_type'          => 'type_' . (int) $type_id,
+				'room_name'          => I18n::translate_room_type_field( (int) $type_id, 'name', (string) $room->type_name ),
+				'room_type'          => 'type_' . $type_id,
 				'units_remaining'    => $count,
 				'price_per_night'    => $night_rate,
 				'first_night_amount' => $first_night_m->toDecimal(),
@@ -480,7 +475,7 @@ $calc = Pricing::calculate_booking_money( $room_id, $check_in, $check_out, $adul
 		);
 		$capacity_hints = array();
 		foreach ( (array) $all_types as $t ) {
-			$name   = I18n::decode( (string) ( $t->name ?? '' ) );
+			$name   = I18n::translate_room_type_field( (int) ( $t->id ?? 0 ), 'name', (string) ( $t->name ?? '' ) );
 			$free   = max( 0, (int) $t->child_age_free_limit );
 			$policy = ( $free > 0 )
 				// translators: %d: age

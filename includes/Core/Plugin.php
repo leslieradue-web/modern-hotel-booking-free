@@ -57,44 +57,44 @@ public function __construct() {
 					$modal_api->register_routes();
 				}
 
-if ( class_exists( 'MHBO\Api\PaymentsController' ) ) {
+if ( class_exists( \MHBO\Api\PaymentsController::class ) ) {
 					( new \MHBO\Api\PaymentsController() )->register_routes();
 				}
-				if ( \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) && class_exists( 'MHBO\Api\CouponsController' ) ) {
+				if ( \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) && class_exists( \MHBO\Api\CouponsController::class ) ) {
 					( new \MHBO\Api\CouponsController() )->register_routes();
 				}
-				if ( class_exists( 'MHBO\Api\AdminSystemController' ) ) {
+				if ( class_exists( \MHBO\Api\AdminSystemController::class ) ) {
 					( new \MHBO\Api\AdminSystemController() )->register_routes();
 				}
-				if ( \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) && class_exists( 'MHBO\Api\AdminWebhooksController' ) ) {
+				if ( \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) && class_exists( \MHBO\Api\AdminWebhooksController::class ) ) {
 					( new \MHBO\Api\AdminWebhooksController() )->register_routes();
 				}
-				if ( \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) && class_exists( 'MHBO\Api\AdminIcalController' ) ) {
+				if ( \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) && class_exists( \MHBO\Api\AdminIcalController::class ) ) {
 					( new \MHBO\Api\AdminIcalController() )->register_routes();
 				}
-				if ( \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) && class_exists( 'MHBO\Api\AdminCalendarController' ) ) {
+				if ( \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) && class_exists( \MHBO\Api\AdminCalendarController::class ) ) {
 					( new \MHBO\Api\AdminCalendarController() )->register_routes();
 				}
-				if ( \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_STARTER ) && class_exists( 'MHBO\Api\AdminGatewaysController' ) ) {
+				if ( \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_STARTER ) && class_exists( \MHBO\Api\AdminGatewaysController::class ) ) {
 					( new \MHBO\Api\AdminGatewaysController() )->register_routes();
 				}
-				if ( GuestManager::is_enabled() && class_exists( 'MHBO\Api\AdminGuestsController' ) ) {
+				if ( GuestManager::is_enabled() && class_exists( \MHBO\Api\AdminGuestsController::class ) ) {
 					( new \MHBO\Api\AdminGuestsController() )->register_routes();
 				}
 
-				if ( \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) && class_exists( 'MHBO\Api\MarketingController' ) ) {
+				if ( \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) && class_exists( \MHBO\Api\MarketingController::class ) ) {
 					( new \MHBO\Api\MarketingController() )->register_routes();
 				}
 
-				if ( \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) && class_exists( 'MHBO\Api\BalancePaymentController' ) ) {
+				if ( \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO ) && class_exists( \MHBO\Api\BalancePaymentController::class ) ) {
 					( new \MHBO\Api\BalancePaymentController() )->register_routes();
 				}
 
-				if ( class_exists( 'MHBO\Api\GuestPortalController' ) ) {
+				if ( class_exists( \MHBO\Api\GuestPortalController::class ) ) {
 					( new \MHBO\Api\GuestPortalController() )->register_routes();
 				}
 
-				if ( class_exists( 'MHBO\Api\EmailVerificationController' ) ) {
+				if ( class_exists( \MHBO\Api\EmailVerificationController::class ) ) {
 					( new \MHBO\Api\EmailVerificationController() )->register_routes();
 				}
 
@@ -102,21 +102,25 @@ if ( class_exists( 'MHBO\Api\PaymentsController' ) ) {
 		);
 
 		/* ---- Guest CRM Async Tasks ---- */
-		if ( GuestManager::is_enabled() && class_exists( 'MHBO\Core\GuestAsyncTasks' ) ) {
+		if ( GuestManager::is_enabled() && class_exists( \MHBO\Core\GuestAsyncTasks::class ) ) {
 			\MHBO\Core\GuestAsyncTasks::init();
 		}
 
 /* ---- Privacy & Consent Integrations (Complianz / WP Consent API) ---- */
-		if ( class_exists( 'MHBO\Integrations\Complianz' ) ) {
+		if ( class_exists( \MHBO\Integrations\Complianz::class ) ) {
 			\MHBO\Integrations\Complianz::init();
 		}
-		if ( class_exists( 'MHBO\Integrations\Consent' ) ) {
+		if ( class_exists( \MHBO\Integrations\Consent::class ) ) {
 			\MHBO\Integrations\Consent::init();
 		}
 
-		add_action( 'updated_option', array( __CLASS__, 'maybe_bump_settings_version' ), 10, 1 );
-		add_action( 'added_option', array( __CLASS__, 'maybe_bump_settings_version' ), 10, 1 );
-		add_action( 'deleted_option', array( __CLASS__, 'maybe_bump_settings_version' ), 10, 1 );
+		add_action( 'updated_option', array( self::class, 'maybe_bump_settings_version' ), 10, 1 );
+		add_action( 'added_option', array( self::class, 'maybe_bump_settings_version' ), 10, 1 );
+		add_action( 'deleted_option', array( self::class, 'maybe_bump_settings_version' ), 10, 1 );
+		add_action( 'save_post_page', array( self::class, 'maybe_bump_settings_on_page_change' ), 10, 1 );
+		add_action( 'trashed_post', array( self::class, 'maybe_bump_settings_on_page_change' ), 10, 1 );
+		add_action( 'untrashed_post', array( self::class, 'maybe_bump_settings_on_page_change' ), 10, 1 );
+		add_action( 'before_delete_post', array( self::class, 'maybe_bump_settings_on_page_change' ), 10, 1 );
 
 		/* ---- GDPR / Privacy & Security Headers ---- */
 		$privacy = new Privacy();
@@ -125,9 +129,7 @@ if ( class_exists( 'MHBO\Api\PaymentsController' ) ) {
 		add_filter(
 			'wp_headers',
 			function ( array $headers ): array {
-				if ( ! isset( $headers['Referrer-Policy'] ) ) {
-					$headers['Referrer-Policy'] = 'strict-origin-when-cross-origin';
-				}
+				$headers['Referrer-Policy'] ??= 'strict-origin-when-cross-origin';
 				return $headers;
 			}
 		);
@@ -163,10 +165,31 @@ if ( is_admin() ) {
 		add_filter(
 			'plugin_action_links_' . MHBO_PLUGIN_BASENAME,
 			function ( $links ) {
-				$settings_link = '<a href="' . esc_url( admin_url( 'admin.php?page=mhbo-settings' ) ) . '">' . esc_html( I18n::get_label( 'label_settings' ) ) . '</a>';
-				array_unshift( $links, $settings_link );
+				$quick_start_url = admin_url( 'admin.php?page=mhbo-hotel-booking' );
+				if ( class_exists( \MHBO\Admin\SetupAssistant::class ) ) {
+					$setup_status    = \MHBO\Admin\SetupAssistant::get_status();
+					$quick_start_url = $setup_status['is_complete']
+						? admin_url( 'admin.php?page=mhbo-hotel-booking' )
+						: admin_url( 'admin.php?page=mhbo-hotel-booking#mhbo-dash-setup-card' );
+				}
+				$quick_start_link = '<a href="' . esc_url( $quick_start_url ) . '" style="font-weight:600;">' . esc_html__( 'Quick Start', 'modern-hotel-booking' ) . '</a>';
+				$settings_link    = '<a href="' . esc_url( admin_url( 'admin.php?page=mhbo-settings' ) ) . '">' . esc_html( I18n::get_label( 'label_settings' ) ) . '</a>';
+				array_unshift( $links, $quick_start_link, $settings_link );
 				return $links;
 			}
+		);
+
+		add_filter(
+			'plugin_row_meta',
+			static function ( mixed $plugin_meta, mixed $plugin_file ): array {
+				$meta = is_array( $plugin_meta ) ? $plugin_meta : array();
+				if ( is_string( $plugin_file ) && MHBO_PLUGIN_BASENAME === $plugin_file ) {
+					$meta[] = '<a href="' . esc_url( 'https://modernhotelwp.com/docs/' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Setup Guide', 'modern-hotel-booking' ) . '</a>';
+				}
+				return $meta;
+			},
+			10,
+			2
 		);
 
 		// SECURITY: Bind guest nonces to the session ID to prevent cross-session nonce reuse.
@@ -205,6 +228,9 @@ if ( is_admin() ) {
 		add_action( 'mhbo_cache_flushed', array( Pricing::class, 'reset_runtime_cache' ) );
 		add_action( 'mhbo_cache_flushed', array( SeasonalRates::class, 'reset_runtime_cache' ) );
 		add_action( 'mhbo_cache_flushed', array( Tier::class, 'flush_runtime_cache' ) );
+		if ( class_exists( \MHBO\Admin\SetupAssistant::class ) ) {
+			add_action( 'mhbo_cache_flushed', array( \MHBO\Admin\SetupAssistant::class, 'reset_runtime_cache' ) );
+		}
 
 $this->schedule_cron();
 	}
@@ -235,17 +261,22 @@ $this->schedule_cron();
 		add_action(
 			'mhbo_daily_maintenance',
 			static function (): void {
-				Cache::prune_expired_transients();
 				
 			}
 		);
 		add_action( 'mhbo_hourly_maintenance', array( $this, 'cleanup_stale_pending_payments' ) );
+		add_action(
+			'mhbo_hourly_maintenance',
+			static function (): void {
+				Cache::prune_expired_transients();
+			}
+		);
 
 		if ( ! is_admin() && ! wp_doing_cron() ) {
 			return;
 		}
 
-		$target_version = defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6';
+		$target_version = defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.7';
 		if (
 			get_option( 'mhbo_cron_version', '' ) !== $target_version
 			|| false === get_transient( 'mhbo_cron_verified' )
@@ -267,7 +298,7 @@ $this->schedule_cron();
 			wp_schedule_event( time(), 'hourly', 'mhbo_hourly_maintenance' );
 		}
 
-		update_option( 'mhbo_cron_version', defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6', false );
+		update_option( 'mhbo_cron_version', defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.7', false );
 		set_transient( 'mhbo_cron_verified', '1', 12 * HOUR_IN_SECONDS );
 	}
 
@@ -309,6 +340,28 @@ $this->schedule_cron();
 		} finally {
 			$bumping = false;
 		}
+	}
+
+	/**
+	 * Invalidate cached onboarding page discovery whenever a WordPress page changes state.
+	 *
+	 * @param mixed $post_id WordPress post ID passed by post lifecycle hooks.
+	 */
+	public static function maybe_bump_settings_on_page_change( mixed $post_id ): void {
+		if ( ! is_numeric( $post_id ) ) {
+			return;
+		}
+		$id = (int) $post_id;
+		if ( $id <= 0 ) {
+			return;
+		}
+		if ( wp_is_post_revision( $id ) || wp_is_post_autosave( $id ) ) {
+			return;
+		}
+		if ( 'page' !== get_post_type( $id ) ) {
+			return;
+		}
+		Cache::bump( Cache::TABLE_SETTINGS );
 	}
 
 	/**
@@ -382,7 +435,7 @@ $this->schedule_cron();
 			}
 		}
 
-		return defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6';
+		return defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.7';
 	}
 
 	/**

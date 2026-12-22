@@ -47,6 +47,7 @@ class InventoryController {
 				wp_die( esc_html( I18n::get_label( 'msg_security_check_failed' ) ) );
 			}
 			$wpdb->delete( $table, array( 'id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table
+			I18n::delete_room_type_strings( $id );
 			$type_disp_opts = get_option( 'mhbo_room_type_display_opts', array() );
 			if ( is_array( $type_disp_opts ) && isset( $type_disp_opts[ $id ] ) ) {
 				unset( $type_disp_opts[ $id ] );
@@ -74,7 +75,7 @@ class InventoryController {
 			check_admin_referer( $nonce_action );
 
 			$raw_amenities = isset( $_POST['amenities'] ) && is_array( $_POST['amenities'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['amenities'] ) ) : array();
-			$amenities     = ! empty( $raw_amenities ) ? wp_json_encode( $raw_amenities ) : '';
+			$amenities     = $raw_amenities !== array() ? wp_json_encode( $raw_amenities ) : '';
 
             // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- sanitized/unslashed on next line
 			$raw_room_name = $_POST['room_name'] ?? '';
@@ -110,11 +111,60 @@ class InventoryController {
 			} else {
 				$wpdb->insert( $table, $data ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table
 				$saved_type_id = (int) $wpdb->insert_id;
+
+				$initial_room_count  = isset( $_POST['initial_room_count'] ) ? min( 50, max( 0, absint( wp_unslash( $_POST['initial_room_count'] ) ) ) ) : 0;
+				$initial_room_prefix = isset( $_POST['initial_room_prefix'] ) ? sanitize_text_field( wp_unslash( $_POST['initial_room_prefix'] ) ) : '';
+				$created_numbers     = array();
+				if ( $saved_type_id > 0 && $initial_room_count > 0 ) {
+					$room_numbers_to_add = self::generate_room_numbers( $initial_room_prefix, $initial_room_count );
+					foreach ( $room_numbers_to_add as $gen_num ) {
+						// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Bulk quick-creation of physical units for newly created room type.
+						$ins_room = $wpdb->insert(
+							$wpdb->prefix . 'mhbo_rooms',
+							array(
+								'type_id'     => $saved_type_id,
+								'room_number' => $gen_num,
+								'status'      => 'available',
+							),
+							array( '%d', '%s', '%s' )
+						);
+						if ( false !== $ins_room ) {
+							$created_numbers[] = $gen_num;
+						}
+					}
+					Cache::clear_dashboard_transients();
+				}
+
 				Cache::invalidate_rooms();
-				echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( I18n::get_label( 'msg_room_type_added' ) ) . '</p></div>';
+				if ( array() !== $created_numbers ) {
+					echo '<div class="notice notice-success is-dismissible"><p>'
+						. esc_html( I18n::get_label( 'msg_room_type_added' ) )
+						. ' '
+						. esc_html(
+							sprintf(
+								/* translators: 1: number of physical rooms created, 2: comma-separated room numbers */
+								_n(
+									'Created %1$d physical room (%2$s).',
+									'Created %1$d physical rooms (%2$s).',
+									count( $created_numbers ),
+									'modern-hotel-booking'
+								),
+								count( $created_numbers ),
+								implode( ', ', $created_numbers )
+							)
+						)
+						. ' <a href="' . esc_url( admin_url( 'admin.php?page=mhbo-rooms' ) ) . '" class="button button-small" style="margin-left:8px;">' . esc_html__( 'View Physical Rooms →', 'modern-hotel-booking' ) . '</a>'
+						. '</p></div>';
+				} else {
+					echo '<div class="notice notice-success is-dismissible"><p>'
+						. esc_html( I18n::get_label( 'msg_room_type_added' ) )
+						. ' <a href="' . esc_url( admin_url( 'admin.php?page=mhbo-rooms&preselect_type=' . $saved_type_id ) ) . '" class="button button-small" style="margin-left:8px;">' . esc_html__( 'Next step: Add physical rooms for this type →', 'modern-hotel-booking' ) . '</a>'
+						. '</p></div>';
+				}
 			}
 
 			if ( $saved_type_id > 0 ) {
+				I18n::register_room_type_strings( $saved_type_id, $room_name, $room_desc );
 				$type_disp_opts = get_option( 'mhbo_room_type_display_opts', array() );
 				if ( ! is_array( $type_disp_opts ) ) {
 					$type_disp_opts = array();
@@ -130,6 +180,14 @@ class InventoryController {
 
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Rationale: Loading room type list for administration dashboard.
 		$types             = $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}mhbo_room_types" );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Single grouped physical room count per type for admin cards.
+		$room_count_rows   = $wpdb->get_results( $wpdb->prepare( 'SELECT type_id, COUNT(*) AS cnt FROM %i GROUP BY type_id', $wpdb->prefix . 'mhbo_rooms' ) );
+		$type_room_counts  = array();
+		if ( is_array( $room_count_rows ) ) {
+			foreach ( $room_count_rows as $rc_row ) {
+				$type_room_counts[ (int) ( $rc_row->type_id ?? 0 ) ] = (int) ( $rc_row->cnt ?? 0 );
+			}
+		}
 		$current_amenities = ( $edit_mode && isset( $edit_data->amenities ) && $edit_data->amenities ) ? json_decode( $edit_data->amenities, true ) : array();
 		if ( ! is_array( $current_amenities ) ) {
 			$current_amenities = array();
@@ -205,6 +263,23 @@ class InventoryController {
 						<div class="mhbo-form-section">
 							<h4 class="mhbo-section-title"><?php esc_html_e( 'Content & Localization', 'modern-hotel-booking' ); ?></h4>
 							
+							<?php if ( I18n::is_wpml_active() ) : ?>
+								<?php
+								$default_lang = I18n::get_default_language();
+								I18n::render_wpml_managed_notice( 'room_types' );
+								?>
+								<div class="mhbo-field-group">
+									<label class="mhbo-label" for="mhbo-room-name-default"><?php esc_html_e( 'Room Name', 'modern-hotel-booking' ); ?> <span style="font-weight:500; color:#64748b;">(<?php echo esc_html( strtoupper( $default_lang ) ); ?>)</span></label>
+									<input type="text" id="mhbo-room-name-default" name="room_name"
+										value="<?php echo $edit_mode ? esc_attr( I18n::decode( $edit_data->name, $default_lang ) ?? '' ) : ''; ?>"
+										class="mhbo-input-large" placeholder="<?php esc_attr_e( 'e.g. Deluxe Sea View Suite', 'modern-hotel-booking' ); ?>">
+								</div>
+								<div class="mhbo-field-group">
+									<label class="mhbo-label" for="mhbo-room-desc-default"><?php esc_html_e( 'Description', 'modern-hotel-booking' ); ?> <span style="font-weight:500; color:#64748b;">(<?php echo esc_html( strtoupper( $default_lang ) ); ?>)</span></label>
+									<textarea id="mhbo-room-desc-default" name="room_description" rows="4"
+										class="mhbo-input-large" placeholder="<?php esc_attr_e( 'Describe the features, view, and unique selling points...', 'modern-hotel-booking' ); ?>"><?php echo $edit_mode ? esc_textarea( I18n::decode( $edit_data->description, $default_lang ) ?? '' ) : ''; ?></textarea>
+								</div>
+							<?php else : ?>
 							<div class="mhbo-lang-tabs-container">
 								<nav class="mhbo-tab-nav">
 									<?php foreach ( I18n::get_available_languages() as $index => $lang ) : ?>
@@ -220,18 +295,19 @@ class InventoryController {
 											<div class="mhbo-field-group">
 												<label class="mhbo-label"><?php esc_html_e( 'Room Name', 'modern-hotel-booking' ); ?></label>
 												<input type="text" name="room_name[<?php echo esc_attr( $lang ); ?>]"
-													value="<?php echo $edit_mode ? esc_attr( (string) ( I18n::decode( $edit_data->name, $lang ) ?? '' ) ) : ''; ?>"
+													value="<?php echo $edit_mode ? esc_attr( I18n::decode( $edit_data->name, $lang ) ?? '' ) : ''; ?>"
 													class="mhbo-input-large" placeholder="<?php esc_attr_e( 'e.g. Deluxe Sea View Suite', 'modern-hotel-booking' ); ?>">
 											</div>
 											<div class="mhbo-field-group">
 												<label class="mhbo-label"><?php esc_html_e( 'Description', 'modern-hotel-booking' ); ?></label>
 												<textarea name="room_description[<?php echo esc_attr( $lang ); ?>]" rows="4"
-													class="mhbo-input-large" placeholder="<?php esc_attr_e( 'Describe the features, view, and unique selling points...', 'modern-hotel-booking' ); ?>"><?php echo $edit_mode ? esc_textarea( (string) ( I18n::decode( $edit_data->description, $lang ) ?? '' ) ) : ''; ?></textarea>
+													class="mhbo-input-large" placeholder="<?php esc_attr_e( 'Describe the features, view, and unique selling points...', 'modern-hotel-booking' ); ?>"><?php echo $edit_mode ? esc_textarea( I18n::decode( $edit_data->description, $lang ) ?? '' ) : ''; ?></textarea>
 											</div>
 										</div>
 									<?php endforeach; ?>
 								</div>
 							</div>
+							<?php endif; ?>
 						</div>
 
 						<div class="mhbo-form-section">
@@ -323,6 +399,25 @@ class InventoryController {
 									</label>
 								</div>
 							</div>
+
+							<?php if ( ! $edit_mode ) : ?>
+							<div class="mhbo-field-group" style="margin-top: 16px; padding: 14px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+								<label class="mhbo-label" style="margin-bottom: 4px;"><?php esc_html_e( 'Quick-Create Physical Rooms (Optional)', 'modern-hotel-booking' ); ?></label>
+								<p class="description" style="margin: 0 0 12px 0; font-size: 12px; color: #64748b;">
+									<?php esc_html_e( 'Save time by creating physical room units right alongside this Room Type (e.g. 5 rooms starting at 101 creates 101–105). Leave at 0 to add units individually later.', 'modern-hotel-booking' ); ?>
+								</p>
+								<div class="mhbo-settings-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px;">
+									<div class="mhbo-settings-item">
+										<label class="mhbo-label" for="mhbo_initial_room_count"><?php esc_html_e( 'Number of Rooms to Create', 'modern-hotel-booking' ); ?></label>
+										<input type="number" id="mhbo_initial_room_count" name="initial_room_count" value="0" min="0" max="50" class="mhbo-input-mid">
+									</div>
+									<div class="mhbo-settings-item">
+										<label class="mhbo-label" for="mhbo_initial_room_prefix"><?php esc_html_e( 'Starting Room Number / Prefix', 'modern-hotel-booking' ); ?></label>
+										<input type="text" id="mhbo_initial_room_prefix" name="initial_room_prefix" value="" placeholder="<?php esc_attr_e( 'e.g. 101 or Suite 1', 'modern-hotel-booking' ); ?>" class="mhbo-input-mid">
+									</div>
+								</div>
+							</div>
+							<?php endif; ?>
 						</div>
 				
 					<div class="mhbo-form-actions-dock" style="margin-top:20px; display:flex; gap:12px; align-items:center;">
@@ -354,21 +449,41 @@ class InventoryController {
 								<div class="mhbo-room-card-head">
 									<div class="mhbo-room-thumb" style="width:72px; height:72px; min-width:72px; min-height:72px; position:relative; overflow:hidden; border-radius:10px; background:#f1f5f9;">
 										<?php if ( $t->image_url ) : ?>
-											<img src="<?php echo esc_url( $t->image_url ); ?>" class="mhbo-room-thumbnail" alt="<?php echo esc_attr( (string) ( I18n::decode( $t->name ) ?? '' ) ); ?>" loading="lazy" style="width:100%; height:100%; object-fit:cover; display:block;">
+											<img src="<?php echo esc_url( $t->image_url ); ?>" class="mhbo-room-thumbnail" alt="<?php echo esc_attr( I18n::translate_room_type_field( (int) $t->id, 'name', $t->name ) ); ?>" loading="lazy" style="width:100%; height:100%; object-fit:cover; display:block;">
 										<?php else : ?>
 											<div class="mhbo-thumb-placeholder" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#94a3b8;"><span class="dashicons dashicons-format-image" style="font-size:28px; width:28px; height:28px;"></span></div>
 										<?php endif; ?>
 										<div class="mhbo-room-badge-index">#<?php echo esc_html( $t->id ); ?></div>
 									</div>
 									<div class="mhbo-room-info-group" style="flex-grow:1;">
-										<h4 class="mhbo-room-title" style="margin:0 0 4px 0; font-size:15px; font-weight:700; color:#0f172a;"><?php echo esc_html( (string) ( I18n::decode( $t->name ) ?? '' ) ); ?></h4>
-										<span style="display:inline-block; font-size:13px; font-weight:700; color:#2563eb; background:#eff6ff; padding:2px 8px; border-radius:4px;">
-											<?php echo esc_html( I18n::format_currency( $t->base_price ) ); ?> <small style="font-weight:500; color:#64748b;">/ <?php esc_html_e( 'night', 'modern-hotel-booking' ); ?></small>
-										</span>
+										<h4 class="mhbo-room-title" style="margin:0 0 4px 0; font-size:15px; font-weight:700; color:#0f172a;"><?php echo esc_html( I18n::translate_room_type_field( (int) $t->id, 'name', $t->name ) ); ?></h4>
+										<div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
+											<span style="display:inline-block; font-size:13px; font-weight:700; color:#2563eb; background:#eff6ff; padding:2px 8px; border-radius:4px;">
+												<?php echo esc_html( I18n::format_currency( $t->base_price ) ); ?> <small style="font-weight:500; color:#64748b;">/ <?php esc_html_e( 'night', 'modern-hotel-booking' ); ?></small>
+											</span>
+											<?php $unit_cnt = $type_room_counts[ (int) $t->id ] ?? 0; ?>
+											<?php if ( $unit_cnt > 0 ) : ?>
+												<span style="display:inline-block; font-size:11.5px; font-weight:600; color:#166534; background:#dcfce7; padding:2px 8px; border-radius:4px;">
+													<?php
+													echo esc_html(
+														sprintf(
+															/* translators: %d: number of rooms */
+															_n( '%d Room', '%d Rooms', $unit_cnt, 'modern-hotel-booking' ),
+															$unit_cnt
+														)
+													);
+													?>
+												</span>
+											<?php else : ?>
+												<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-rooms&preselect_type=' . (int) $t->id ) ); ?>" style="display:inline-block; font-size:11.5px; font-weight:600; color:#9a3412; background:#fef3c7; border:1px solid #fde68a; padding:1px 8px; border-radius:4px; text-decoration:none;">
+													<?php esc_html_e( '0 Rooms — Add Units →', 'modern-hotel-booking' ); ?>
+												</a>
+											<?php endif; ?>
+										</div>
 									</div>
 								</div>
 								<div class="mhbo-room-card-body" style="margin-top:14px;">
-									<p class="mhbo-room-desc" style="margin:0 0 12px 0; font-size:13px; color:#475569; line-height:1.4;"><?php echo esc_html( wp_trim_words( (string) ( I18n::decode( $t->description ) ?? '' ), 12 ) ); ?></p>
+									<p class="mhbo-room-desc" style="margin:0 0 12px 0; font-size:13px; color:#475569; line-height:1.4;"><?php echo esc_html( wp_trim_words( I18n::translate_room_type_field( (int) $t->id, 'description', $t->description ), 12 ) ); ?></p>
 									
 									<div class="mhbo-room-meta-row" style="display:flex; gap:16px; margin-bottom:12px; font-size:12px; color:#64748b;">
 										<div class="mhbo-meta-item">
@@ -400,7 +515,7 @@ class InventoryController {
 											$ams_array = json_decode( $t->amenities, true );
 											if ( is_array( $ams_array ) ) {
 												foreach ( array_slice( $ams_array, 0, 3 ) as $k ) {
-													$label = isset( $amenities_list[ $k ] ) ? $amenities_list[ $k ] : $k;
+													$label = $amenities_list[ $k ] ?? $k;
 													echo '<span class="mhbo-mini-tag" style="background:#f1f5f9; color:#475569; padding:2px 6px; border-radius:4px; font-size:11px;">' . esc_html( $label ) . '</span>';
 												}
 												if ( count( $ams_array ) > 3 ) {
@@ -451,11 +566,14 @@ global $wpdb;
 		$ical_feeds = array();
 
 		// Rule 11: Extract and sanitize all inputs at start
-		$action      = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : '';
-		$sub_action  = isset( $_GET['sub_action'] ) ? sanitize_key( wp_unslash( $_GET['sub_action'] ) ) : '';
-		$get_id      = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
-		$get_feed_id = isset( $_GET['feed_id'] ) ? absint( wp_unslash( $_GET['feed_id'] ) ) : 0;
-		$nonce       = isset( $_GET['_wpnonce'] ) ? sanitize_key( wp_unslash( $_GET['_wpnonce'] ) ) : '';
+		$currency       = strtoupper( (string) get_option( 'mhbo_currency_code', 'USD' ) );
+		$action         = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : '';
+		$sub_action     = isset( $_GET['sub_action'] ) ? sanitize_key( wp_unslash( $_GET['sub_action'] ) ) : '';
+		$get_id         = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
+		$get_feed_id    = isset( $_GET['feed_id'] ) ? absint( wp_unslash( $_GET['feed_id'] ) ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only UI prefill parameter.
+		$preselect_type = isset( $_GET['preselect_type'] ) ? absint( wp_unslash( $_GET['preselect_type'] ) ) : 0;
+		$nonce          = isset( $_GET['_wpnonce'] ) ? sanitize_key( wp_unslash( $_GET['_wpnonce'] ) ) : '';
 
 		// POST Actions
 		$submit_ical_feed = isset( $_POST['submit_ical_feed'] );
@@ -467,6 +585,7 @@ global $wpdb;
 				wp_die( esc_html( I18n::get_label( 'msg_security_check_failed' ) ) );
 			}
 			$wpdb->delete( $t_rooms, array( 'id' => $get_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table
+			
 			$room_disp_opts = get_option( 'mhbo_room_display_opts', array() );
 			if ( is_array( $room_disp_opts ) && isset( $room_disp_opts[ $get_id ] ) ) {
 				unset( $room_disp_opts[ $get_id ] );
@@ -518,8 +637,12 @@ global $wpdb;
 if ( $submit_ical_feed ) {
 				check_admin_referer( 'mhbo_add_ical' );
 
-				$feed_name = isset( $_POST['feed_name'] ) ? sanitize_text_field( wp_unslash( $_POST['feed_name'] ) ) : '';
-				$feed_url  = isset( $_POST['feed_url'] ) ? esc_url_raw( wp_unslash( $_POST['feed_url'] ) ) : '';
+				$feed_name     = isset( $_POST['feed_name'] ) ? sanitize_text_field( wp_unslash( $_POST['feed_name'] ) ) : '';
+				$raw_feed_url  = isset( $_POST['feed_url'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['feed_url'] ) ) ) : '';
+				if ( str_starts_with( strtolower( $raw_feed_url ), 'webcal://' ) ) {
+					$raw_feed_url = 'https://' . substr( $raw_feed_url, 9 );
+				}
+				$feed_url = esc_url_raw( $raw_feed_url, array( 'http', 'https' ) );
 
 				if ( '' === $feed_url || ! wp_http_validate_url( $feed_url ) ) {
 					echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'Invalid feed URL. Please provide a valid HTTPS address.', 'modern-hotel-booking' ) . '</p></div>';
@@ -527,18 +650,9 @@ if ( $submit_ical_feed ) {
 					echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'Feed URL is not permitted for security reasons (internal addresses are blocked).', 'modern-hotel-booking' ) . '</p></div>';
 				} else {
 					// Auto-detect platform from URL so the main iCal manager shows the right icon.
-					$url_lower = strtolower( $feed_url );
-					if ( strpos( $url_lower, 'airbnb.com' ) !== false ) {
-						$platform = 'airbnb';
-					} elseif ( strpos( $url_lower, 'booking.com' ) !== false || strpos( $url_lower, 'admin.booking' ) !== false ) {
-						$platform = 'booking.com';
-					} elseif ( strpos( $url_lower, 'google.com' ) !== false || strpos( $url_lower, 'calendar.google' ) !== false ) {
-						$platform = 'google_calendar';
-					} else {
-						$platform = 'custom';
-					}
+					$platform = 'custom';
 
-					if ( $new_exists ) {
+if ( $new_exists ) {
                         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table
 						$wpdb->insert(
 							$t_ical,
@@ -565,6 +679,7 @@ if ( $submit_ical_feed ) {
 							array( '%d', '%s', '%s' )
 						);
 					}
+					delete_transient( 'mhbo_ical_platform_sources' );
 					Cache::invalidate_rooms();
 					echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( I18n::get_label( 'msg_feed_added' ) ) . '</p></div>';
 				}
@@ -582,6 +697,7 @@ if ( $submit_ical_feed ) {
 					),
 					array( '%d', '%d' ) 
 				);
+				delete_transient( 'mhbo_ical_platform_sources' );
 				Cache::invalidate_rooms();
 			}
 
@@ -613,10 +729,18 @@ if ( $submit_ical_feed ) {
 			$custom_price_raw = isset( $_POST['custom_price'] ) ? sanitize_text_field( wp_unslash( $_POST['custom_price'] ) ) : '';
 			$room_image_url   = isset( $_POST['room_image_url'] ) ? esc_url_raw( wp_unslash( $_POST['room_image_url'] ) ) : '';
 
+			$custom_price_val = null;
+			if ( '' !== $custom_price_raw && is_numeric( $custom_price_raw ) ) {
+				$parsed_custom_m = Money::fromDecimal( $custom_price_raw, $currency );
+				if ( $parsed_custom_m->isPositive() ) {
+					$custom_price_val = $parsed_custom_m->toDecimal();
+				}
+			}
+
 			$data = array(
 				'type_id'      => $type_id,
 				'room_number'  => $room_number,
-				'custom_price' => ( isset( $custom_price_raw ) && $custom_price_raw !== '' ) ? floatval( $custom_price_raw ) : null,
+				'custom_price' => $custom_price_val,
 				'status'       => $room_status,
 				'image_url'    => $room_image_url !== '' ? $room_image_url : null,
 			);
@@ -649,6 +773,7 @@ if ( $submit_ical_feed ) {
 				update_option( 'mhbo_room_display_opts', $room_disp_opts );
 				
 				Cache::bump( Cache::TABLE_SETTINGS );
+				do_action( 'mhbo_room_saved', $saved_room_id );
 			}
 		}
 
@@ -669,7 +794,6 @@ if ( $submit_ical_feed ) {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$types = $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}mhbo_room_types" );
 
-		$currency          = strtoupper( (string) get_option( 'mhbo_currency_code', 'USD' ) );
 		$total_rooms       = count( $rooms );
 		$available_count   = 0;
 		$maintenance_count = 0;
@@ -769,8 +893,12 @@ if ( $submit_ical_feed ) {
 							<select name="type_id" id="mhbo_room_type_id" class="mhbo-form-input" required>
 								<option value=""><?php esc_html_e( '— Select Room Type —', 'modern-hotel-booking' ); ?></option>
 								<?php foreach ( $types as $t ) : ?>
-									<option value="<?php echo esc_attr( $t->id ); ?>" <?php echo ( $edit_mode && (int) $edit_data->type_id === (int) $t->id ) ? 'selected' : ''; ?>>
-										<?php echo esc_html( (string) ( I18n::decode( $t->name ) ?? '' ) ); ?>
+									<?php
+									$is_type_selected = ( $edit_mode && (int) $edit_data->type_id === (int) $t->id )
+										|| ( ! $edit_mode && $preselect_type > 0 && $preselect_type === (int) $t->id );
+									?>
+									<option value="<?php echo esc_attr( $t->id ); ?>" <?php selected( $is_type_selected ); ?>>
+										<?php echo esc_html( I18n::decode( $t->name ) ?? '' ); ?>
 									</option>
 								<?php endforeach; ?>
 							</select>
@@ -782,11 +910,20 @@ if ( $submit_ical_feed ) {
 						<div class="mhbo-form-group">
 							<label class="mhbo-form-label" for="mhbo_room_custom_price">
 								<?php esc_html_e( 'Override Daily Rate', 'modern-hotel-booking' ); ?>
-								<span class="mhbo-tooltip"><i class="mhbo-help-icon">?</i><span class="mhbo-tooltip-text"><?php esc_html_e( 'Specific price for this unit. Leave at 0 to use the category default.', 'modern-hotel-booking' ); ?></span></span>
+								<span class="mhbo-tooltip"><i class="mhbo-help-icon">?</i><span class="mhbo-tooltip-text"><?php esc_html_e( 'Specific price for this unit. Leave blank (or 0) to inherit the parent Room Type rate.', 'modern-hotel-booking' ); ?></span></span>
 							</label>
+							<?php
+							$custom_price_input = '';
+							if ( $edit_mode && null !== $edit_data->custom_price && '' !== (string) $edit_data->custom_price ) {
+								$cp_money = Money::fromDecimal( (string) $edit_data->custom_price, $currency );
+								if ( $cp_money->isPositive() ) {
+									$custom_price_input = $cp_money->toDecimal();
+								}
+							}
+							?>
 							<div class="mhbo-input-prefix-container">
 								<span class="mhbo-input-prefix"><?php echo esc_html( $currency ); ?></span>
-								<input type="number" step="any" name="custom_price" id="mhbo_room_custom_price" value="<?php echo $edit_mode ? esc_attr( Money::fromDecimal( (string) ( $edit_data->custom_price ?? 0 ) )->toDecimal() ) : '0.00'; ?>" class="mhbo-form-input">
+								<input type="number" step="any" min="0" name="custom_price" id="mhbo_room_custom_price" value="<?php echo esc_attr( $custom_price_input ); ?>" placeholder="<?php esc_attr_e( 'Inherit from Room Type', 'modern-hotel-booking' ); ?>" class="mhbo-form-input">
 							</div>
 						</div>
 						<div class="mhbo-form-group">
@@ -851,11 +988,19 @@ if ( $submit_ical_feed ) {
 					</div>
 
 					<div class="mhbo-form-actions-dock mhbo-room-actions-dock">
-						<input type="submit" name="submit_room" class="button button-primary"
-							value="<?php echo $edit_mode ? esc_attr( I18n::get_label( 'btn_save_unit' ) ) : esc_attr( I18n::get_label( 'btn_register_unit' ) ); ?>">
-						<?php if ( $edit_mode ) : ?>
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-rooms' ) ); ?>"
-								class="button button-secondary"><?php esc_html_e( 'Discard Changes', 'modern-hotel-booking' ); ?></a>
+						<?php if ( count( $types ) === 0 && ! $edit_mode ) : ?>
+							<input type="submit" name="submit_room" class="button button-primary" disabled
+								value="<?php echo esc_attr( I18n::get_label( 'btn_register_unit' ) ); ?>">
+							<span class="description" style="color:#9a3412; font-weight:600;">
+								<?php esc_html_e( 'Create at least one Room Type first (Step 1 above) before registering physical rooms.', 'modern-hotel-booking' ); ?>
+							</span>
+						<?php else : ?>
+							<input type="submit" name="submit_room" class="button button-primary"
+								value="<?php echo $edit_mode ? esc_attr( I18n::get_label( 'btn_save_unit' ) ) : esc_attr( I18n::get_label( 'btn_register_unit' ) ); ?>">
+							<?php if ( $edit_mode ) : ?>
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-rooms' ) ); ?>"
+									class="button button-secondary"><?php esc_html_e( 'Discard Changes', 'modern-hotel-booking' ); ?></a>
+							<?php endif; ?>
 						<?php endif; ?>
 					</div>
 				</form>
@@ -884,7 +1029,7 @@ if ( $submit_ical_feed ) {
 								<th><?php echo esc_html( I18n::get_label( 'label_classification' ) ); ?></th>
 								<th><?php echo esc_html( I18n::get_label( 'label_col_rate' ) ); ?></th>
 								<th style="width:160px;"><?php echo esc_html( I18n::get_label( 'label_col_status' ) ); ?></th>
-								<th style="width:170px; text-align: right;"><?php echo esc_html( I18n::get_label( 'label_col_mgmt' ) ); ?></th>
+								<th style="width:205px; text-align: right;"><?php echo esc_html( I18n::get_label( 'label_col_mgmt' ) ); ?></th>
 							</tr>
 						</thead>
 						<tbody>
@@ -943,7 +1088,7 @@ if ( $submit_ical_feed ) {
 										</td>
 										<td data-colname="<?php echo esc_attr( I18n::get_label( 'label_classification' ) ); ?>">
 											<span style="background: #eff6ff; color: #1e40af; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: 600;">
-												<?php echo esc_html( (string) ( I18n::decode( $r->type_name ) ?? '' ) ); ?>
+												<?php echo esc_html( I18n::decode( $r->type_name ) ?? '' ); ?>
 											</span>
 										</td>
 										<td data-colname="<?php echo esc_attr( I18n::get_label( 'label_col_rate' ) ); ?>">
@@ -966,7 +1111,12 @@ if ( $submit_ical_feed ) {
 											<?php endif; ?>
 										</td>
 										<td data-colname="<?php echo esc_attr( I18n::get_label( 'label_col_mgmt' ) ); ?>" style="text-align: right;">
-											<div style="display: flex; gap: 6px; justify-content: flex-end; align-items: center; min-width: 140px;">
+											<div style="display: flex; gap: 6px; justify-content: flex-end; align-items: center; min-width: 170px;">
+												<button type="button"
+													class="button button-small mhbo-copy-shortcode-btn"
+													data-mhbo-copy="<?php echo esc_attr( '[mhbo_room_calendar room_id="' . (int) $r->id . '"]' ); ?>"
+													title="<?php esc_attr_e( 'Copy room calendar shortcode', 'modern-hotel-booking' ); ?>"
+													aria-label="<?php esc_attr_e( 'Copy room calendar shortcode', 'modern-hotel-booking' ); ?>"><span class="dashicons dashicons-shortcode" aria-hidden="true"></span></button>
 												<a href="<?php echo esc_url( wp_nonce_url( admin_url( "admin.php?page=mhbo-rooms&action=edit&id={$r->id}" ), 'mhbo_edit_room_' . $r->id ) ); ?>"
 													class="button button-small" title="<?php esc_attr_e( 'Edit Unit', 'modern-hotel-booking' ); ?>" aria-label="<?php esc_attr_e( 'Edit Unit', 'modern-hotel-booking' ); ?>"><span class="dashicons dashicons-edit" aria-hidden="true"></span></a>
 
@@ -988,257 +1138,38 @@ if ( $submit_ical_feed ) {
 		<?php
 	}
 
-	public function display_extras_page(): void {
-		if ( ! Capabilities::current_user_can( Capabilities::MANAGE_PRICING ) && ! Capabilities::current_user_can( Capabilities::MANAGE_SETTINGS ) ) {
-			wp_die( esc_html( I18n::get_label( 'msg_insufficient_permissions' ) ) );
+/**
+	 * Generate sequential room numbers from an optional starting label or prefix.
+	 *
+	 * @param string $prefix Starting number or prefix (e.g. '101', 'Suite 1', 'Villa').
+	 * @param int    $count  Number of physical units to generate (clamped 1..50).
+	 * @return list<string>
+	 */
+	private static function generate_room_numbers( string $prefix, int $count ): array {
+		$count = min( 50, max( 1, $count ) );
+		$clean = trim( $prefix );
+		if ( '' === $clean ) {
+			$clean = '101';
 		}
 
-		// Handle Form Submission
-		if ( isset( $_POST['mhbo_save_extras'] ) ) {
-			if ( ! Capabilities::current_user_can( Capabilities::MANAGE_PRICING ) && ! Capabilities::current_user_can( Capabilities::MANAGE_SETTINGS ) ) {
-				wp_die( esc_html( I18n::get_label( 'msg_insufficient_perms_short' ) ) );
-			}
-			if ( ! check_admin_referer( 'mhbo_save_extras_action' ) ) {
-				wp_die( esc_html( I18n::get_label( 'msg_security_check_failed' ) ) );
-			}
-			$new_extras = array();
-            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized per field within loop below.
-			$raw_extras = isset( $_POST['extras'] ) && is_array( $_POST['extras'] ) ? wp_unslash( $_POST['extras'] ) : array();
-			if ( ! empty( $raw_extras ) ) {
-				$currency = strtoupper( (string) get_option( 'mhbo_currency_code', 'USD' ) );
-				foreach ( $raw_extras as $ex ) {
-					if ( ! is_array( $ex ) ) {
-						continue;
-					}
-					$name = sanitize_text_field( (string) ( $ex['name'] ?? '' ) );
-					if ( '' === trim( $name ) ) {
-						continue;
-					}
-					$price_raw = (string) ( $ex['price'] ?? '0' );
-					try {
-						$price_obj       = Money::fromDecimal( $price_raw, $currency );
-						$price_formatted = $price_obj->isNegative() ? '0.00' : $price_obj->toDecimal();
-					} catch ( \Throwable $e ) {
-						$price_formatted = '0.00';
-					}
+		$numbers = array();
+		if ( 1 === preg_match( '/^(.*?)(\d+)$/', $clean, $matches ) ) {
+			$head  = $matches[1];
+			$start = (int) $matches[2];
+			$width = strlen( $matches[2] );
+			$pad   = $width > 1 && str_starts_with( $matches[2], '0' );
 
-					$valid_pricing_types = array(
-						'fixed',
-						'per_person',
-						'per_adult',
-						'per_child',
-						'per_night',
-						'per_person_per_night',
-						'per_adult_per_night',
-						'per_child_per_night',
-					);
-					$pricing_type = sanitize_key( (string) ( $ex['pricing_type'] ?? 'fixed' ) );
-					if ( ! in_array( $pricing_type, $valid_pricing_types, true ) ) {
-						$pricing_type = 'fixed';
-					}
-
-					$control_type = sanitize_key( (string) ( $ex['control_type'] ?? 'checkbox' ) );
-					if ( ! in_array( $control_type, array( 'checkbox', 'quantity' ), true ) ) {
-						$control_type = 'checkbox';
-					}
-
-					$new_extras[] = array(
-						'id'           => ( ! empty( $ex['id'] ) && '' !== trim( (string) $ex['id'] ) ) ? sanitize_text_field( (string) $ex['id'] ) : uniqid( 'extra_' ),
-						'name'         => $name,
-						'price'        => $price_formatted,
-						'pricing_type' => $pricing_type,
-						'control_type' => $control_type,
-						'icon'         => isset( $ex['icon'] ) ? sanitize_key( (string) $ex['icon'] ) : 'dashicons-star-filled',
-						'description'  => isset( $ex['description'] ) ? sanitize_textarea_field( (string) $ex['description'] ) : '',
-						
-					);
-				}
+			for ( $i = 0; $i < $count; $i++ ) {
+				$num       = $start + $i;
+				$num_str   = $pad ? str_pad( (string) $num, $width, '0', STR_PAD_LEFT ) : (string) $num;
+				$numbers[] = $head . $num_str;
 			}
-			update_option( 'mhbo_pro_extras', $new_extras );
-			Cache::invalidate_pricing();
-			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( I18n::get_label( 'msg_extras_saved' ) ) . '</p></div>';
+			return $numbers;
 		}
 
-		$extras = get_option( 'mhbo_pro_extras', array() );
-		?>
-		<div class="wrap mhbo-admin-wrap mhbo-extras-wrap">
-			<?php
-			AdminUI::render_header(
-				__( 'Service Extras & Add-ons', 'modern-hotel-booking' ),
-				__( 'Configure bookable guest amenities, packages, airport transfers, and optional services.', 'modern-hotel-booking' ),
-				array(),
-				array(
-					array(
-						'label' => I18n::get_label( 'menu_main' ),
-						'url'   => admin_url( 'admin.php?page=mhbo-hotel-booking' ),
-					),
-				)
-			);
-			?>
-			
-			<div class="mhbo-stats-grid" style="margin-bottom: 24px;">
-				<div class="mhbo-stat-card">
-					<div class="mhbo-stat-value" id="mhbo-extras-count"><?php echo esc_html( (string) count( $extras ) ); ?></div>
-					<div class="mhbo-stat-label"><?php esc_html_e( 'Active Add-on Services', 'modern-hotel-booking' ); ?></div>
-				</div>
-			</div>
-
-			<div class="mhbo-card" style="margin-top: 30px;">
-				<h3 style="margin-top:0; margin-bottom: 25px; display: flex; align-items: center;">
-					<span class="dashicons dashicons-money-alt" style="margin-right: 10px; color: #3b82f6;"></span>
-					<?php esc_html_e( 'Configure Available Services', 'modern-hotel-booking' ); ?>
-				</h3>
-
-				<form method="post" id="mhbo-extras-form">
-					<?php wp_nonce_field( 'mhbo_save_extras_action' ); ?>
-					<div id="mhbo-extras-list">
-						<?php
-						if ( count( $extras ) > 0 ) {
-							foreach ( $extras as $index => $extra ) {
-								$this->render_extra_item( $index, $extra );
-							}
-						} else {
-							echo '<div id="mhbo-extras-empty" style="text-align:center; padding:60px 20px; color:#94a3b8; border:2px dashed #e2e8f0; border-radius:12px; margin-bottom:25px;">
-                                <span class="dashicons dashicons-plus-alt" style="font-size: 40px; width: 40px; height: 40px; margin-bottom: 15px; opacity: 0.5;"></span>
-                                <p style="font-size: 1.1rem; margin: 0;">' . esc_html( I18n::get_label( 'msg_no_extras_desc' ) ) . '</p>
-                                <p style="font-size: 0.9rem; margin-top: 5px; opacity: 0.7;">' . esc_html( I18n::get_label( 'msg_extras_examples' ) ) . '</p>
-                            </div>';
-						}
-						?>
-					</div>
-					
-					<div class="mhbo-extras-toolbar" style="margin-top:30px; padding-top:25px; border-top:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
-						<button type="button" class="button button-secondary button-hero mhbo-add-extra-btn" id="mhbo-add-extra">
-							<span class="dashicons dashicons-plus-alt" aria-hidden="true"></span>
-							<span><?php echo esc_html( I18n::get_label( 'label_add_extra' ) ); ?></span>
-						</button>
-						<button type="submit" name="mhbo_save_extras" class="button button-primary button-hero mhbo-save-all-extras-btn" style="display:inline-flex; align-items:center; justify-content:center; gap:8px;">
-							<span class="dashicons dashicons-saved" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Save All Add-ons', 'modern-hotel-booking' ); ?></span>
-						</button>
-					</div>
-				</form>
-			</div>
-
-			<?php 
-			$currency = strtoupper( (string) get_option( 'mhbo_currency_code', 'USD' ) );
-			?>
-			<script type="text/template" id="tmpl-mhbo-extra">
-				<div class="mhbo-extra-item mhbo-card accent" data-extra-id="">
-					<?php $this->render_extra_fields( '{{data.index}}', array() ); ?>
-					<div class="mhbo-extra-actions">
-						<button type="button" class="button button-primary mhbo-save-extra"><?php echo esc_html( I18n::get_label( 'btn_save' ) ); ?></button>
-						<button type="button" class="button mhbo-remove-extra" style="color:#b32d2e;border-color:#b32d2e;"><?php echo esc_html( I18n::get_label( 'btn_delete' ) ); ?></button>
-					</div>
-				</div>
-			</script>
-		</div>
-		<?php
-	}
-
-	/**
-	 * Render a single extra item card.
-	 *
-	 * @param string|int           $index The item index.
-	 * @param array<string, mixed> $extra The extra item data.
-	 */
-	private function render_extra_item( string|int $index, array $extra ): void {
-		?>
-		<div class="mhbo-extra-item mhbo-card accent" data-extra-id="<?php echo esc_attr( (string) ( $extra['id'] ?? '' ) ); ?>">
-			<?php $this->render_extra_fields( (string) $index, $extra ); ?>
-			<div class="mhbo-extra-actions">
-				<button type="button" class="button button-primary mhbo-save-extra"><?php esc_html_e( 'Save', 'modern-hotel-booking' ); ?></button>
-				<button type="button" class="button mhbo-remove-extra" style="color:#b32d2e;border-color:#b32d2e;"><?php esc_html_e( 'Delete', 'modern-hotel-booking' ); ?></button>
-			</div>
-		</div>
-		<?php
-	}
-
-	/**
-	 * Render the fields for an extra item.
-	 *
-	 * @param string|int           $index The item index.
-	 * @param array<string, mixed> $extra The extra item data.
-	 */
-	private function render_extra_fields( string|int $index, array $extra ): void {
-		$index    = (string) $index;
-		$id       = (string) ( $extra['id'] ?? '' );
-		$name     = (string) ( $extra['name'] ?? '' );
-		$currency = strtoupper( (string) get_option( 'mhbo_currency_code', 'USD' ) );
-		$price    = Money::fromDecimal( (string) ( $extra['price'] ?? '0' ), $currency )->toDecimal();
-
-		$desc          = (string) ( $extra['description'] ?? '' );
-		$pt            = $extra['pricing_type'] ?? 'fixed';
-		$ct            = $extra['control_type'] ?? 'checkbox';
-		$selected_icon = $extra['icon'] ?? 'dashicons-star-filled';
-		
-		$is_pro = class_exists( Tier::class ) && Tier::is_effective_at_least( Tier::TIER_PRO );
-		?>
-		<input type="hidden" name="extras[<?php echo esc_attr( $index ); ?>][id]" value="<?php echo esc_attr( $id ); ?>">
-		<div class="mhbo-extra-grid">
-			<div>
-				<table class="form-table" style="margin:0;">
-					<tr>
-						<th style="width:160px;"><label><?php echo esc_html( I18n::get_label( 'label_service_title' ) ); ?></label></th>
-						<td>
-							<div style="display:flex; gap:10px; align-items:center;">
-								<input type="text" name="extras[<?php echo esc_attr( $index ); ?>][name]" value="<?php echo esc_attr( $name ); ?>" class="widefat" placeholder="<?php echo esc_attr( I18n::get_label( 'label_service_title_placeholder' ) ); ?>" required>
-								<?php if ( $is_pro ) : ?>
-									
-								<?php endif; ?>
-							</div>
-						</td>
-					</tr>
-					<tr>
-						<th><label><?php echo esc_html( I18n::get_label( 'label_base_price' ) ); ?></label></th>
-						<td>
-							<div style="display: flex; align-items: center; gap: 10px;">
-								<input type="number" step="any" name="extras[<?php echo esc_attr( $index ); ?>][price]" value="<?php echo esc_attr( $price ); ?>" class="small-text" required> 
-								<span class="description" style="font-weight: 600;"><?php echo esc_html( $currency ); ?></span>
-							</div>
-						</td>
-					</tr>
-					<tr>
-						<th><label><?php echo esc_html( I18n::get_label( 'label_pricing_model' ) ); ?></label></th>
-						<td>
-							<select name="extras[<?php echo esc_attr( $index ); ?>][pricing_type]" class="widefat">
-								<option value="fixed" <?php selected( $pt, 'fixed' ); ?>><?php echo esc_html( I18n::get_label( 'opt_fixed_fee' ) ); ?></option>
-								<option value="per_person" <?php selected( $pt, 'per_person' ); ?>><?php echo esc_html( I18n::get_label( 'opt_per_person' ) ); ?></option>
-								
-								<?php if ( $is_pro ) : ?>
-									
-								<?php endif; ?>
-
-								<option value="per_night" <?php selected( $pt, 'per_night' ); ?>><?php echo esc_html( I18n::get_label( 'opt_per_night' ) ); ?></option>
-								<option value="per_person_per_night" <?php selected( $pt, 'per_person_per_night' ); ?>><?php echo esc_html( I18n::get_label( 'opt_person_night' ) ); ?></option>
-								
-								<?php if ( $is_pro ) : ?>
-									
-								<?php endif; ?>
-							</select>
-						</td>
-					</tr>
-				</table>
-			</div>
-			<div>
-				<table class="form-table" style="margin:0;">
-					<tr class="mhbo-control-type-row">
-						<th style="width:160px;"><label><?php echo esc_html( I18n::get_label( 'label_booking_input' ) ); ?></label></th>
-						<td>
-							<select name="extras[<?php echo esc_attr( $index ); ?>][control_type]" class="widefat">
-								<option value="checkbox" <?php selected( $ct, 'checkbox' ); ?>><?php echo esc_html( I18n::get_label( 'opt_checkbox' ) ); ?></option>
-								<option value="quantity" <?php selected( $ct, 'quantity' ); ?>><?php echo esc_html( I18n::get_label( 'opt_quantity' ) ); ?></option>
-							</select>
-						</td>
-					</tr>
-					
-					<tr>
-						<th><label><?php echo esc_html( I18n::get_label( 'label_public_description' ) ); ?></label></th>
-						<td><textarea name="extras[<?php echo esc_attr( $index ); ?>][description]" rows="3" class="widefat" placeholder="<?php echo esc_attr( I18n::get_label( 'label_desc_placeholder' ) ); ?>" style="font-size: 13px;"><?php echo esc_textarea( $desc ); ?></textarea></td>
-					</tr>
-				</table>
-			</div>
-		</div>
-		<?php
+		for ( $i = 1; $i <= $count; $i++ ) {
+			$numbers[] = $clean . ' ' . $i;
+		}
+		return $numbers;
 	}
 }

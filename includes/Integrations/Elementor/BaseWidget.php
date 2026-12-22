@@ -8,7 +8,7 @@ namespace {
 
 namespace Elementor {
 
-	if ( ! class_exists( '\\Elementor\\Widget_Base' ) ) {
+	if ( ! class_exists( \Elementor\Widget_Base::class ) ) {
 		abstract class Widget_Base {
 			public function get_name(): string {
 				return ''; }
@@ -29,7 +29,7 @@ namespace Elementor {
 		}
 	}
 
-	if ( ! class_exists( '\\Elementor\\Controls_Manager' ) ) {
+	if ( ! class_exists( \Elementor\Controls_Manager::class ) ) {
 		class Controls_Manager {
 			public const TEXT         = 'text';
 			public const TEXTAREA     = 'textarea';
@@ -44,27 +44,27 @@ namespace Elementor {
 		}
 	}
 
-	if ( ! class_exists( '\\Elementor\\Group_Control_Typography' ) ) {
+	if ( ! class_exists( \Elementor\Group_Control_Typography::class ) ) {
 		class Group_Control_Typography {
 			public static function get_type(): string {
 				return 'typography'; }
 		}
 	}
 
-	if ( ! class_exists( '\\Elementor\\Group_Control_Box_Shadow' ) ) {
+	if ( ! class_exists( \Elementor\Group_Control_Box_Shadow::class ) ) {
 		class Group_Control_Box_Shadow {
 			public static function get_type(): string {
 				return 'box_shadow'; }
 		}
 	}
 
-	if ( ! class_exists( '\\Elementor\\Elements_Manager' ) ) {
+	if ( ! class_exists( \Elementor\Elements_Manager::class ) ) {
 		class Elements_Manager {
 			/** @param array<mixed> $args */ public function add_category( string $id, array $args = array() ): void {}
 		}
 	}
 
-	if ( ! class_exists( '\\Elementor\\Widgets_Manager' ) ) {
+	if ( ! class_exists( \Elementor\Widgets_Manager::class ) ) {
 		class Widgets_Manager {
 			public function register( object $widget ): void {}
 		}

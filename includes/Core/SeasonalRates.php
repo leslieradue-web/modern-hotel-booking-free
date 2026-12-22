@@ -238,7 +238,7 @@ class SeasonalRates {
 		}
 
 		// --- Weekend & Holiday pricing (Pro-only feature) ---
-		if ( class_exists( 'MHBO\Core\License' ) && false ) {
+		if ( class_exists( \MHBO\Core\License::class ) && false ) {
 			$price = $this->apply_weekend_holiday_pricing( $price, $date );
 		}
 

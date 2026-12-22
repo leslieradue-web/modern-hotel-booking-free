@@ -48,7 +48,7 @@ class EmailHtmlRenderer {
 		foreach ( $extras as $ex_key => $extra ) {
 			$ex_id       = (string) ( $extra['id'] ?? $ex_key );
 			$is_stay_ext = in_array( $ex_id, array( '_early_checkin', '_late_checkout' ), true );
-			$name        = isset( $extra['name'] ) ? (string) ( I18n::decode( (string) $extra['name'], $lang ) ?? '' ) : '';
+			$name        = isset( $extra['name'] ) ? I18n::decode( (string) $extra['name'], $lang ) ?? '' : '';
 			$total       = isset( $extra['total'] )
 				? ( $is_stay_ext && (float) $extra['total'] <= 0.0
 					? __( 'Complimentary', 'modern-hotel-booking' )
@@ -85,7 +85,7 @@ class EmailHtmlRenderer {
 		$mhbo_output .= '<h4 style="margin: 0 0 10px 0; color: #e65100;">' . esc_html( I18n::get_label( 'label_payment_info' ) ) . '</h4>';
 		$mhbo_output .= '<p style="margin: 5px 0;"><strong>' . esc_html( I18n::get_label( 'label_amount_due' ) ) . '</strong> ' . I18n::format_currency( $total_price ) . '</p>';
 
-		if ( class_exists( 'MHBO\Business\Info' ) ) {
+		if ( class_exists( \MHBO\Business\Info::class ) ) {
 			$banking = \MHBO\Business\Info::get_banking();
 			$revolut = \MHBO\Business\Info::get_revolut();
 			if ( (bool) ( $banking['enabled'] ?? false ) && '' !== (string) ( $banking['iban'] ?? '' ) ) {
@@ -98,7 +98,7 @@ class EmailHtmlRenderer {
 			}
 			if ( (bool) ( $revolut['enabled'] ?? false ) && ( '' !== (string) ( $revolut['revolut_tag'] ?? '' ) || '' !== (string) ( $revolut['revolut_link'] ?? '' ) ) ) {
 				$rev_url = (string) ( $revolut['revolut_link'] ?? '' );
-				$rev_ref = '#' . (string) $booking_id;
+				$rev_ref = '#' . $booking_id;
 				$rev_btn = I18n::get_label( 'label_pay_via_revolut' );
 				
 				$mhbo_output .= '<div style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed #ffd8a8;">';
@@ -144,7 +144,7 @@ class EmailHtmlRenderer {
 		// Itemized charges (room nights, supplements, early/late checkin, extras, fees, discounts)
 		foreach ( $folio['charges'] as $c ) {
 			$item_style = $c['is_negative'] ? 'color: #16a34a;' : 'color: #334155;';
-			$qty_str    = ( (int) $c['qty'] > 1 && 'room' !== $c['category'] ) ? ' &times; ' . (int) $c['qty'] : '';
+			$qty_str    = ( (int) $c['qty'] > 1 && ! in_array( $c['category'], array( 'room', 'children' ), true ) ) ? ' &times; ' . (int) $c['qty'] : '';
 			$html      .= '<tr style="' . $item_style . '">';
 			$html      .= '<td style="padding: 6px 0;">';
 			$html      .= '<strong>' . esc_html( $c['label'] ) . '</strong>' . $qty_str;
@@ -173,8 +173,10 @@ class EmailHtmlRenderer {
 			if ( $folio['accommodation_tax'] > 0 && $folio['extras_tax'] > 0 ) {
 				/* translators: 1: Tax label, 2: Tax rate */
 				$html .= '<tr><td style="padding: 4px 0; color: #64748b; font-size: 13px;">' . esc_html( sprintf( I18n::get_label( 'label_tax_accommodation' ), $folio['tax_label'], $acc_rate_fmt ) ) . '</td><td style="padding: 4px 0; text-align: right; color: #64748b; font-size: 13px;">' . esc_html( $folio['accommodation_tax_formatted'] ) . '</td></tr>';
-				/* translators: 1: Tax label, 2: Tax rate */
-				$html .= '<tr><td style="padding: 4px 0; color: #64748b; font-size: 13px;">' . esc_html( sprintf( I18n::get_label( 'label_tax_extras' ), $folio['tax_label'], $ext_rate_fmt ) ) . '</td><td style="padding: 4px 0; text-align: right; color: #64748b; font-size: 13px;">' . esc_html( $folio['extras_tax_formatted'] ) . '</td></tr>';
+				/* translators: %1$s: tax label, %2$s: tax rate percentage */
+				$tax_extras_tpl = __( '%1$s - Extras (%2$s%%)', 'modern-hotel-booking' );
+				
+				$html .= '<tr><td style="padding: 4px 0; color: #64748b; font-size: 13px;">' . esc_html( sprintf( $tax_extras_tpl, $folio['tax_label'], $ext_rate_fmt ) ) . '</td><td style="padding: 4px 0; text-align: right; color: #64748b; font-size: 13px;">' . esc_html( $folio['extras_tax_formatted'] ) . '</td></tr>';
 			} elseif ( $folio['total_tax'] > 0 ) {
 				$single_rate_fmt = ( $folio['accommodation_tax'] <= 0 && $folio['extras_tax'] > 0 ) ? $ext_rate_fmt : $acc_rate_fmt;
 				/* translators: 1: Tax label, 2: Tax rate */
@@ -244,10 +246,14 @@ class EmailHtmlRenderer {
 				$html .= '<tr style="border-top: 1px dashed #e2e8f0;"><td colspan="2" style="padding: 6px 0 2px 0; text-align: center; color: #166534; font-weight: 700;">' . esc_html( I18n::get_label( 'label_email_paid_full' ) ) . '</td></tr>';
 			}
 		} elseif ( 'deposit' === $payment_type || $amts['deposit']->isPositive() ) {
+			$lbl_dep_paid_raw  = __( 'Deposit Paid', 'modern-hotel-booking' );
+			$lbl_dep_req_raw   = __( 'Deposit Required', 'modern-hotel-booking' );
+			$lbl_rem_bal_raw   = __( 'Remaining Balance:', 'modern-hotel-booking' );
+			
 			if ( $deposit_received ) {
-				$deposit_label = esc_html( rtrim( I18n::get_label( 'label_email_deposit_paid' ), ':' ) );
-				$rem_label     = esc_html( rtrim( I18n::get_label( 'label_email_remaining_balance' ), ':' ) );
-				$html         .= '<tr><td style="padding: 3px 0; color: #64748b;">' . $status_label . ':</td><td style="padding: 3px 0; text-align: right; color: #16a34a; font-weight: 700;">' . esc_html( I18n::get_label( 'label_deposit_paid' ) ) . '</td></tr>';
+				$deposit_label = esc_html( rtrim( $lbl_dep_paid_raw, ':' ) );
+				$rem_label     = esc_html( rtrim( $lbl_rem_bal_raw, ':' ) );
+				$html         .= '<tr><td style="padding: 3px 0; color: #64748b;">' . $status_label . ':</td><td style="padding: 3px 0; text-align: right; color: #16a34a; font-weight: 700;">' . esc_html( rtrim( $lbl_dep_paid_raw, ':' ) ) . '</td></tr>';
 				$html         .= '<tr><td style="padding: 3px 0; color: #64748b;">' . $deposit_label . ':</td><td style="padding: 3px 0; text-align: right; color: #16a34a; font-weight: 700;">' . I18n::format_currency( $paid ) . '</td></tr>';
 				$html         .= '<tr style="border-top: 1px dashed #e2e8f0;"><td style="padding: 6px 0 2px 0; color: #0f172a; font-weight: 600;">' . $rem_label . ':</td><td style="padding: 6px 0 2px 0; text-align: right; color: #f97316; font-weight: 700; font-size: 14px;">' . I18n::format_currency( $remaining ) . '</td></tr>';
 				$html         .= '<tr><td colspan="2" style="padding: 2px 0 0 0; font-size: 11px; color: #64748b;">' . esc_html( I18n::get_label( 'label_email_due_at_checkin' ) ) . '</td></tr>';
@@ -260,14 +266,16 @@ class EmailHtmlRenderer {
 					$html        .= '<tr><td style="padding: 3px 0; color: #64748b;">' . $status_label . ':</td><td style="padding: 3px 0; text-align: right; color: #d97706; font-weight: 700;">' . $method_label . '</td></tr>';
 				}
 				if ( $amts['deposit']->isPositive() ) {
-					$deposit_label = esc_html( rtrim( I18n::get_label( 'label_email_deposit_required' ), ':' ) );
+					$deposit_label = esc_html( rtrim( $lbl_dep_req_raw, ':' ) );
 					$html         .= '<tr><td style="padding: 3px 0; color: #64748b;">' . $deposit_label . ':</td><td style="padding: 3px 0; text-align: right; color: #f97316; font-weight: 700;">' . I18n::format_currency( $amts['deposit'] ) . '</td></tr>';
 				}
 				$due_label = $is_arrival_method ? esc_html( rtrim( I18n::get_label( 'label_amount_due' ), ':' ) ) : esc_html( rtrim( I18n::get_label( 'label_amt_out' ), ':' ) );
 				$html     .= '<tr style="border-top: 1px dashed #e2e8f0;"><td style="padding: 6px 0 2px 0; color: #0f172a; font-weight: 600;">' . $due_label . ':</td><td style="padding: 6px 0 2px 0; text-align: right; color: #d97706; font-weight: 700; font-size: 14px;">' . I18n::format_currency( $remaining ) . '</td></tr>';
 			}
 		} elseif ( $paid->isPositive() ) {
-			$rem_label = esc_html( rtrim( I18n::get_label( 'label_email_remaining_balance' ), ':' ) );
+			$lbl_rem_bal_part = __( 'Remaining Balance:', 'modern-hotel-booking' );
+			
+			$rem_label = esc_html( rtrim( $lbl_rem_bal_part, ':' ) );
 			$html     .= '<tr><td style="padding: 3px 0; color: #64748b;">' . $status_label . ':</td><td style="padding: 3px 0; text-align: right; color: #0369a1; font-weight: 700;">' . esc_html( I18n::get_label( 'label_status_partially_paid' ) ) . '</td></tr>';
 			$html     .= '<tr><td style="padding: 3px 0; color: #64748b;">' . esc_html( rtrim( I18n::get_label( 'label_amount_paid' ), ':' ) ) . ':</td><td style="padding: 3px 0; text-align: right; color: #16a34a; font-weight: 700;">' . I18n::format_currency( $paid ) . '</td></tr>';
 			$html     .= '<tr style="border-top: 1px dashed #e2e8f0;"><td style="padding: 6px 0 2px 0; color: #0f172a; font-weight: 600;">' . $rem_label . ':</td><td style="padding: 6px 0 2px 0; text-align: right; color: #f97316; font-weight: 700; font-size: 14px;">' . I18n::format_currency( $remaining ) . '</td></tr>';
@@ -284,14 +292,18 @@ class EmailHtmlRenderer {
 			$is_non_refundable = (bool) ( $booking->deposit_is_non_refundable ?? false );
 			$refund_deadline   = $booking->refund_deadline_date ?? '';
 			if ( $is_non_refundable ) {
+				$non_ref_desc = __( 'This deposit is non-refundable.', 'modern-hotel-booking' );
+				
 				$html .= '<div style="margin-top: 8px; padding: 6px 10px; background: #fff1f2; border-left: 3px solid #f43f5e; color: #9f1239; font-size: 11px;">';
-				$html .= '<strong>' . esc_html( I18n::get_label( 'label_email_non_refundable' ) ) . '</strong> ' . esc_html( I18n::get_label( 'msg_email_non_refundable_desc' ) );
+				$html .= '<strong>' . esc_html( I18n::get_label( 'label_email_non_refundable' ) ) . '</strong> ' . esc_html( $non_ref_desc );
 				$html .= '</div>';
 			} elseif ( '' !== (string) $refund_deadline && '0000-00-00' !== $refund_deadline ) {
 				$deadline_ts = strtotime( $refund_deadline );
-				$html       .= '<div style="margin-top: 8px; padding: 6px 10px; background: #f0fdf4; border-left: 3px solid #22c55e; color: #166534; font-size: 11px;">';
 				/* translators: %s: formatted refund deadline date */
-				$html       .= sprintf( esc_html( I18n::get_label( 'msg_email_refund_deadline' ) ), '<strong>' . date_i18n( get_option( 'date_format' ), $deadline_ts ) . '</strong>' );
+				$ref_deadline_tpl = __( 'Refund Deadline: Cancel by %s to qualify for a deposit refund.', 'modern-hotel-booking' );
+				
+				$html       .= '<div style="margin-top: 8px; padding: 6px 10px; background: #f0fdf4; border-left: 3px solid #22c55e; color: #166534; font-size: 11px;">';
+				$html       .= sprintf( esc_html( $ref_deadline_tpl ), '<strong>' . date_i18n( get_option( 'date_format' ), $deadline_ts ) . '</strong>' );
 				$html       .= '</div>';
 			}
 		}
@@ -306,10 +318,11 @@ class EmailHtmlRenderer {
 	 * This utility is used primarily in email notifications to provide detailed 
 	 * guest composition data to administrators and customers.
 	 * 
-	 * @param string|null $ages_json JSON string of ages (e.g. '[5, 8]').
+	 * @param string|null $ages_json    JSON string of ages (e.g. '[5, 8]').
+	 * @param int         $max_children Optional max number of children to keep (0 = no clamp).
 	 * @return string Formatted ages (e.g. '5, 8') or empty string if no indices found.
 	 */
-	public static function format_children_ages( ?string $ages_json ): string {
+	public static function format_children_ages( ?string $ages_json, int $max_children = 0 ): string {
 		if ( empty( $ages_json ) ) {
 			return '';
 		}
@@ -319,7 +332,15 @@ class EmailHtmlRenderer {
 			return '';
 		}
 
-		return implode( ', ', array_map( 'absint', $ages ) );
+		$sanitized = Pricing::sanitize_child_ages( $ages );
+		if ( $max_children > 0 ) {
+			$sanitized = array_slice( $sanitized, 0, $max_children );
+		}
+		if ( array() === $sanitized ) {
+			return '';
+		}
+
+		return implode( ', ', $sanitized );
 	}
 
 /**
@@ -330,7 +351,7 @@ class EmailHtmlRenderer {
 			return '';
 		}
 		$ledger = Pricing::get_payment_ledger( $booking );
-		if ( empty( $ledger ) ) {
+		if ( $ledger === array() ) {
 			return '';
 		}
 		$html  = '<div style="margin: 15px 0; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; font-family: sans-serif;">';
@@ -381,7 +402,7 @@ class EmailHtmlRenderer {
 		$lang          = '' !== $booking_lang ? $booking_lang : I18n::get_current_language();
 		$company_name  = get_bloginfo( 'name' );
 		$company_phone = '';
-		if ( class_exists( 'MHBO\Business\Info' ) ) {
+		if ( class_exists( \MHBO\Business\Info::class ) ) {
 			$comp = \MHBO\Business\Info::get_company();
 			if ( ! empty( $comp['company_name'] ) ) {
 				$company_name = $comp['company_name'];
@@ -473,7 +494,7 @@ $wa_pro_special_req = BookingProcessor::extract_guest_special_requests( $booking
 	 * @return string HTML
 	 */
 	public static function render_google_map_html( string $lang = '' ): string {
-		if ( ! Tier::is_pro() || ! class_exists( 'MHBO\Business\Info' ) ) {
+		if ( ! Tier::is_pro() || ! class_exists( \MHBO\Business\Info::class ) ) {
 			return '';
 		}
 		$comp = \MHBO\Business\Info::get_company();
@@ -554,7 +575,7 @@ $wa_pro_special_req = BookingProcessor::extract_guest_special_requests( $booking
 	 * @return string HTML
 	 */
 	public static function render_social_links_html(): string {
-		if ( ! Tier::is_pro() || ! class_exists( 'MHBO\Business\Info' ) ) {
+		if ( ! Tier::is_pro() || ! class_exists( \MHBO\Business\Info::class ) ) {
 			return '';
 		}
 		$social = \MHBO\Business\Info::get_social();
@@ -616,7 +637,7 @@ $wa_pro_special_req = BookingProcessor::extract_guest_special_requests( $booking
 			}
 		}
 
-		if ( empty( $items ) ) {
+		if ( $items === array() ) {
 			return '';
 		}
 

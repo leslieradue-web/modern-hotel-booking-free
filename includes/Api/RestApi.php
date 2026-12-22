@@ -91,27 +91,54 @@ register_rest_route(
 				'callback'            => array( $this, 'get_calendar_data' ),
 				'permission_callback' => array( $this, 'check_public_read_access' ),
 				'args'                => array(
-					'room_id' => array(
+					'room_id'     => array(
 						'required'          => true,
 						'sanitize_callback' => 'absint',
 					),
-					'year'    => array(
+					'year'        => array(
 						'required'          => false,
 						'sanitize_callback' => 'absint',
+						'validate_callback' => static function ( $value ): bool {
+							if ( null === $value || '' === $value || 0 === (int) $value ) {
+								return true;
+							}
+							if ( ! is_numeric( $value ) ) {
+								return false;
+							}
+							$y   = (int) $value;
+							$now = (int) HotelTime::now()->format( 'Y' );
+							return $y >= ( $now - 1 ) && $y <= ( $now + 3 );
+						},
 					),
-					'month'   => array(
+					'month'       => array(
 						'required'          => false,
 						'sanitize_callback' => 'absint',
+						'validate_callback' => static function ( $value ): bool {
+							if ( null === $value || '' === $value || 0 === (int) $value ) {
+								return true;
+							}
+							if ( ! is_numeric( $value ) ) {
+								return false;
+							}
+							$m = (int) $value;
+							return $m >= 1 && $m <= 12;
+						},
 					),
 					'offset_days' => array(
 						'required'          => false,
 						'sanitize_callback' => 'absint',
 						'default'           => 0,
+						'validate_callback' => static function ( $value ): bool {
+							return is_numeric( $value ) && (int) $value >= 0 && (int) $value <= 730;
+						},
 					),
 					'days_limit'  => array(
 						'required'          => false,
 						'sanitize_callback' => 'absint',
 						'default'           => 0,
+						'validate_callback' => static function ( $value ): bool {
+							return is_numeric( $value ) && (int) $value >= 0 && (int) $value <= 400;
+						},
 					),
 					'known_hash'  => array(
 						'required'          => false,
@@ -368,17 +395,17 @@ register_rest_route(
 	 */
 	private function check_rate_limit() {
 		$ip = Security::get_client_ip();
-		
+
 		// 2026 BP: Rule 11 - Individual extraction/sanitization from superglobals.
 		// Rule 11: Individually extract and sanitize to avoid contamination.
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- sanitized/unslashed on next line
 		$raw_api_key = isset( $_SERVER['HTTP_X_MHBO_API_KEY'] ) ? wp_unslash( $_SERVER['HTTP_X_MHBO_API_KEY'] ) : '';
 		$api_key     = sanitize_text_field( (string) $raw_api_key );
-		
+
 		// Use API Key for bucket only if key is genuinely authentic; unverified headers fallback to verified client IP
 		$is_valid_key  = ( '' !== $api_key ) && $this->is_valid_api_key_string( $api_key );
 		$identifier    = $is_valid_key ? 'key_' . md5( $api_key ) : 'ip_' . md5( $ip );
-		
+
 		$transient_key = 'mhbo_api_rate_' . $identifier;
 
 		// Higher limit for authentic API Key holders (300), 180 req/min default for public read requests
@@ -423,12 +450,14 @@ return $is_valid;
 	 */
 	public function verify_webhook_permission( $request ) {
 		$headers = $request->get_headers();
-		$payload = $request->get_body();
+		$payload = (string) ( $request->get_body() ?? '' );
 
 // SECURITY: Reject webhooks without proper signatures
+		$wh_sig_err = __( 'Webhook signature header is required.', 'modern-hotel-booking' );
+		
 		return new \WP_Error(
 			'mhbo_webhook_unauthorized',
-			esc_html( I18n::get_label( 'label_webhook_sig_required' ) ),
+			esc_html( $wh_sig_err ),
 			array( 'status' => 401 )
 		);
 	}
@@ -458,8 +487,8 @@ return $is_valid;
 		foreach ( $room_types as $type ) {
 			$data[] = array(
 				'id'           => (int) $type->id,
-				'name'         => I18n::decode( $type->name ),
-				'description'  => I18n::decode( $type->description ),
+				'name'         => I18n::translate_room_type_field( (int) $type->id, 'name', $type->name ),
+				'description'  => I18n::translate_room_type_field( (int) $type->id, 'description', $type->description ),
 				'base_price'   => (float) $type->base_price,
 				'max_adults'   => (int) $type->max_adults,
 				'max_children' => (int) $type->max_children,
@@ -558,7 +587,7 @@ $available = array();
 					'room_id'         => $rid,
 					'room_number'     => $room->room_number,
 					'type_id'         => (int) $room->type_id,
-					'type_name'       => I18n::decode( $room->type_name ),
+					'type_name'       => I18n::translate_room_type_field( (int) $room->type_id, 'name', $room->type_name ),
 					'max_adults'      => (int) $room->max_adults,
 					'max_children'    => (int) $room->max_children,
 					'total_price'     => (float) $total_money->toDecimal(),
@@ -622,13 +651,37 @@ return implode( '_', $parts );
 			return new \WP_Error( 'mhbo_missing_room_id', I18n::get_label( 'api_err_room_id_required' ), array( 'status' => 400 ) );
 		}
 
+		// Bound date parameters strictly even if called directly bypassing route validation.
+		$current_year = (int) HotelTime::now()->format( 'Y' );
+		if ( $month < 1 || $month > 12 || $year < ( $current_year - 1 ) || $year > ( $current_year + 3 ) || $offset_days > 730 || $days_limit > 400 ) {
+			return new \WP_Error( 'mhbo_invalid_calendar_params', I18n::get_label( 'msg_invalid_request' ), array( 'status' => 400 ) );
+		}
+
+		// Verify target room exists before writing any cache entry (prevents cache/wp_options flooding).
+		if ( $room_id > 0 ) {
+			global $wpdb;
+			$room_exists_key = 'room_exists_' . $room_id;
+			$room_exists     = Cache::get_query( $room_exists_key, Cache::TABLE_ROOMS );
+			if ( false === $room_exists ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Versioned room existence cache implemented above.
+				$found_room_id = $wpdb->get_var(
+					$wpdb->prepare(
+						'SELECT id FROM %i WHERE id = %d LIMIT 1',
+						$wpdb->prefix . 'mhbo_rooms',
+						$room_id
+					)
+				);
+				$room_exists   = ( null !== $found_room_id && (int) $found_room_id > 0 ) ? 1 : 0;
+				Cache::set_query( $room_exists_key, $room_exists, Cache::TABLE_ROOMS, 300 );
+			}
+			if ( 1 !== (int) $room_exists ) {
+				return new \WP_Error( 'mhbo_room_not_found', I18n::get_label( 'api_err_room_not_found' ), array( 'status' => 404 ) );
+			}
+		}
+
 		// BP 2026: Transient Payload Caching (Skip all SQL and formatting loops)
 		// Auto-invalidates when bookings, overrides, rooms, or settings change.
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Safe debugging flag; gated behind admin capability.
-		if ( isset( $_GET['flush_cal'] ) && current_user_can( 'manage_options' ) ) {
-			Cache::bump( Cache::TABLE_BOOKINGS );
-			Cache::bump( Cache::TABLE_SETTINGS );
-		}
+		// Public GET /calendar-data is strictly read-only; cache clears go through POST /admin/system/cache/clear.
 		$version_hash = self::get_calendar_version_hash();
 		$current_hash = md5( $version_hash );
 		$known_hash   = sanitize_key( (string) ( $request->get_param( 'known_hash' ) ?: '' ) );
@@ -668,14 +721,14 @@ return implode( '_', $parts );
 			$response->header( 'X-MHBO-Cache', 'MISS' );
 
 			if ( Cache::is_enabled() && is_array( $data ) && array() !== $data ) {
-				set_transient( $transient_key, $data, 12 * HOUR_IN_SECONDS );
+				set_transient( $transient_key, $data, Cache::get_calendar_payload_ttl() );
 			}
 
 			return $response;
 		}
 
 $data = self::generate_calendar_payload( $room_id, $year, $month, $days_limit, $offset_days );
-		
+
 		if ( is_wp_error( $data ) ) {
 			return $data;
 		}
@@ -686,12 +739,12 @@ $data = self::generate_calendar_payload( $room_id, $year, $month, $days_limit, $
 		// The JS reads this to detect whether preloaded DOM data is still valid.
 		$response->header( 'X-MHBO-Calendar-Hash', $current_hash );
 		$response->header( 'X-MHBO-Cache', 'MISS' );
-		
+
 		// Save to transient for caching ONLY if caching is enabled and payload is a non-empty array
 		if ( Cache::is_enabled() && is_array( $data ) && array() !== $data ) {
-			set_transient( $transient_key, $data, 12 * HOUR_IN_SECONDS );
+			set_transient( $transient_key, $data, Cache::get_calendar_payload_ttl() );
 		}
-		
+
 		return $response;
 	}
 
@@ -710,11 +763,14 @@ $data = self::generate_calendar_payload( $room_id, $year, $month, $days_limit, $
 	 * @return array<int, array<string, mixed>> Calendar day entries.
 	 */
 	public static function generate_aggregated_calendar_payload( int $year, int $month, int $days_limit = 0, int $offset_days = 0 ): array {
-		$max_advance    = HotelTime::get_max_advance_booking_days();
-		$base_date      = new \DateTime( sprintf( '%04d-%02d-01', $year, $month ) );
-		$dt_start       = $offset_days > 0 ? ( clone $base_date )->modify( "+{$offset_days} days" ) : $base_date;
+		$max_advance = HotelTime::get_max_advance_booking_days();
+		$base_date   = \DateTimeImmutable::createFromFormat( '!Y-m-d', sprintf( '%04d-%02d-01', $year, $month ), HotelTime::timezone() );
+		if ( false === $base_date ) {
+			return array();
+		}
+		$dt_start       = $offset_days > 0 ? $base_date->modify( "+{$offset_days} days" ) : $base_date;
 		$effective_days = $days_limit > 0 ? min( $days_limit, max( 0, $max_advance - $offset_days ) ) : max( 0, $max_advance - $offset_days );
-		$dt_end         = ( clone $dt_start )->modify( "+{$effective_days} days" );
+		$dt_end         = $dt_start->modify( "+{$effective_days} days" );
 
 		$instance = new self();
 		$response = $instance->get_aggregated_calendar_data( $dt_start->format( 'Y-m-d' ), $dt_end->format( 'Y-m-d' ) );
@@ -763,17 +819,20 @@ $data = self::generate_calendar_payload( $room_id, $year, $month, $days_limit, $
 	public static function generate_calendar_payload( int $room_id, int $year, int $month, int $days_limit = 0, int $offset_days = 0 ): array|\WP_Error {
 		global $wpdb;
 
-		$max_advance      = HotelTime::get_max_advance_booking_days();
-		$base_date        = new \DateTime( sprintf( '%04d-%02d-01', $year, $month ) );
-		$start_date       = $offset_days > 0 ? ( clone $base_date )->modify( "+{$offset_days} days" ) : $base_date;
+		$max_advance = HotelTime::get_max_advance_booking_days();
+		$base_date   = \DateTimeImmutable::createFromFormat( '!Y-m-d', sprintf( '%04d-%02d-01', $year, $month ), HotelTime::timezone() );
+		if ( false === $base_date ) {
+			return new \WP_Error( 'mhbo_invalid_calendar_date', I18n::get_label( 'msg_invalid_request' ), array( 'status' => 400 ) );
+		}
+		$start_date       = $offset_days > 0 ? $base_date->modify( "+{$offset_days} days" ) : $base_date;
 		$effective_days   = $days_limit > 0 ? min( $days_limit, max( 0, $max_advance - $offset_days ) ) : max( 0, $max_advance - $offset_days );
-		$end_date         = ( clone $start_date )->modify( "+{$effective_days} days" );
+		$end_date         = $start_date->modify( "+{$effective_days} days" );
 		$target_start_str = $start_date->format( 'Y-m-d' );
 		$target_end_str   = $end_date->format( 'Y-m-d' );
 
 		// Extended window ensures exact prior-night checkout eligibility and boundary-aware orphan-gap detection across chunk edges.
-		$ext_start = ( clone $start_date )->modify( '-35 days' );
-		$ext_end   = ( clone $end_date )->modify( '+35 days' );
+		$ext_start = $start_date->modify( '-35 days' );
+		$ext_end   = $end_date->modify( '+35 days' );
 
 		$pending_cutoff     = Pricing::get_pending_payment_cutoff();
 		$bookings_cache_key = 'calendar_bookings_v4_' . $room_id . '_' . substr( $pending_cutoff, 0, 16 );
@@ -866,8 +925,8 @@ $data = self::generate_calendar_payload( $room_id, $year, $month, $days_limit, $
 			&& ! isset( $booked_dates[ $seed_date_str ] )
 			&& ! $seed_manual_block
 			&& ! $seed_turnover_blocked
-			&& ! ( $prevent_turnover && isset( $check_outs[ $seed_date_str ] ) )
-			&& ! ( $prevent_turnover && isset( $check_ins[ $seed_next_str ] ) )
+			&& ( ! $prevent_turnover || ! isset( $check_outs[ $seed_date_str ] ) )
+			&& ( ! $prevent_turnover || ! isset( $check_ins[ $seed_next_str ] ) )
 			&& ( $seed_price > 0 );
 
 		$ext_data = array();
@@ -1295,7 +1354,7 @@ foreach ( $room_bookings[ $rid ] as $b ) {
 
 $room_bookable_pm = ! $is_occupied_pm && ! $is_blocked_pm && ! $is_manual_block;
 			$eff_r_min        = null !== $r_min ? max( 1, $r_min ) : ( $global_min_stay > 0 ? $global_min_stay : null );
-			$eff_r_max        = null !== $r_max ? $r_max : ( $global_max_stay > 0 ? $global_max_stay : null );
+			$eff_r_max        = $r_max ?? ( $global_max_stay > 0 ? $global_max_stay : null );
 
 			if ( $room_bookable_pm ) {
 				$price_money = Pricing::calculate_daily_price_money( $rid, $date_str );
@@ -1310,7 +1369,7 @@ $room_bookable_pm = ! $is_occupied_pm && ! $is_blocked_pm && ! $is_manual_block;
 						$room_cta_map[ $rid ] = true;
 					} else {
 						++$rooms_can_checkin_pm;
-						$eff_r_min_val     = null !== $eff_r_min ? $eff_r_min : 1;
+						$eff_r_min_val     = $eff_r_min ?? 1;
 						$daily_min_stays[] = $eff_r_min_val;
 						if ( $eff_r_min_val > 1 ) {
 							$room_min_stays_map[ $rid ] = $eff_r_min_val;
@@ -1383,7 +1442,7 @@ $room_bookable_pm = ! $is_occupied_pm && ! $is_blocked_pm && ! $is_manual_block;
 				'can_checkin'    => $room_bookable_pm && ! $r_cta,
 				'can_checkout'   => $room_can_co_am,
 				'booking_status' => $room_boundary_status,
-				'min_stay'       => null !== $eff_r_min ? $eff_r_min : 1,
+				'min_stay'       => $eff_r_min ?? 1,
 				'max_stay'       => $eff_r_max,
 			);
 
@@ -1427,7 +1486,7 @@ $room_bookable_pm = ! $is_occupied_pm && ! $is_blocked_pm && ! $is_manual_block;
 			'booking_status'          => $booking_status,
 			'raw_booking_status'      => $booking_status,
 			'checkout_booking_status' => $is_checkout ? ( $has_pending_am ? 'pending' : 'confirmed' ) : null,
-			'price'                   => null !== $min_price ? $min_price : 0,
+			'price'                   => $min_price ?? 0,
 			'price_formatted'         => null !== $min_price ? I18n::format_currency( $min_price, $show_decimals ? null : 0 ) : '-',
 			'is_checkin'              => $is_checkin,
 			'is_checkout'             => $is_checkout,
@@ -1468,10 +1527,10 @@ $room_bookable_pm = ! $is_occupied_pm && ! $is_blocked_pm && ! $is_manual_block;
 		$room_id        = absint( $request->get_param( 'room_id' ) );
 		$check_in       = sanitize_text_field( $request->get_param( 'check_in' ) );
 		$check_out      = sanitize_text_field( $request->get_param( 'check_out' ) );
-		$guests         = absint( $request->get_param( 'guests' ) ?: 1 );
-		$children       = absint( $request->get_param( 'children' ) ?: 0 );
+		$guests         = max( 1, (int) ( $request->get_param( 'guests' ) ?: 1 ) );
+		$children       = max( 0, (int) ( $request->get_param( 'children' ) ?: 0 ) );
 		$child_ages_raw = $request->get_param( 'child_ages' ) ?: $request->get_param( 'children_ages' );
-		$child_ages     = Pricing::sanitize_child_ages( $child_ages_raw );
+		$child_ages     = $children > 0 ? array_slice( Pricing::sanitize_child_ages( $child_ages_raw ), 0, $children ) : array();
 		$raw_extras     = $request->get_param( 'extras' ) ?: $request->get_param( 'mhbo_extras' ) ?: array();
 		$extras         = Pricing::normalize_extras( $raw_extras );
 		$payment_type   = sanitize_text_field( $request->get_param( 'mhbo_payment_type' ) ?: 'full' );
@@ -1523,8 +1582,8 @@ $room_bookable_pm = ! $is_occupied_pm && ! $is_blocked_pm && ! $is_manual_block;
 			$min_stay_rule = Pricing::get_effective_min_stay( $room_id, $check_in );
 			$max_stay_rule = Pricing::get_effective_max_stay( $room_id, $check_in, $check_out );
 
-			$dt_in  = new \DateTime( $check_in );
-			$dt_out = new \DateTime( $check_out );
+			$dt_in  = new \DateTimeImmutable( $check_in, HotelTime::timezone() );
+			$dt_out = new \DateTimeImmutable( $check_out, HotelTime::timezone() );
 			$nights = (int) $dt_in->diff( $dt_out )->format( '%a' );
 
 			if ( null !== $min_stay_rule && $nights < $min_stay_rule ) {
@@ -1534,7 +1593,7 @@ $room_bookable_pm = ! $is_occupied_pm && ! $is_blocked_pm && ! $is_manual_block;
 						sprintf(
 							// translators: %1$d: minimum number of nights required
 							I18n::get_label( 'api_err_min_stay' ),
-							(int) $min_stay_rule
+							$min_stay_rule
 						)
 					),
 					array( 'status' => 400 )
@@ -1548,11 +1607,31 @@ $room_bookable_pm = ! $is_occupied_pm && ! $is_blocked_pm && ! $is_manual_block;
 						sprintf(
 							// translators: %1$d: maximum number of nights allowed
 							I18n::get_label( 'api_err_max_stay' ),
-							(int) $max_stay_rule
+							$max_stay_rule
 						)
 					),
 					array( 'status' => 400 )
 				);
+			}
+		}
+
+		if ( $room_id > 0 ) {
+			$recalc_room = Pricing::get_room_pricing_data( $room_id );
+			if ( $recalc_room instanceof \stdClass ) {
+				$max_adults_allowed = (int) ( $recalc_room->max_adults ?? 0 );
+				if ( $guests > $max_adults_allowed ) {
+					return new \WP_Error(
+						'mhbo_max_adults',
+						esc_html(
+							sprintf(
+								I18n::get_label( 'label_max_adults_error' ),
+								$max_adults_allowed
+							)
+						),
+						array( 'status' => 400 )
+					);
+				}
+				
 			}
 		}
 
@@ -1564,7 +1643,31 @@ $room_bookable_pm = ! $is_occupied_pm && ! $is_blocked_pm && ! $is_manual_block;
 		$coupon_valid_state        = null;
 		$coupon_success_msg        = '';
 		$coupon_error_msg          = '';
+		$manual_discount_value     = '0.00';
+		$manual_discount_formatted = '';
 		$first_night_money         = null;
+
+// Authorized manual courtesy discount recalculation (available in all tiers for Manager/Admin).
+		if (
+			'' === $coupon_applied
+			&& $is_admin_override
+			&& Capabilities::can_override_booking_pricing()
+			&& $calc
+			&& isset( $calc['total'] )
+			&& $calc['total'] instanceof Money
+		) {
+			$raw_manual_disc = $request->get_param( 'discount_amount' );
+			if ( null !== $raw_manual_disc && '' !== (string) $raw_manual_disc && is_numeric( $raw_manual_disc ) && (float) $raw_manual_disc > 0 ) {
+				$curr_rc                   = $calc['total']->getCurrency();
+				$manual_disc_m             = Money::fromDecimal( (string) max( 0.0, (float) $raw_manual_disc ), $curr_rc );
+				$recalc_md                 = Tax::recalculate_with_coupon( $calc, $manual_disc_m, '', $curr_rc );
+				$calc['tax']               = $recalc_md['tax'];
+				$calc['service_fee']       = $recalc_md['service_fee'];
+				$calc['total']             = $recalc_md['total'];
+				$manual_discount_value     = $recalc_md['applied_discount']->toDecimal();
+				$manual_discount_formatted = $recalc_md['applied_discount']->format();
+			}
+		}
 
 if ( ! $calc ) {
 			return new \WP_Error(
@@ -1589,15 +1692,15 @@ if ( ! $calc ) {
 		$remaining_money_obj = ( isset( $calc['remaining_money'] ) && $calc['remaining_money'] instanceof Money ) ? $calc['remaining_money'] : null;
 
 		// Include deposit info for HTML rendering if present
-		if ( null !== $deposit_money_obj ) {
+		if ( $deposit_money_obj instanceof \MHBO\Core\Money ) {
 			$tax_data['deposit_amount']    = $deposit_money_obj->toDecimal();
-			$tax_data['remaining_balance'] = null !== $remaining_money_obj ? $remaining_money_obj->toDecimal() : '0.00';
+			$tax_data['remaining_balance'] = $remaining_money_obj?->toDecimal() ?? '0.00';
 		}
 
 		// payable_now reflects what the guest actually pays at checkout — only switch to
 		// deposit amount when the guest has explicitly selected the deposit payment option.
 		$payable_now = $calc['total'];
-		if ( 'deposit' === $payment_type && null !== $deposit_money_obj ) {
+		if ( 'deposit' === $payment_type && $deposit_money_obj instanceof \MHBO\Core\Money ) {
 			$payable_now = $deposit_money_obj;
 		}
 
@@ -1612,14 +1715,21 @@ if ( ! $calc ) {
 			'room_total_formatted'        => $calc['room_total']->format(),
 			'children_total'              => $children_money->toDecimal(),
 			'children_total_formatted'    => $children_money->isPositive() ? $children_money->format() : '',
+			'children_count'              => (int) $children,
+			'children_billed'             => (int) ( $calc['children_billed'] ?? 0 ),
+			'children_free'               => (int) ( $calc['children_free'] ?? max( 0, (int) $children - (int) ( $calc['children_billed'] ?? 0 ) ) ),
+			'children_adult_slot_filled'  => (int) ( $calc['children_adult_slot_filled'] ?? 0 ),
+			'children_rate_per_night'     => (string) ( $calc['children_rate_per_night'] ?? '0.00' ),
+			'children_free_age_limit'     => (int) ( $calc['children_free_age_limit'] ?? 0 ),
+			'children_enabled'            => (bool) ( $calc['children_enabled'] ?? false ),
 			'extras_total'                => $calc['extras_total']->toDecimal(),
 			'service_fee'                 => ( isset( $calc['service_fee'] ) && $calc['service_fee'] instanceof Money ) ? $calc['service_fee']->toDecimal() : '0.00',
 			'service_fee_formatted'       => ( isset( $calc['service_fee'] ) && $calc['service_fee'] instanceof Money && $calc['service_fee']->isPositive() ) ? $calc['service_fee']->format() : '',
 			'service_fee_label'           => (string) ( $calc['service_fee_label'] ?? get_option( 'mhbo_service_fee_label', __( 'Service Fee', 'modern-hotel-booking' ) ) ),
-			'deposit_amount'              => null !== $deposit_money_obj ? $deposit_money_obj->toDecimal() : '0.00',
-			'deposit_amount_formatted'    => null !== $deposit_money_obj ? $deposit_money_obj->format() : '',
-			'remaining_balance'           => null !== $remaining_money_obj ? $remaining_money_obj->toDecimal() : '0.00',
-			'remaining_balance_formatted' => null !== $remaining_money_obj ? $remaining_money_obj->format() : '',
+			'deposit_amount'              => $deposit_money_obj?->toDecimal() ?? '0.00',
+			'deposit_amount_formatted'    => $deposit_money_obj?->format() ?? '',
+			'remaining_balance'           => $remaining_money_obj?->toDecimal() ?? '0.00',
+			'remaining_balance_formatted' => $remaining_money_obj?->format() ?? '',
 			'first_night_total'           => ( $first_night_money instanceof Money ) ? $first_night_money->toDecimal() : '0.00',
 			'extras_breakdown'            => array_reduce(
 				$calc['extras_breakdown'] ?? array(),
@@ -1664,6 +1774,8 @@ if ( ! $calc ) {
 			'coupon_valid'                => $coupon_valid_state,
 			'coupon_message'              => $coupon_success_msg,
 			'coupon_error'                => $coupon_error_msg,
+			'manual_discount'             => $manual_discount_value,
+			'manual_discount_formatted'   => $manual_discount_formatted,
 		);
 		
 		$response = rest_ensure_response( $response_data );
@@ -1836,7 +1948,7 @@ if ( ! $calc ) {
 	private function prepare_booking_for_response( object $booking, \WP_REST_Request $request, mixed $access = true ): array {
 		// Return limited data for non-admin access
 		$is_admin = Capabilities::current_user_can( Capabilities::MANAGE_SETTINGS );
-		
+
 		// Treat verified API key holders as admins for data visibility
 		$api_key_header = (string) ( $request->get_header( 'X-MHBO-API-KEY' ) ?? '' );
 		$is_api_client  = ( '' !== $api_key_header ) && $this->is_valid_api_key_string( $api_key_header );
@@ -1864,7 +1976,7 @@ if ( ! $calc ) {
 			$response_data['customer_name']  = $booking->customer_name;
 			$response_data['customer_email'] = $booking->customer_email;
 			$response_data['customer_phone'] = $booking->customer_phone;
-			
+
 			$breakdown = $booking->tax_breakdown ? json_decode( $booking->tax_breakdown, true ) : null;
 			if ( isset( $breakdown['extras'] ) && is_array( $breakdown['extras'] ) ) {
 				foreach ( $breakdown['extras'] as &$extra ) {
@@ -1888,16 +2000,15 @@ if ( ! $calc ) {
 	}
 
 /**
-	 * Handle public booking submission from the frontend.
-	 * 2026 Modernized Flow: Replaces legacy AJAX with clean REST API.
-	 *
-	 * @param \WP_REST_Request $request Request object.
-	 * @return \WP_REST_Response|\WP_Error
-	 */
-	public function handle_public_booking_submission( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+     * Handle public booking submission from the frontend.
+     * 2026 Modernized Flow: Replaces legacy AJAX with clean REST API.
+     *
+     * @param \WP_REST_Request $request Request object.
+     */
+    public function handle_public_booking_submission( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		// SECURITY: Fixed-window rate limiting for public booking submissions (5 per minute per IP)
 		$ip       = Security::get_client_ip();
-		$rate_key = 'mhbo_booking_rate_' . md5( (string) $ip );
+		$rate_key = 'mhbo_booking_rate_' . md5( $ip );
 		$rl       = Security::consume_fixed_window_rate_limit( $rate_key, 5, MINUTE_IN_SECONDS );
 		if ( ! $rl['allowed'] ) {
 			return new \WP_Error(

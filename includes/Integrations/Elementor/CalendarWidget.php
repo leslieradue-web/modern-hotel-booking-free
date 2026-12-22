@@ -22,7 +22,7 @@ class CalendarWidget extends BaseWidget {
 	}
 
 	public function get_title(): string {
-		return (string) I18n::get_label( 'label_elementor_calendar' );
+		return I18n::get_label('label_elementor_calendar');
 	}
 
 	public function get_icon(): string {
@@ -37,17 +37,17 @@ class CalendarWidget extends BaseWidget {
 		$this->start_controls_section(
 			'section_content',
 			array(
-				'label' => 'Calendar Settings',
+				'label' => __( 'Calendar Settings', 'modern-hotel-booking' ),
 			)
 		);
 
 		$this->add_control(
 			'room_id',
 			array(
-				'label'       => 'Filter by Specific Room ID',
+				'label'       => __( 'Filter by Specific Room ID', 'modern-hotel-booking' ),
 				'type'        => Controls_Manager::TEXT,
 				'default'     => '',
-				'placeholder' => 'Leave blank for all rooms',
+				'placeholder' => __( 'Leave blank for all rooms', 'modern-hotel-booking' ),
 			)
 		);
 
@@ -56,7 +56,7 @@ class CalendarWidget extends BaseWidget {
 		$this->start_controls_section(
 			'section_style',
 			array(
-				'label' => 'Calendar Styling',
+				'label' => __( 'Calendar Styling', 'modern-hotel-booking' ),
 				'tab'   => Controls_Manager::TAB_STYLE,
 			)
 		);
@@ -64,12 +64,12 @@ class CalendarWidget extends BaseWidget {
 		$this->add_control(
 			'calendar_theme',
 			array(
-				'label'        => 'Theme',
+				'label'        => __( 'Theme', 'modern-hotel-booking' ),
 				'type'         => Controls_Manager::SELECT,
 				'default'      => 'light',
 				'options'      => array(
-					'light' => 'Light',
-					'dark'  => 'Dark',
+					'light' => __( 'Light', 'modern-hotel-booking' ),
+					'dark'  => __( 'Dark', 'modern-hotel-booking' ),
 				),
 				'prefix_class' => 'mhbo-theme-',
 			)
@@ -78,7 +78,7 @@ class CalendarWidget extends BaseWidget {
 		$this->add_control(
 			'available_color',
 			array(
-				'label'     => 'Available Color',
+				'label'     => __( 'Available Color', 'modern-hotel-booking' ),
 				'type'      => Controls_Manager::COLOR,
 				'selectors' => array(
 					'{{WRAPPER}} .mhbo-calendar-wrapper .flatpickr-day:not(.flatpickr-disabled)' => 'background-color: {{VALUE}};',
@@ -89,7 +89,7 @@ class CalendarWidget extends BaseWidget {
 		$this->add_control(
 			'unavailable_color',
 			array(
-				'label'     => 'Unavailable Color',
+				'label'     => __( 'Unavailable Color', 'modern-hotel-booking' ),
 				'type'      => Controls_Manager::COLOR,
 				'selectors' => array(
 					'{{WRAPPER}} .mhbo-calendar-wrapper .flatpickr-day.flatpickr-disabled.mhbo-booking-confirmed, {{WRAPPER}} .mhbo-legend-confirmed' => 'background-color: {{VALUE}};',

@@ -423,3 +423,27 @@
 .mhbo-widget-btn-primary .dashicons {
     color: #ffffff !important;
 }
+
+.mhbo-widget-setup-empty {
+    padding: 14px;
+    margin-bottom: 12px;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+    text-align: center;
+}
+
+.mhbo-widget-setup-empty p {
+    margin: 0 0 10px 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #334155;
+}
+
+.mhbo-widget-setup-empty-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}

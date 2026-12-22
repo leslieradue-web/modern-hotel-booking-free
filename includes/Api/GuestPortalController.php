@@ -396,8 +396,8 @@ class GuestPortalController extends WP_REST_Controller {
 			return '';
 		}
 		$decoded = null !== $lang
-			? (string) ( I18n::decode( $raw, $lang ) ?? '' )
-			: (string) ( I18n::decode( $raw ) ?? '' );
+			? I18n::decode( $raw, $lang ) ?? ''
+			: I18n::decode( $raw ) ?? '';
 		return trim( $decoded );
 	}
 
@@ -480,7 +480,7 @@ class GuestPortalController extends WP_REST_Controller {
 	 * @return string
 	 */
 	public static function get_front_desk_contact(): string {
-		$company_info = class_exists( '\\MHBO\\Business\\Info' ) ? \MHBO\Business\Info::get_company() : array();
+		$company_info = class_exists( \MHBO\Business\Info::class ) ? \MHBO\Business\Info::get_company() : array();
 		$hotel_phone  = (string) get_option( 'mhbo_phone', get_option( 'mhbo_business_phone', '' ) );
 		if ( '' === $hotel_phone && ! empty( $company_info['telephone'] ) ) {
 			$hotel_phone = (string) $company_info['telephone'];
@@ -525,13 +525,12 @@ class GuestPortalController extends WP_REST_Controller {
 	}
 
 	/**
-	 * Check duplicate staff-review request cooldown for a booking (10 minutes).
-	 *
-	 * @param int    $booking_id Booking ID.
-	 * @param string $type       Request type ('cancel' or 'modify').
-	 * @return WP_Error|null
-	 */
-	private function check_staff_request_cooldown( int $booking_id, string $type ): ?WP_Error {
+     * Check duplicate staff-review request cooldown for a booking (10 minutes).
+     *
+     * @param int    $booking_id Booking ID.
+     * @param string $type       Request type ('cancel' or 'modify').
+     */
+    private function check_staff_request_cooldown( int $booking_id, string $type ): ?WP_Error {
 		$key = 'mhbo_portal_' . sanitize_key( $type ) . '_req_' . $booking_id;
 		if ( false !== get_transient( $key ) ) {
 			return new WP_Error(
@@ -773,7 +772,7 @@ class GuestPortalController extends WP_REST_Controller {
 								'%[mhbo_guest_portal%'
 							)
 						);
-						$page_id = $found_id > 0 ? $found_id : 0;
+						$page_id = max($found_id, 0);
 						set_transient( 'mhbo_detected_guest_portal_page', $page_id, DAY_IN_SECONDS );
 					}
 				}
@@ -948,12 +947,11 @@ class GuestPortalController extends WP_REST_Controller {
 	}
 
 	/**
-	 * Get booking details for guest portal display.
-	 *
-	 * @param WP_REST_Request $request
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function get_booking( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+     * Get booking details for guest portal display.
+     *
+     * @param WP_REST_Request $request
+     */
+    public function get_booking( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$booking = $this->authenticate_booking( $request );
 		if ( is_wp_error( $booking ) ) {
 			return $booking;
@@ -969,7 +967,7 @@ class GuestPortalController extends WP_REST_Controller {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$room_row = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT r.room_number, r.image_url AS room_image_url, t.name AS type_name, t.image_url AS type_image_url 
+				"SELECT r.room_number, r.type_id, r.image_url AS room_image_url, t.name AS type_name, t.image_url AS type_image_url 
 				 FROM {$wpdb->prefix}mhbo_rooms r 
 				 LEFT JOIN {$wpdb->prefix}mhbo_room_types t ON r.type_id = t.id 
 				 WHERE r.id = %d LIMIT 1",
@@ -980,9 +978,14 @@ class GuestPortalController extends WP_REST_Controller {
 		$room_image_url = '';
 		if ( $room_row ) {
 			$raw_type_name = ! empty( $room_row->type_name ) ? (string) $room_row->type_name : '';
-			$type_name     = (string) ( I18n::decode( $raw_type_name ) ?? $raw_type_name );
+			$type_name     = I18n::translate_room_type_field( (int) ( $room_row->type_id ?? 0 ), 'name', $raw_type_name );
 			$room_num      = ! empty( $room_row->room_number ) ? (string) $room_row->room_number : '';
-			$room_name     = $type_name ? "{$type_name} (Room {$room_num})" : "Room {$room_num}";
+			/* translators: %1$s: room number */
+			$room_name     = $type_name ? $type_name . ' ' . sprintf( __( '(Room %1$s)', 'modern-hotel-booking' ), $room_num ) : sprintf(
+				/* translators: %s: room number */
+				__( 'Room #%s', 'modern-hotel-booking' ),
+				$room_num
+			);
 
 			$raw_img = ! empty( $room_row->room_image_url ) ? (string) $room_row->room_image_url : ( ! empty( $room_row->type_image_url ) ? (string) $room_row->type_image_url : '' );
 			if ( '' !== $raw_img ) {
@@ -1044,8 +1047,8 @@ class GuestPortalController extends WP_REST_Controller {
 		$cancel_mode      = self::get_cancel_mode();
 
 		// Hotel info
-		$company_info = class_exists( '\\MHBO\\Business\\Info' ) ? \MHBO\Business\Info::get_company() : array();
-		$hotel_name   = (string) ( I18n::decode( (string) get_option( 'mhbo_hotel_name', '' ) ) ?? '' );
+		$company_info = class_exists( \MHBO\Business\Info::class ) ? \MHBO\Business\Info::get_company() : array();
+		$hotel_name   = I18n::decode( (string) get_option( 'mhbo_hotel_name', '' ) ) ?? '';
 		if ( '' === $hotel_name ) {
 			$hotel_name = ! empty( $company_info['company_name'] ) ? (string) $company_info['company_name'] : get_bloginfo( 'name' );
 		}
@@ -1138,7 +1141,7 @@ class GuestPortalController extends WP_REST_Controller {
 				foreach ( $decoded as $item ) {
 					if ( is_array( $item ) && isset( $item['name'] ) ) {
 						$raw_extra_name = (string) $item['name'];
-						$clean_extra    = (string) ( I18n::decode( $raw_extra_name ) ?? $raw_extra_name );
+						$clean_extra    = I18n::decode( $raw_extra_name ) ?? $raw_extra_name;
 						$extras_list[]  = array(
 							'name'  => sanitize_text_field( $clean_extra ),
 							'price' => isset( $item['price'] ) ? Pricing::format_price( (float) $item['price'] ) : '',
@@ -1156,7 +1159,7 @@ class GuestPortalController extends WP_REST_Controller {
 		// Available active promotional coupons & vouchers for this guest (Pro)
 		$available_coupons = array();
 		
-		$ai_enabled = class_exists( '\\MHBO\\AI\\Loader' ) && \MHBO\AI\Loader::is_concierge_active();
+		$ai_enabled = class_exists( \MHBO\AI\Loader::class ) && \MHBO\AI\Loader::is_concierge_active();
 
 		$portal_custom_fields = $this->decode_booking_custom_fields( $booking );
 		$modify_mode_setting  = self::get_modify_mode();
@@ -1199,17 +1202,17 @@ class GuestPortalController extends WP_REST_Controller {
 		$is_repeat_guest = false;
 		$stay_count      = 1;
 
-		if ( class_exists( '\\MHBO\\Core\\GuestManager' ) && \MHBO\Core\GuestManager::is_enabled() ) {
+		if ( class_exists( \MHBO\Core\GuestManager::class ) && \MHBO\Core\GuestManager::is_enabled() ) {
 			$gid = (int) ( $booking->guest_id ?? 0 );
 			if ( $gid <= 0 && ! empty( $booking->customer_email ) ) {
 				$active_guests = \MHBO\Core\GuestManager::get_active_guests_by_emails( array( (string) $booking->customer_email ) );
-				if ( ! empty( $active_guests ) ) {
+				if ( $active_guests !== array() ) {
 					$gid = (int) ( $active_guests[0]->id ?? 0 );
 				}
 			}
 			if ( $gid > 0 ) {
 				$guest_record = \MHBO\Core\GuestManager::get_guest( $gid );
-				if ( $guest_record ) {
+				if ( $guest_record instanceof \stdClass ) {
 					$is_vip          = ! empty( $guest_record->is_vip ) || ( isset( $guest_record->vip_status ) && 'vip' === $guest_record->vip_status );
 					$stay_count      = ! empty( $guest_record->total_stays ) ? (int) $guest_record->total_stays : 1;
 					$is_repeat_guest = $stay_count > 1;
@@ -1334,7 +1337,7 @@ class GuestPortalController extends WP_REST_Controller {
 		}
 
 		// 5. Hospitality Direct Actions (WhatsApp, Directions)
-		$whatsapp_info       = class_exists( '\\MHBO\\Business\\Info' ) ? \MHBO\Business\Info::get_whatsapp() : array();
+		$whatsapp_info       = class_exists( \MHBO\Business\Info::class ) ? \MHBO\Business\Info::get_whatsapp() : array();
 		$hotel_address_parts = array_filter(
 			array(
 				$company_info['address_line_1'] ?? '',
@@ -1366,8 +1369,18 @@ class GuestPortalController extends WP_REST_Controller {
 			}
 		}
 
-		// 6. Property Amenities: Wi-Fi & Guest Compendium (Only disclosed for active confirmed/checked-in stays)
-		$is_wifi_eligible = in_array( (string) $booking->status, array( 'confirmed', 'checked_in' ), true );
+		// 6. Property Amenities: Wi-Fi & Guest Compendium (Only disclosed for active stays: checked_in, or confirmed within [check_in - 1d, check_out])
+		$is_wifi_eligible = false;
+		$bk_status        = (string) $booking->status;
+		if ( 'checked_in' === $bk_status ) {
+			$is_wifi_eligible = true;
+		} elseif ( 'confirmed' === $bk_status && '' !== $check_in_str && '' !== $check_out_str ) {
+			$wifi_window_start = \DateTimeImmutable::createFromFormat( '!Y-m-d', $check_in_str, HotelTime::timezone() );
+			if ( false !== $wifi_window_start ) {
+				$wifi_start_str   = $wifi_window_start->modify( '-1 day' )->format( 'Y-m-d' );
+				$is_wifi_eligible = ( $today_str >= $wifi_start_str && $today_str <= $check_out_str );
+			}
+		}
 		$wifi_ssid        = $is_wifi_eligible ? sanitize_text_field( (string) get_option( 'mhbo_hotel_wifi_ssid', '' ) ) : '';
 		$wifi_password    = $is_wifi_eligible ? sanitize_text_field( (string) get_option( 'mhbo_hotel_wifi_password', '' ) ) : '';
 		$guest_guide      = $is_wifi_eligible ? wp_kses_post( (string) get_option( 'mhbo_hotel_guest_instructions', '' ) ) : '';
@@ -1414,7 +1427,7 @@ class GuestPortalController extends WP_REST_Controller {
 		$is_vat_portal    = in_array( $tax_mode, array( 'vat', 'inclusive' ), true );
 		$subtotal_net_val = (float) ( $booking->subtotal_net ?? ( $portal_tb_totals['subtotal_net'] ?? 0 ) );
 		$accom_tax_val    = (float) ( $portal_tb_totals['accommodation_tax'] ?? ( (float) ( $booking->room_tax ?? 0 ) + (float) ( $booking->children_tax ?? 0 ) ) );
-		$extras_tax_val   = (float) ( (float) ( $portal_tb_totals['extras_tax'] ?? ( $booking->extras_tax ?? 0 ) ) + (float) ( $portal_tb_totals['service_fee_tax'] ?? ( $booking->service_fee_tax ?? 0 ) ) );
+		$extras_tax_val   = (float) ( $portal_tb_totals['extras_tax'] ?? ( $booking->extras_tax ?? 0 ) ) + (float) ( $portal_tb_totals['service_fee_tax'] ?? ( $booking->service_fee_tax ?? 0 ) );
 		$acc_rate_val     = (float) ( $booking->tax_rate_accommodation ?? ( $portal_tb_rates['accommodation'] ?? 0 ) );
 		$ext_rate_val     = (float) ( $booking->tax_rate_extras ?? ( $portal_tb_rates['extras'] ?? 0 ) );
 
@@ -1436,7 +1449,7 @@ class GuestPortalController extends WP_REST_Controller {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$sibling_rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT b.id, b.room_id, b.customer_name, b.customer_email, b.check_in, b.check_out, b.status, b.payment_status, b.payment_type, b.balance_status, b.total_price, b.deposit_amount, b.payment_amount, b.payment_ledger, b.payment_received, b.deposit_received, b.payment_transaction_id, b.remaining_balance, b.balance_link_token, r.room_number, t.name as type_name
+					"SELECT b.id, b.room_id, b.customer_name, b.customer_email, b.check_in, b.check_out, b.status, b.payment_status, b.payment_type, b.balance_status, b.total_price, b.deposit_amount, b.payment_amount, b.payment_ledger, b.payment_received, b.deposit_received, b.payment_transaction_id, b.remaining_balance, b.balance_link_token, r.room_number, r.type_id, t.name as type_name
 					 FROM {$wpdb->prefix}mhbo_bookings b
 					 LEFT JOIN {$wpdb->prefix}mhbo_rooms r ON b.room_id = r.id
 					 LEFT JOIN {$wpdb->prefix}mhbo_room_types t ON r.type_id = t.id
@@ -1458,7 +1471,7 @@ class GuestPortalController extends WP_REST_Controller {
 				)
 			);
 
-			if ( ! empty( $sibling_rows ) ) {
+			if ( $sibling_rows !== array() ) {
 				$group_rooms_count   = count( $sibling_rows );
 				$portal_currency     = Pricing::get_currency_code();
 				$group_total_m       = Money::fromCents( 0, $portal_currency );
@@ -1479,7 +1492,7 @@ class GuestPortalController extends WP_REST_Controller {
 						$first_unpaid_sibling = $s_row;
 					}
 
-					$s_type = ! empty( $s_row->type_name ) ? (string) ( I18n::decode( (string) $s_row->type_name ) ?? $s_row->type_name ) : I18n::get_label( 'label_room' );
+					$s_type = ! empty( $s_row->type_name ) ? I18n::translate_room_type_field( (int) ( $s_row->type_id ?? 0 ), 'name', (string) $s_row->type_name ) : I18n::get_label( 'label_room' );
 					$s_lbl  = ! empty( $s_row->room_number ) ? "{$s_type} #{$s_row->room_number}" : $s_type;
 
 					$group_siblings[] = array(
@@ -1673,15 +1686,14 @@ $attractions = array();
 	}
 
 	/**
-	 * Process guest self-service reservation cancellation or staff cancellation request.
-	 *
-	 * When payments have already been collected ($paid > 0), automated cancellation is disallowed.
-	 * A cancellation request is recorded and dispatched to front desk staff for refund processing.
-	 *
-	 * @param WP_REST_Request $request
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function cancel_booking( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+     * Process guest self-service reservation cancellation or staff cancellation request.
+     *
+     * When payments have already been collected ($paid > 0), automated cancellation is disallowed.
+     * A cancellation request is recorded and dispatched to front desk staff for refund processing.
+     *
+     * @param WP_REST_Request $request
+     */
+    public function cancel_booking( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$booking = $this->authenticate_booking( $request );
 		if ( is_wp_error( $booking ) ) {
 			return $booking;
@@ -1741,7 +1753,7 @@ $attractions = array();
 			}
 
 			$cooldown_err = $this->check_staff_request_cooldown( $booking_id, 'cancel' );
-			if ( null !== $cooldown_err ) {
+			if ( $cooldown_err instanceof \WP_Error ) {
 				return $cooldown_err;
 			}
 
@@ -1934,12 +1946,11 @@ $attractions = array();
 	}
 
 	/**
-	 * Process guest modification or special request.
-	 *
-	 * @param WP_REST_Request $request
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function request_modification( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+     * Process guest modification or special request.
+     *
+     * @param WP_REST_Request $request
+     */
+    public function request_modification( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$booking = $this->authenticate_booking( $request );
 		if ( is_wp_error( $booking ) ) {
 			return $booking;
@@ -1977,7 +1988,7 @@ $attractions = array();
 		}
 
 		$cooldown_err = $this->check_staff_request_cooldown( $booking_id, 'modify' );
-		if ( null !== $cooldown_err ) {
+		if ( $cooldown_err instanceof \WP_Error ) {
 			return $cooldown_err;
 		}
 
@@ -2039,12 +2050,11 @@ $attractions = array();
 	}
 
 	/**
-	 * Update guest profile information (name, phone, email, arrival time, special requests).
-	 *
-	 * @param WP_REST_Request $request
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function update_profile( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+     * Update guest profile information (name, phone, email, arrival time, special requests).
+     *
+     * @param WP_REST_Request $request
+     */
+    public function update_profile( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$booking = $this->authenticate_booking( $request );
 		if ( is_wp_error( $booking ) ) {
 			return $booking;
@@ -2156,7 +2166,7 @@ $attractions = array();
 		set_transient( $profile_rl_key, $profile_rl_hits + 1, 15 * MINUTE_IN_SECONDS );
 
 		// Synchronize CRM Guest record if GuestManager is available
-		if ( class_exists( '\\MHBO\\Core\\GuestManager' ) && \MHBO\Core\GuestManager::is_enabled() ) {
+		if ( class_exists( \MHBO\Core\GuestManager::class ) && \MHBO\Core\GuestManager::is_enabled() ) {
 			$gid = (int) ( $booking->guest_id ?? 0 );
 			if ( $gid > 0 ) {
 				$name_parts = explode( ' ', trim( $customer_name ), 2 );
@@ -2251,7 +2261,7 @@ $attractions = array();
 		$new_children = (int) ( $booking->children ?? 0 );
 		$room_id      = (int) $booking->room_id;
 		$room_obj     = Pricing::get_room_pricing_data( $room_id );
-		if ( $room_obj ) {
+		if ( $room_obj instanceof \stdClass ) {
 			
 			if ( $new_guests > (int) $room_obj->max_adults ) {
 				return new WP_Error(
@@ -2322,18 +2332,17 @@ $attractions = array();
 	}
 
 	/**
-	 * Delegate a stay date change to front desk staff review.
-	 *
-	 * @param object                    $booking      Booking row.
-	 * @param string                    $new_check_in Proposed check-in date.
-	 * @param string                    $new_check_out Proposed check-out date.
-	 * @param int                       $new_guests   Adults count.
-	 * @param int                       $new_children Children count.
-	 * @param string                    $notes        Guest notes.
-	 * @param array<string, mixed>|null $recalc_est   Optional recalculated price quote.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	private function delegate_stay_modification_to_staff(
+     * Delegate a stay date change to front desk staff review.
+     *
+     * @param object                    $booking      Booking row.
+     * @param string                    $new_check_in Proposed check-in date.
+     * @param string                    $new_check_out Proposed check-out date.
+     * @param int                       $new_guests   Adults count.
+     * @param int                       $new_children Children count.
+     * @param string                    $notes        Guest notes.
+     * @param array<string, mixed>|null $recalc_est   Optional recalculated price quote.
+     */
+    private function delegate_stay_modification_to_staff(
 		object $booking,
 		string $new_check_in,
 		string $new_check_out,
@@ -2371,12 +2380,11 @@ $attractions = array();
 	}
 
 	/**
-	 * Read-only quote & eligibility preview for proposed stay date changes.
-	 *
-	 * @param WP_REST_Request $request
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function preview_stay( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+     * Read-only quote & eligibility preview for proposed stay date changes.
+     *
+     * @param WP_REST_Request $request
+     */
+    public function preview_stay( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$booking = $this->authenticate_booking( $request );
 		if ( is_wp_error( $booking ) ) {
 			return $booking;
@@ -2487,14 +2495,13 @@ $attractions = array();
 	}
 
 	/**
-	 * Update stay dates and guests.
-	 * Enforces policy mode, cutoff window, modification limits, financial/tax/coupon guards,
-	 * and explicit guest price-change confirmation before applying updates.
-	 *
-	 * @param WP_REST_Request $request
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function update_stay( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+     * Update stay dates and guests.
+     * Enforces policy mode, cutoff window, modification limits, financial/tax/coupon guards,
+     * and explicit guest price-change confirmation before applying updates.
+     *
+     * @param WP_REST_Request $request
+     */
+    public function update_stay( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$booking = $this->authenticate_booking( $request );
 		if ( is_wp_error( $booking ) ) {
 			return $booking;
@@ -2735,9 +2742,9 @@ $attractions = array();
 			return $this->delegate_stay_modification_to_staff( $booking, $new_check_in, $new_check_out, $new_guests, $new_children, $notes, $recalc_fin );
 		}
 
-Cache::invalidate_booking( $booking_id, $room_id );
-		Cache::invalidate_date_range( $old_check_in, $old_check_out, $room_id );
+Cache::invalidate_date_range( $old_check_in, $old_check_out, $room_id );
 		Cache::invalidate_date_range( $new_check_in, $new_check_out, $room_id );
+		Cache::invalidate_booking( $booking_id, $room_id );
 
 		// Fire booking modification action & increment iCal sequence
 		$seq = (int) get_option( 'mhbo_bseq_' . $booking_id, 0 );

@@ -262,7 +262,7 @@ class EmailVerificationService {
 			return $clean;
 		}
 
-		list( $local, $domain ) = explode( '@', $clean, 2 );
+		[$local, $domain] = explode( '@', $clean, 2 );
 		$plus_pos               = strpos( $local, '+' );
 		if ( false !== $plus_pos ) {
 			$local = substr( $local, 0, $plus_pos );
@@ -284,7 +284,7 @@ class EmailVerificationService {
 			return '';
 		}
 
-		list( $local, $domain ) = explode( '@', $clean, 2 );
+		[$local, $domain] = explode( '@', $clean, 2 );
 		$first                  = mb_substr( $local, 0, 1 );
 		return $first . '***@' . $domain;
 	}
@@ -564,7 +564,7 @@ class EmailVerificationService {
 			);
 		}
 
-		$expected_hmac = hash_hmac( 'sha256', $clean_code . '|' . $lower_email . '|' . (string) $state['salt'], self::hmac_key() );
+		$expected_hmac = hash_hmac( 'sha256', $clean_code . '|' . $lower_email . '|' . $state['salt'], self::hmac_key() );
 		if ( ! hash_equals( (string) $state['code_hmac'], $expected_hmac ) ) {
 			$attempts = (int) ( $state['attempts'] ?? 0 ) + 1;
 			if ( $attempts >= self::MAX_VERIFY_ATTEMPTS ) {

@@ -95,6 +95,14 @@ class GuestPortalShortcode {
 					)
 				);
 				if ( function_exists( 'wp_localize_script' ) ) {
+					$children_plural_label = __( 'Children', 'modern-hotel-booking' );
+					
+					$service_fee_label        = __( 'Service Fee', 'modern-hotel-booking' );
+					$early_checkin_label      = __( 'Early Check-in', 'modern-hotel-booking' );
+					$late_checkout_label      = __( 'Late Check-out', 'modern-hotel-booking' );
+					$adjusted_turnaround_lbl  = __( 'Adjusted for Turnaround', 'modern-hotel-booking' );
+					$subject_confirm_lbl      = __( 'Subject to confirmation', 'modern-hotel-booking' );
+					
 					wp_localize_script(
 						'mhbo-guest-portal',
 						'mhbo_portal_i18n',
@@ -136,6 +144,31 @@ class GuestPortalShortcode {
 							/* translators: %s: front desk phone number or email address. */
 							'need_changes_contact'   => __( 'Need to change or cancel your stay? Please contact our front desk directly at %s.', 'modern-hotel-booking' ),
 							'need_changes_fallback'  => __( 'Need to change or cancel your stay? Please contact our front desk directly for assistance.', 'modern-hotel-booking' ),
+							'adult_singular'         => __( 'Adult', 'modern-hotel-booking' ),
+							'adults_plural'          => I18n::get_label( 'label_adults' ),
+							'child_singular'         => __( 'Child', 'modern-hotel-booking' ),
+							'children_plural'        => $children_plural_label,
+							/* translators: %s: guest first name or full name */
+							'welcome_guest'          => __( 'Welcome, %s', 'modern-hotel-booking' ),
+							'vip_guest_badge'        => __( 'VIP Guest', 'modern-hotel-booking' ),
+							'share_portal_link'      => __( 'Share Portal Link', 'modern-hotel-booking' ),
+							'early_checkin'          => $early_checkin_label,
+							'late_checkout'          => $late_checkout_label,
+							'adjusted_for_turnaround' => $adjusted_turnaround_lbl,
+							'subject_to_confirmation' => $subject_confirm_lbl,
+							'none_provided'          => __( 'None provided', 'modern-hotel-booking' ),
+							'hotel_front_desk'       => __( 'Hotel Front Desk', 'modern-hotel-booking' ),
+							'contact_on_arrival'     => __( 'Contact on arrival', 'modern-hotel-booking' ),
+							'service_fee'            => $service_fee_label,
+							'tax_label'              => __( 'Tax', 'modern-hotel-booking' ),
+							'save_changes'           => __( 'Save Changes', 'modern-hotel-booking' ),
+							/* translators: %s: formatted discount value (e.g. 10% or $20) */
+							'discount_off'           => __( '%s Off', 'modern-hotel-booking' ),
+							/* translators: %s: formatted expiry date */
+							'valid_until_date'       => __( 'Valid until %s', 'modern-hotel-booking' ),
+							'no_expiry'              => __( 'No expiry', 'modern-hotel-booking' ),
+							'pay_via_revolut'        => I18n::get_label( 'label_pay_via_revolut' ),
+							
 						)
 					);
 				}
@@ -146,6 +179,7 @@ ob_start();
 		?>
 		<div id="mhbo-guest-portal" class="mhbo-guest-portal-wrapper" 
 			 data-rest-url="<?php echo esc_url( $rest_url ); ?>"
+			 data-locale="<?php echo esc_attr( function_exists( 'determine_locale' ) ? determine_locale() : get_locale() ); ?>"
 			 data-nonce="<?php echo esc_attr( $nonce ); ?>"
 			 data-token="<?php echo esc_attr( $initial_token ); ?>"
 			 data-id="<?php echo esc_attr( $initial_id > 0 ? (string) $initial_id : '' ); ?>"
@@ -173,18 +207,18 @@ ob_start();
 				<form id="mhbo-portal-lookup-form" class="mhbo-portal-form">
 					<div class="mhbo-portal-field-full">
 						<label class="mhbo-portal-label" for="mhbo-lookup-token"><?php esc_html_e( 'Booking Security Token (from confirmation email)', 'modern-hotel-booking' ); ?></label>
-						<input type="text" id="mhbo-lookup-token" class="mhbo-portal-input" placeholder="e.g. 7c9a62... (1-click direct link in your email)">
+						<input type="text" id="mhbo-lookup-token" class="mhbo-portal-input" placeholder="<?php esc_attr_e( 'e.g. 7c9a62... (1-click direct link in your email)', 'modern-hotel-booking' ); ?>">
 					</div>
 					<div style="grid-column: 1 / -1; text-align: center; color: #94a3b8; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin: 6px 0;">
 						— <?php esc_html_e( 'OR LOOK UP BY DETAILS', 'modern-hotel-booking' ); ?> —
 					</div>
 					<div>
 						<label class="mhbo-portal-label" for="mhbo-lookup-id"><?php esc_html_e( 'Booking ID / Reference #', 'modern-hotel-booking' ); ?></label>
-						<input type="number" id="mhbo-lookup-id" class="mhbo-portal-input" placeholder="e.g. 104">
+						<input type="number" id="mhbo-lookup-id" class="mhbo-portal-input" placeholder="<?php esc_attr_e( 'e.g. 104', 'modern-hotel-booking' ); ?>">
 					</div>
 					<div>
 						<label class="mhbo-portal-label" for="mhbo-lookup-email"><?php esc_html_e( 'Guest Email Address', 'modern-hotel-booking' ); ?></label>
-						<input type="email" id="mhbo-lookup-email" class="mhbo-portal-input" placeholder="guest@example.com">
+						<input type="email" id="mhbo-lookup-email" class="mhbo-portal-input" placeholder="<?php esc_attr_e( 'guest@example.com', 'modern-hotel-booking' ); ?>">
 					</div>
 					<div class="mhbo-portal-field-full" style="margin-top: 12px;">
 						<button type="submit" id="mhbo-lookup-btn" class="mhbo-portal-btn mhbo-portal-btn-primary" style="width: 100%;">
@@ -293,12 +327,12 @@ ob_start();
 
 				<div class="mhbo-portal-timeline">
 					<div class="mhbo-timeline-col">
-						<div class="mhbo-timeline-label"><?php echo esc_html( __( 'CHECK IN', 'modern-hotel-booking' ) ); ?></div>
+						<div class="mhbo-timeline-label"><?php echo esc_html( I18n::get_label( 'label_check_in' ) ); ?></div>
 						<div id="mhbo-res-checkin" class="mhbo-timeline-val"></div>
 						<div class="mhbo-stay-time"><span class="mhbo-stay-time-prefix"><?php echo esc_html( _x( 'FROM', 'Check-in time prefix', 'modern-hotel-booking' ) ); ?></span> <span id="mhbo-res-checkin-time"></span></div>
 					</div>
 					<div class="mhbo-timeline-col">
-						<div class="mhbo-timeline-label"><?php echo esc_html( __( 'CHECK-OUT', 'modern-hotel-booking' ) ); ?></div>
+						<div class="mhbo-timeline-label"><?php echo esc_html( I18n::get_label( 'label_check_out' ) ); ?></div>
 						<div id="mhbo-res-checkout" class="mhbo-timeline-val"></div>
 						<div class="mhbo-stay-time"><span class="mhbo-stay-time-prefix"><?php echo esc_html( _x( 'BY', 'Check-out time prefix', 'modern-hotel-booking' ) ); ?></span> <span id="mhbo-res-checkout-time"></span></div>
 					</div>
@@ -573,7 +607,7 @@ ob_start();
 					</div>
 					<div style="margin-bottom: 12px;">
 						<label class="mhbo-portal-label" for="mhbo-profile-arrival"><?php esc_html_e( 'Estimated Arrival Time', 'modern-hotel-booking' ); ?></label>
-						<input type="text" id="mhbo-profile-arrival" class="mhbo-portal-input" placeholder="e.g. 15:00 / 3:00 PM">
+						<input type="text" id="mhbo-profile-arrival" class="mhbo-portal-input" placeholder="<?php esc_attr_e( 'e.g. 15:00 / 3:00 PM', 'modern-hotel-booking' ); ?>">
 					</div>
 					<div style="margin-bottom: 20px;">
 						<label class="mhbo-portal-label" for="mhbo-profile-requests"><?php esc_html_e( 'Special Requests & Preferences', 'modern-hotel-booking' ); ?></label>

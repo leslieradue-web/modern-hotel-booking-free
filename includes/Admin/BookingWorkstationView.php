@@ -28,15 +28,47 @@ if ( ! defined( 'ABSPATH' ) ) {
 class BookingWorkstationView {
 
 	/**
+	 * Determine whether a booking row in the admin list should display the Overdue badge.
+	 *
+	 * Paid/settled and inactive (cancelled/refunded/deleted/no_show/rejected/failed)
+	 * reservations are never overdue. Active unpaid reservations are overdue when
+	 * checkout has been reached/passed (Pricing::get_booking_payment_amounts) or, in Pro,
+	 * when an explicitly sent balance payment link has expired in hotel-local time.
+	 *
+	 * @param object                    $bk            Booking row object.
+	 * @param array<string, mixed>|null $amts          Output of Pricing::get_booking_payment_amounts(), or null.
+	 * @param bool                      $is_pro_active Whether Pro features are active.
+	 * @return bool
+	 */
+	public static function is_booking_row_overdue( object $bk, ?array $amts, bool $is_pro_active ): bool {
+		$is_row_paid = null !== $amts
+			? ! empty( $amts['is_paid'] )
+			: ( ! empty( $bk->payment_received ) || in_array( strtolower( (string) ( $bk->balance_status ?? '' ) ), array( 'paid', 'collected' ), true ) );
+
+		if ( $is_row_paid ) {
+			return false;
+		}
+
+		$bk_status = strtolower( (string) ( $bk->status ?? '' ) );
+		$p_status  = strtolower( (string) ( $bk->payment_status ?? '' ) );
+		if ( in_array( $bk_status, array( 'cancelled', 'refunded', 'deleted', 'no_show', 'rejected', 'failed' ), true ) || 'refunded' === $p_status ) {
+			return false;
+		}
+
+		if ( null !== $amts && ( ! empty( $amts['is_overdue'] ) || ! empty( $amts['is_urgent_unpaid'] ) ) ) {
+			return true;
+		}
+
+return false;
+	}
+
+	/**
 	 * Render the manual reservation creation workstation.
 	 *
 	 * @param array<int, object> $all_rooms Available room records.
 	 */
 	public function render_add_booking_workstation( array $all_rooms ): void {
 		$currency   = ( class_exists( Pricing::class ) ) ? Pricing::get_currency_code() : 'USD';
-		$today_dt   = HotelTime::now();
-		$today_date = $today_dt->format( 'Y-m-d' );
-		$tom_date   = $today_dt->modify( '+1 day' )->format( 'Y-m-d' );
 		$crm_active           = class_exists( GuestManager::class ) && GuestManager::is_enabled();
 		$crm_guests           = $crm_active ? GuestManager::get_recent_active_guests( 100 ) : array();
 		$can_use_tax_engine   = false;
@@ -64,9 +96,9 @@ class BookingWorkstationView {
 								</span>
 							</h2>
 							<div class="mhbo-hero-subtitle">
-								<span id="mhbo_add_hero_dates_text"><span class="dashicons dashicons-calendar-alt" aria-hidden="true"></span> <?php echo esc_html( date_i18n( get_option( 'date_format' ), strtotime( $today_date ) ) ); ?> → <?php echo esc_html( date_i18n( get_option( 'date_format' ), strtotime( $tom_date ) ) ); ?></span>
+								<span id="mhbo_add_hero_dates_text"><span class="dashicons dashicons-calendar-alt" aria-hidden="true"></span> <?php esc_html_e( 'Select stay dates', 'modern-hotel-booking' ); ?></span>
 								<span aria-hidden="true">&bull;</span>
-								<span id="mhbo_add_nights_pill" class="mhbo-ws-nights-pill">1 Night</span>
+								<span id="mhbo_add_nights_pill" class="mhbo-ws-nights-pill"><?php esc_html_e( '0 Nights', 'modern-hotel-booking' ); ?></span>
 								<span aria-hidden="true">&bull;</span>
 								<span id="mhbo_add_occupancy_pill">2 Guests</span>
 							</div>
@@ -77,6 +109,7 @@ class BookingWorkstationView {
 				<form method="post" id="mhbo_add_booking_form">
 					<?php wp_nonce_field( 'mhbo_add_manual_booking' ); ?>
 					<input type="hidden" name="guest_id" id="mhbo_add_guest_id" value="0">
+					<input type="hidden" name="total_price_manual_override" id="mhbo_add_total_price_manual_override" value="0">
 
 					<div class="mhbo-workstation-grid">
 						<!-- LEFT MAIN COLUMN (1.75fr) -->
@@ -93,7 +126,7 @@ class BookingWorkstationView {
 									<?php endif; ?>
 								</div>
 								<div class="mhbo-card-body-padded">
-									<?php if ( $crm_active && ! empty( $crm_guests ) ) : ?>
+									<?php if ( $crm_active && $crm_guests !== array() ) : ?>
 										<!-- CRM Quick Select for Returning Guests -->
 										<div class="mhbo-ws-crm-lookup-box">
 											<label for="mhbo_crm_guest_select" class="mhbo-ws-crm-label">
@@ -157,11 +190,31 @@ class BookingWorkstationView {
 								<div class="mhbo-card-header-bar">
 									<h3><span class="mhbo-ws-step-badge" aria-hidden="true">2</span> <span class="dashicons dashicons-calendar-alt" style="color:#047857;" aria-hidden="true"></span> <?php esc_html_e( 'Room Unit Assignment & Stay Dates', 'modern-hotel-booking' ); ?></h3>
 									<span class="mhbo-ws-nights-indicator" id="mhbo_add_calendar_nights_indicator">
-										<?php esc_html_e( '1 Night Stay', 'modern-hotel-booking' ); ?>
+										<?php esc_html_e( 'Select stay dates', 'modern-hotel-booking' ); ?>
 									</span>
 								</div>
 								<div class="mhbo-card-body-padded">
 									<div id="mhbo_add_room_avail_banner" style="display:none; margin-bottom:14px; padding:10px 14px; border-radius:6px; font-weight:600; font-size:13px;" role="status" aria-live="polite"></div>
+
+									<?php if ( array() === $all_rooms ) : ?>
+										<?php
+										$setup_empty   = SetupAssistant::get_status();
+										$needs_type    = ( 0 === $setup_empty['type_count'] );
+										$empty_cta_url = $needs_type
+											? admin_url( 'admin.php?page=mhbo-room-types' )
+											: admin_url( 'admin.php?page=mhbo-rooms' );
+										$empty_cta_lbl = $needs_type
+											? __( 'Step 1: Create Your First Room Type →', 'modern-hotel-booking' )
+											: __( 'Step 2: Add Physical Rooms →', 'modern-hotel-booking' );
+										?>
+										<div class="notice notice-warning inline" style="margin:0 0 14px 0; padding:12px 14px;">
+											<p style="margin:0 0 8px 0;">
+												<strong><?php esc_html_e( 'No physical rooms are available yet.', 'modern-hotel-booking' ); ?></strong>
+												<?php esc_html_e( 'Create at least one room type and physical room before creating a manual reservation.', 'modern-hotel-booking' ); ?>
+											</p>
+											<a href="<?php echo esc_url( $empty_cta_url ); ?>" class="button button-primary button-small"><?php echo esc_html( $empty_cta_lbl ); ?></a>
+										</div>
+									<?php endif; ?>
 
 									<table class="form-table" style="margin: 0;">
 										<tr>
@@ -170,7 +223,7 @@ class BookingWorkstationView {
 												<select name="room_id" id="mhbo_add_room_id" required class="mhbo-ws-input-lg">
 													<option value=""><?php echo esc_html( I18n::get_label( 'label_select_room' ) ); ?></option>
 													<?php foreach ( $all_rooms as $rm ) : ?>
-														<option value="<?php echo esc_attr( $rm->id ); ?>" data-price="<?php echo esc_attr( $rm->base_price ); ?>" data-room-name="<?php echo esc_attr( $rm->room_number . ' (' . I18n::decode( $rm->type_name ) . ')' ); ?>">
+														<option value="<?php echo esc_attr( $rm->id ); ?>" data-price="<?php echo esc_attr( $rm->base_price ); ?>" data-room-name="<?php echo esc_attr( $rm->room_number . ' (' . I18n::decode( $rm->type_name ) . ')' ); ?>" data-max-adults="<?php echo esc_attr( (string) ( $rm->max_adults ?? 2 ) ); ?>" data-max-children="<?php echo esc_attr( (string) ( $rm->max_children ?? 0 ) ); ?>" data-child-rate="<?php echo esc_attr( (string) ( $rm->child_rate ?? '0' ) ); ?>" data-child-free-limit="<?php echo esc_attr( (string) ( $rm->child_age_free_limit ?? 0 ) ); ?>">
 															<?php echo esc_html( $rm->room_number . ' (' . I18n::decode( $rm->type_name ) . ') - ' . I18n::format_currency( $rm->base_price ) . ' / night' ); ?>
 														</option>
 													<?php endforeach; ?>
@@ -181,12 +234,12 @@ class BookingWorkstationView {
 											<th scope="row"><label for="mhbo_add_date_range_picker"><?php esc_html_e( 'Stay Dates (Interactive Calendar)', 'modern-hotel-booking' ); ?> <span style="color:#dc2626;">*</span></label></th>
 											<td>
 												<div class="mhbo-ws-date-range-wrap">
-													<input type="text" id="mhbo_add_date_range_picker" class="regular-text mhbo-ws-date-range-input" placeholder="<?php esc_attr_e( 'e.g. 2026-10-08 to 2026-10-12, 08/10/2026 - 12/10/2026, or click calendar', 'modern-hotel-booking' ); ?>">
+													<input type="text" id="mhbo_add_date_range_picker" class="regular-text mhbo-ws-date-range-input" placeholder="<?php esc_attr_e( 'Click check-in & check-out dates on the calendar, or type e.g. 2026-10-08 to 2026-10-12', 'modern-hotel-booking' ); ?>">
 													<span class="dashicons dashicons-calendar-alt mhbo-ws-date-range-icon" aria-hidden="true"></span>
-													<button type="button" id="mhbo_add_clear_dates_btn" class="mhbo-ws-clear-dates-btn" aria-label="<?php esc_attr_e( 'Clear stay dates', 'modern-hotel-booking' ); ?>" title="<?php esc_attr_e( 'Clear stay dates', 'modern-hotel-booking' ); ?>"><span aria-hidden="true">&times;</span></button>
+													<button type="button" id="mhbo_add_clear_dates_btn" class="mhbo-ws-clear-dates-btn" style="display:none;" aria-label="<?php esc_attr_e( 'Clear stay dates', 'modern-hotel-booking' ); ?>" title="<?php esc_attr_e( 'Clear stay dates', 'modern-hotel-booking' ); ?>"><span aria-hidden="true">&times;</span></button>
 												</div>
-												<input type="hidden" name="check_in" id="mhbo_add_check_in" value="<?php echo esc_attr( $today_date ); ?>" required>
-												<input type="hidden" name="check_out" id="mhbo_add_check_out" value="<?php echo esc_attr( $tom_date ); ?>" required>
+												<input type="hidden" name="check_in" id="mhbo_add_check_in" value="">
+												<input type="hidden" name="check_out" id="mhbo_add_check_out" value="">
 												<p class="description" style="margin-top:4px;">
 													<?php esc_html_e( 'Select stay dates on the calendar. Daily pricing, room availability status, and stay policies update in real time.', 'modern-hotel-booking' ); ?>
 												</p>
@@ -241,7 +294,7 @@ class BookingWorkstationView {
 											?>
 											<?php foreach ( $custom_fields_defn as $defn ) : ?>
 												<?php
-												$label    = (string) ( I18n::decode( I18n::encode( $defn['label'] ) ) ?? '' );
+												$label    = I18n::decode( I18n::encode( $defn['label'] ) ) ?? '';
 												$cf_id    = 'mhbo_add_custom_' . sanitize_html_class( (string) $defn['id'] );
 												?>
 												<tr>
@@ -274,7 +327,13 @@ class BookingWorkstationView {
 									<table class="form-table" style="margin: 0;">
 
 <tr>
-											<th scope="row"><label for="mhbo_add_discount_amount"><?php echo esc_html( I18n::get_label( 'label_discount_amount' ) ); ?></label></th>
+											<th scope="row"><label for="mhbo_add_discount_amount">
+												<?php
+												$lbl_discount_amt = __( 'Discount Amount', 'modern-hotel-booking' );
+												
+												echo esc_html( $lbl_discount_amt );
+												?>
+											</label></th>
 											<td>
 												<div class="mhbo-ws-inline-pair">
 													<input type="number" step="any" name="discount_amount" id="mhbo_add_discount_amount" value="0.00" class="small-text mhbo-ws-input-sm"<?php echo ! $can_override_pricing ? ' readonly' : ''; ?>>
@@ -452,11 +511,9 @@ class BookingWorkstationView {
 													$show_commercial_gateways = false;
 													
 													if ( $show_commercial_gateways ) :
-														?>
-														<option value="stripe"><?php echo esc_html( I18n::get_label( 'gateway_stripe' ) ); ?></option>
-														<option value="paypal"><?php echo esc_html( I18n::get_label( 'gateway_paypal' ) ); ?></option>
-														<option value="braintree"><?php echo esc_html( I18n::get_label( 'label_braintree' ) ); ?></option>
-													<?php endif; ?>
+														
+													endif;
+													?>
 												</select>
 											</td>
 										</tr>
@@ -484,6 +541,25 @@ class BookingWorkstationView {
 													<option value="pending"><?php echo esc_html( I18n::get_label( 'status_pending' ) ); ?></option>
 													<option value="confirmed" selected><?php echo esc_html( I18n::get_label( 'status_confirmed' ) ); ?></option>
 												</select>
+											</td>
+										</tr>
+										<tr>
+											<th scope="row"><?php esc_html_e( 'Guest Email Notifications', 'modern-hotel-booking' ); ?></th>
+											<td>
+												<?php
+												$default_send_confirmed = 1 === (int) get_option( 'mhbo_email_send_on_confirmed', 1 );
+												$default_send_payment   = $can_process_payments && 1 === (int) get_option( 'mhbo_email_send_on_payment_collected', 1 );
+												?>
+												<label class="mhbo-ws-checkbox-row" style="display:flex; align-items:flex-start; gap:8px; margin-bottom:6px;">
+													<input type="hidden" name="send_confirmed_email" value="0">
+													<input type="checkbox" name="send_confirmed_email" id="mhbo_add_send_confirmed_email" value="1" <?php checked( $default_send_confirmed ); ?>>
+													<span><?php esc_html_e( 'Send Booking Confirmation / Status email to guest', 'modern-hotel-booking' ); ?></span>
+												</label>
+												<label class="mhbo-ws-checkbox-row" style="display:flex; align-items:flex-start; gap:8px;">
+													<input type="hidden" name="send_payment_email" value="0">
+													<input type="checkbox" name="send_payment_email" id="mhbo_add_send_payment_email" value="1" <?php checked( $default_send_payment ); ?> <?php disabled( ! $can_process_payments ); ?>>
+													<span><?php esc_html_e( 'Send Payment Receipt email to guest (when payment collected)', 'modern-hotel-booking' ); ?></span>
+												</label>
 											</td>
 										</tr>
 										<tr>
@@ -564,8 +640,8 @@ $can_override_tax     = $can_use_tax_engine && Capabilities::can_override_bookin
 		$group_amts       = ( class_exists( Pricing::class ) && ! empty( $edit_data->multi_room_parent ) ) ? Pricing::get_group_payment_amounts( $edit_data ) : null;
 		$is_group_booking = ( null !== $group_amts && $group_amts['rooms_count'] >= 2 );
 		$room_data        = ( class_exists( Pricing::class ) && ! empty( $edit_data->room_id ) ) ? Pricing::get_room_pricing_data( (int) $edit_data->room_id ) : null;
-		$room_title       = (string) ( ( $folio['room_name'] ?? '' ) ?: ( ( $room_data && $room_data->name ) ? I18n::decode( $room_data->name ) : '' ) ?: __( 'Assigned Unit', 'modern-hotel-booking' ) );
-		$room_num         = $folio['room_number'] ?? ( $room_data ? $room_data->room_number : '' );
+		$room_title       = (string) ( ( $folio['room_name'] ?? '' ) ?: ( ( $room_data instanceof \stdClass && $room_data->name ) ? I18n::decode( $room_data->name ) : '' ) ?: __( 'Assigned Unit', 'modern-hotel-booking' ) );
+		$room_num         = $folio['room_number'] ?? ( $room_data instanceof \stdClass ? $room_data->room_number : '' );
 
 		$crm_guest_id = 0;
 		$crm_guest    = null;
@@ -738,7 +814,7 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 								<span><span class="dashicons dashicons-calendar-alt" aria-hidden="true"></span> <?php echo esc_html( $folio['check_in_formatted'] ?? $edit_data->check_in ); ?> → <?php echo esc_html( $folio['check_out_formatted'] ?? $edit_data->check_out ); ?> (<span id="mhbo_edit_hero_nights_pill"><?php echo (int) ( $folio['nights'] ?? 1 ); ?></span> <?php esc_html_e( 'nights', 'modern-hotel-booking' ); ?>)</span>
 								<span aria-hidden="true">&bull;</span>
 								<span><span class="dashicons dashicons-building" aria-hidden="true"></span> <?php echo esc_html( $room_title ); ?><?php echo ! empty( $room_num ) ? ' (Room ' . esc_html( $room_num ) . ')' : ''; ?></span>
-								<?php if ( $crm_guest && ! empty( $crm_guest->vip_status ) && 'none' !== $crm_guest->vip_status ) : ?>
+								<?php if ( $crm_guest instanceof \stdClass && ! empty( $crm_guest->vip_status ) && 'none' !== $crm_guest->vip_status ) : ?>
 									<span aria-hidden="true">&bull;</span>
 									<span class="mhbo-ws-vip-pill">⭐ <?php echo esc_html( str_replace( '_', ' ', $crm_guest->vip_status ) ); ?></span>
 								<?php endif; ?>
@@ -765,6 +841,7 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 							<?php wp_nonce_field( 'mhbo_update_booking' ); ?>
 					<input type="hidden" name="booking_id" value="<?php echo esc_attr( $edit_data->id ); ?>">
 					<input type="hidden" name="total_price_snapshot" value="<?php echo esc_attr( Money::fromDecimal( (string) ( $edit_data->total_price ?? 0 ) )->toDecimal() ); ?>">
+					<input type="hidden" name="total_price_manual_override" id="mhbo_edit_total_price_manual_override" value="0">
 					<input type="hidden" name="record_payment_booking_id" value="<?php echo esc_attr( $edit_data->id ); ?>">
 					<input type="hidden" name="mhbo_record_pay_nonce" value="<?php echo esc_attr( wp_create_nonce( 'mhbo_record_payment_' . $edit_data->id ) ); ?>">
 							<?php if ( class_exists( GuestManager::class ) && GuestManager::is_enabled() ) : ?>
@@ -828,14 +905,14 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 							<div class="mhbo-workstation-card">
 								<div class="mhbo-card-header-bar">
 									<h3><span class="dashicons dashicons-admin-users" style="color:#0369a1;" aria-hidden="true"></span> <?php esc_html_e( 'Guest & Reservation Details', 'modern-hotel-booking' ); ?></h3>
-									<?php if ( $crm_guest && ! empty( $crm_guest->id ) ) : ?>
+									<?php if ( $crm_guest instanceof \stdClass && ! empty( $crm_guest->id ) ) : ?>
 										<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-guests&guest_id=' . (int) $crm_guest->id ) ); ?>" target="_blank" rel="noopener noreferrer" class="button button-small">
 											<?php esc_html_e( 'View CRM Profile ↗', 'modern-hotel-booking' ); ?>
 										</a>
 									<?php endif; ?>
 								</div>
 								<div class="mhbo-card-body-padded">
-									<?php if ( $crm_guest && ! empty( $crm_guest->caution_flag ) ) : ?>
+									<?php if ( $crm_guest instanceof \stdClass && ! empty( $crm_guest->caution_flag ) ) : ?>
 										<div class="mhbo-ws-caution-alert" style="margin-top:0; margin-bottom:16px;" role="alert">
 											<span class="dashicons dashicons-warning" aria-hidden="true"></span>
 											<span><?php esc_html_e( 'Caution: Problematic guest flagged by staff in CRM.', 'modern-hotel-booking' ); ?></span>
@@ -858,7 +935,11 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 										<tr>
 											<th scope="row"><label for="mhbo_edit_guests"><?php echo esc_html( I18n::get_label( 'label_guests' ) ); ?></label></th>
 											<td>
-												<input type="number" name="guests" id="mhbo_edit_guests" value="<?php echo esc_attr( $edit_data->guests ?? 1 ); ?>" min="1" max="20" class="small-text">
+												<?php
+												$edit_guests_val = max( 1, (int) ( $edit_data->guests ?? 1 ) );
+												$edit_max_adults = ( $room_data instanceof \stdClass && isset( $room_data->max_adults ) ) ? max( $edit_guests_val, (int) $room_data->max_adults ) : 20;
+												?>
+												<input type="number" name="guests" id="mhbo_edit_guests" value="<?php echo esc_attr( (string) $edit_guests_val ); ?>" min="1" max="<?php echo esc_attr( (string) $edit_max_adults ); ?>" class="small-text">
 												<span class="description"><?php esc_html_e( 'Adults (18+)', 'modern-hotel-booking' ); ?></span>
 											</td>
 										</tr>
@@ -868,7 +949,7 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 											<td>
 												<select name="room_id" id="mhbo_edit_room_id" style="width:100%; max-width:420px;">
 													<?php foreach ( $all_rooms as $rm ) : ?>
-														<option value="<?php echo esc_attr( $rm->id ); ?>" data-price="<?php echo esc_attr( $rm->base_price ); ?>" data-room-name="<?php echo esc_attr( $rm->room_number . ' (' . I18n::decode( $rm->type_name ) . ')' ); ?>" <?php selected( (int) $edit_data->room_id, (int) $rm->id ); ?>>
+														<option value="<?php echo esc_attr( $rm->id ); ?>" data-price="<?php echo esc_attr( $rm->base_price ); ?>" data-room-name="<?php echo esc_attr( $rm->room_number . ' (' . I18n::decode( $rm->type_name ) . ')' ); ?>" data-max-adults="<?php echo esc_attr( (string) ( $rm->max_adults ?? 2 ) ); ?>" data-max-children="<?php echo esc_attr( (string) ( $rm->max_children ?? 0 ) ); ?>" data-child-rate="<?php echo esc_attr( (string) ( $rm->child_rate ?? '0' ) ); ?>" data-child-free-limit="<?php echo esc_attr( (string) ( $rm->child_age_free_limit ?? 0 ) ); ?>" <?php selected( (int) $edit_data->room_id, (int) $rm->id ); ?>>
 															<?php echo esc_html( $rm->room_number . ' (' . I18n::decode( $rm->type_name ) . ')' ); ?>
 														</option>
 													<?php endforeach; ?>
@@ -892,7 +973,7 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 													?>
 													<?php foreach ( $custom_fields_defn as $defn ) : ?>
 														<?php
-														$label   = (string) ( I18n::decode( I18n::encode( $defn['label'] ) ) ?? '' );
+														$label   = I18n::decode( I18n::encode( $defn['label'] ) ) ?? '';
 														$def_val = $saved_custom[ $defn['id'] ] ?? '';
 														$cf_id   = 'mhbo_edit_custom_' . sanitize_html_class( (string) $defn['id'] );
 														?>
@@ -929,7 +1010,13 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 
 <!-- Manual Concession / Discount -->
 										<tr>
-											<th scope="row"><label for="mhbo_edit_discount_amount"><?php echo esc_html( I18n::get_label( 'label_discount_amount' ) ); ?></label></th>
+											<th scope="row"><label for="mhbo_edit_discount_amount">
+												<?php
+												$lbl_edit_disc_amt = __( 'Discount Amount', 'modern-hotel-booking' );
+												
+												echo esc_html( $lbl_edit_disc_amt );
+												?>
+											</label></th>
 											<td>
 												<div class="mhbo-ws-inline-pair">
 													<input type="number" step="any" name="discount_amount" id="mhbo_edit_discount_amount" value="<?php echo esc_attr( Money::fromDecimal( (string) ( $edit_data->discount_amount ?? 0 ) )->toDecimal() ); ?>" class="small-text mhbo-ws-input-sm"<?php echo ! $can_override_pricing ? ' readonly' : ''; ?>>
@@ -1375,17 +1462,9 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 															$show_commercial_gateways = false;
 															
 															if ( $show_commercial_gateways ) :
-																?>
-														<option value="stripe" <?php selected( $curr_pay_method, 'stripe' ); ?>>
-																<?php echo esc_html( I18n::get_label( 'gateway_stripe' ) ); ?>
-														</option>
-														<option value="paypal" <?php selected( $curr_pay_method, 'paypal' ); ?>>
-																<?php echo esc_html( I18n::get_label( 'gateway_paypal' ) ); ?>
-														</option>
-														<option value="braintree" <?php selected( $curr_pay_method, 'braintree' ); ?>>
-																<?php echo esc_html( I18n::get_label( 'label_braintree' ) ); ?>
-														</option>
-															<?php endif; ?>
+																
+															endif;
+															?>
 												</select>
 											</td>
 										</tr>
@@ -1457,6 +1536,25 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 											</td>
 										</tr>
 										<tr>
+											<th scope="row"><?php esc_html_e( 'Guest Email Notifications', 'modern-hotel-booking' ); ?></th>
+											<td>
+												<?php
+												$edit_default_send_confirmed = 1 === (int) get_option( 'mhbo_email_send_on_confirmed', 1 );
+												$edit_default_send_payment   = $can_process_payments && 1 === (int) get_option( 'mhbo_email_send_on_payment_collected', 1 );
+												?>
+												<label class="mhbo-ws-checkbox-row" style="display:flex; align-items:flex-start; gap:8px; margin-bottom:6px;">
+													<input type="hidden" name="send_confirmed_email" value="0">
+													<input type="checkbox" name="send_confirmed_email" id="mhbo_edit_send_confirmed_email" value="1" <?php checked( $edit_default_send_confirmed ); ?>>
+													<span><?php esc_html_e( 'Send Booking Confirmation email if confirmed', 'modern-hotel-booking' ); ?></span>
+												</label>
+												<label class="mhbo-ws-checkbox-row" style="display:flex; align-items:flex-start; gap:8px;">
+													<input type="hidden" name="send_payment_email" value="0">
+													<input type="checkbox" name="send_payment_email" id="mhbo_edit_send_payment_email" value="1" <?php checked( $edit_default_send_payment ); ?> <?php disabled( ! $can_process_payments ); ?>>
+													<span><?php esc_html_e( 'Send Payment Receipt email if new payment collected', 'modern-hotel-booking' ); ?></span>
+												</label>
+											</td>
+										</tr>
+										<tr>
 											<th scope="row"><label for="mhbo_edit_booking_language"><?php echo esc_html( I18n::get_label( 'label_booking_lang' ) ); ?></label></th>
 											<td>
 												<select name="booking_language" id="mhbo_edit_booking_language" style="width:100%;">
@@ -1512,7 +1610,7 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 						<div class="mhbo-ws-dock-summary">
 							<span><?php esc_html_e( 'Total:', 'modern-hotel-booking' ); ?> <strong class="mhbo-ws-dock-total"><?php echo esc_html( (string) ( $folio['total_charges_formatted'] ?? '' ) ); ?></strong></span>
 							<span class="mhbo-ws-dock-sep" aria-hidden="true">&bull;</span>
-							<span><?php esc_html_e( 'Balance:', 'modern-hotel-booking' ); ?> <strong class="mhbo-ws-dock-balance"><?php echo esc_html( ! empty( $folio['is_overpaid'] ) ? '−' . (string) ( $folio['credit_balance_formatted'] ?? '' ) : (string) ( $folio['balance_remaining_formatted'] ?? '' ) ); ?></strong></span>
+							<span><?php esc_html_e( 'Balance:', 'modern-hotel-booking' ); ?> <strong class="mhbo-ws-dock-balance"><?php echo esc_html( ! empty( $folio['is_overpaid'] ) ? '−' . ( $folio['credit_balance_formatted'] ?? '' ) : (string) ( $folio['balance_remaining_formatted'] ?? '' ) ); ?></strong></span>
 						</div>
 						<div class="mhbo-ws-dock-actions">
 							<button type="submit" name="submit_booking_update" class="button button-primary">
@@ -1585,28 +1683,28 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 				<div class="mhbo-ops-card">
 					<div class="mhbo-ops-icon" style="background:#dcfce7; color:#166534;">🟢</div>
 					<div class="mhbo-ops-info">
-						<span class="mhbo-ops-value"><?php echo (int) $today_checkins; ?></span>
+						<span class="mhbo-ops-value"><?php echo esc_html( (string) $today_checkins ); ?></span>
 						<span class="mhbo-ops-label"><?php esc_html_e( "Today's Check-ins", 'modern-hotel-booking' ); ?></span>
 					</div>
 				</div>
 				<div class="mhbo-ops-card">
 					<div class="mhbo-ops-icon" style="background:#fee2e2; color:#991b1b;">🔴</div>
 					<div class="mhbo-ops-info">
-						<span class="mhbo-ops-value"><?php echo (int) $today_checkouts; ?></span>
+						<span class="mhbo-ops-value"><?php echo esc_html( (string) $today_checkouts ); ?></span>
 						<span class="mhbo-ops-label"><?php esc_html_e( "Today's Check-outs", 'modern-hotel-booking' ); ?></span>
 					</div>
 				</div>
 				<div class="mhbo-ops-card">
 					<div class="mhbo-ops-icon" style="background:#fef3c7; color:#92400e;">🏨</div>
 					<div class="mhbo-ops-info">
-						<span class="mhbo-ops-value"><?php echo (int) $in_house_rooms; ?> / <?php echo (int) $distinct_room_count; ?></span>
+						<span class="mhbo-ops-value"><?php echo esc_html( (string) $in_house_rooms ); ?> / <?php echo esc_html( (string) $distinct_room_count ); ?></span>
 						<span class="mhbo-ops-label"><?php esc_html_e( 'In-House Tonight', 'modern-hotel-booking' ); ?></span>
 					</div>
 				</div>
 				<div class="mhbo-ops-card">
 					<div class="mhbo-ops-icon" style="background:#e0e7ff; color:#3730a3;">📊</div>
 					<div class="mhbo-ops-info">
-						<span class="mhbo-ops-value"><?php echo (int) $occupancy_pct; ?>%</span>
+						<span class="mhbo-ops-value"><?php echo esc_html( (string) $occupancy_pct ); ?>%</span>
 						<span class="mhbo-ops-label"><?php esc_html_e( "Tonight's Occupancy", 'modern-hotel-booking' ); ?></span>
 					</div>
 				</div>
@@ -1624,9 +1722,7 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 							$type_grouped_rooms = array();
 							foreach ( $distinct_rooms as $rnum => $tname ) {
 								$tname_clean = ( ! empty( $tname ) && '1' !== (string) $tname ) ? $tname : __( 'General Rooms', 'modern-hotel-booking' );
-								if ( ! isset( $type_grouped_rooms[ $tname_clean ] ) ) {
-									$type_grouped_rooms[ $tname_clean ] = array();
-								}
+								$type_grouped_rooms[ $tname_clean ] ??= array();
 								$type_grouped_rooms[ $tname_clean ][] = $rnum;
 							}
 
@@ -1686,10 +1782,9 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 				$calendar_config = array(
 					'events'          => $events,
 					'fullDays'        => $full_days,
-					'preventTurnover' => ( class_exists( '\MHBO\Core\Tier' ) && \MHBO\Core\Tier::has_feature( 'prevent_same_day_turnover' ) ) && (int) get_option( 'mhbo_prevent_same_day_turnover', 0 ) === 1,
+					'preventTurnover' => ( class_exists( \MHBO\Core\Tier::class ) && \MHBO\Core\Tier::has_feature( 'prevent_same_day_turnover' ) ) && (int) get_option( 'mhbo_prevent_same_day_turnover', 0 ) === 1,
 				);
 				wp_add_inline_script( 'mhbo-admin-bookings', 'window.mhboCalendarConfig = ' . wp_json_encode( $calendar_config ) . ';', 'before' );
-				wp_add_inline_script( 'mhbo-admin-bookings', 'document.addEventListener("DOMContentLoaded", function() { document.querySelectorAll(".mhbo-schedule-balance-link").forEach(function(btn) { btn.addEventListener("click", function() { var id = this.getAttribute("data-id"); var nonce = this.getAttribute("data-nonce"); var ruleEl = document.getElementById("mhbo-schedule-rule-" + id); var rule = ruleEl ? ruleEl.value : ""; if (!rule) { if (ruleEl) { ruleEl.style.borderColor = "#dc2626"; ruleEl.focus(); ruleEl.addEventListener("change", function() { ruleEl.style.borderColor = ""; }, { once: true }); } return; } window.location.href = "' . esc_url( admin_url( 'admin.php?page=mhbo-bookings' ) ) . '&action=schedule_balance_link&id=" + id + "&rule=" + rule + "&_wpnonce=" + nonce; }); }); });', 'after' );
 				?>
 			<div class="mhbo-table-container mhbo-card mhbo-card--flush">
 				<form method="post" id="mhbo-bookings-bulk-form">
@@ -1964,10 +2059,10 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 											<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
 												<?php if ( $can_view_guests && class_exists( GuestManager::class ) && GuestManager::is_enabled() && ! empty( $bk->guest_id ) ) : ?>
 													<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-guests&guest_id=' . (int) $bk->guest_id ) ); ?>" target="_blank" rel="noopener noreferrer" class="mhbo-primary-text" style="font-weight:700; color:#2563eb; text-decoration:none;" title="<?php esc_attr_e( 'Open Guest CRM Profile in new tab', 'modern-hotel-booking' ); ?>">
-														<?php echo esc_html( (string) ( I18n::decode( $bk->customer_name ) ?? '' ) ); ?> ↗
+														<?php echo esc_html( I18n::decode( $bk->customer_name ) ?? '' ); ?> ↗
 													</a>
 												<?php else : ?>
-													<strong class="mhbo-primary-text"><?php echo esc_html( (string) ( I18n::decode( $bk->customer_name ) ?? '' ) ); ?></strong>
+													<strong class="mhbo-primary-text"><?php echo esc_html( I18n::decode( $bk->customer_name ) ?? '' ); ?></strong>
 												<?php endif; ?>
 
 												<?php if ( class_exists( GuestManager::class ) && GuestManager::is_enabled() ) : ?>
@@ -1992,7 +2087,7 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 									<td class="mhbo-col-room mhbo-meta-grid-item" data-colname="<?php esc_attr_e( 'Room', 'modern-hotel-booking' ); ?>">
 										<div class="mhbo-room-info">
 											<span class="mhbo-room-number"><?php echo esc_html( $bk->room_number ); ?></span>
-											<small><?php echo esc_html( (string) ( I18n::decode( $bk->room_type ) ?? '' ) ); ?></small>
+											<small><?php echo esc_html( I18n::decode( $bk->room_type ) ?? '' ); ?></small>
 											
 										</div>
 									</td>
@@ -2013,10 +2108,14 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 													echo '<span class="mhbo-balance-pill paid">' . esc_html( I18n::get_label( 'label_paid_full_short' ) ) . '</span>';
 												} elseif ( ( $amts['deposit_received'] || $amts['received']->isPositive() ) && $amts['remaining']->isPositive() ) {
 													/* translators: %s: balance pending amount */
-													echo '<span class="mhbo-balance-pill pending">' . esc_html( sprintf( I18n::get_label( 'label_bal_sprintf' ), I18n::format_currency( $amts['remaining']->toDecimal() ) ) ) . '</span>';
+													$bal_tpl = __( 'Bal: %s', 'modern-hotel-booking' );
+													
+													echo '<span class="mhbo-balance-pill pending">' . esc_html( sprintf( $bal_tpl, I18n::format_currency( $amts['remaining']->toDecimal() ) ) ) . '</span>';
 												} else {
 													/* translators: %s: pending total amount */
-													echo '<span class="mhbo-balance-pill pending">' . esc_html( sprintf( I18n::get_label( 'label_pending_sprintf' ), I18n::format_currency( $amts['total']->toDecimal() ) ) ) . '</span>';
+													$pend_tpl = __( 'Pending: %s', 'modern-hotel-booking' );
+													
+													echo '<span class="mhbo-balance-pill pending">' . esc_html( sprintf( $pend_tpl, I18n::format_currency( $amts['total']->toDecimal() ) ) ) . '</span>';
 												}
 											} elseif ( $bk->payment_received ?? 0 ) {
 													echo '<span class="mhbo-balance-pill paid">' . esc_html( I18n::get_label( 'label_paid_full_short' ) ) . '</span>';
@@ -2026,7 +2125,9 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 												$dep_m         = Money::fromDecimal( (string) ( $bk->deposit_amount ?? 0 ), $cur_bk );
 												$outstanding_m = $tot_m->subtract( $dep_m );
 												/* translators: %s: pending balance amount */
-												echo '<span class="mhbo-balance-pill pending">' . esc_html( sprintf( I18n::get_label( 'label_bal_sprintf' ), I18n::format_currency( $outstanding_m ) ) ) . '</span>';
+												$bal_tpl_fb = __( 'Bal: %s', 'modern-hotel-booking' );
+												
+												echo '<span class="mhbo-balance-pill pending">' . esc_html( sprintf( $bal_tpl_fb, I18n::format_currency( $outstanding_m ) ) ) . '</span>';
 											}
 											if ( $bk_is_group ) {
 												if ( ! empty( $bk_group['is_paid'] ) ) {
@@ -2045,7 +2146,11 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 											}
 											?>
 										</div>
-										
+										<?php
+										if ( self::is_booking_row_overdue( $bk, $amts, MHBO_IS_PRO ) ) {
+											echo '<span class="mhbo-balance-badge overdue" style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;color:#dc2626;background:#fee2e2;">' . esc_html__( 'Overdue', 'modern-hotel-booking' ) . '</span>';
+										}
+										?>
 									</td>
 									<td class="mhbo-col-status mhbo-meta-grid-item" data-colname="<?php esc_attr_e( 'Status', 'modern-hotel-booking' ); ?>">
 										<span class="mhbo-status-badge <?php echo esc_attr( $sc ); ?>">
@@ -2069,7 +2174,9 @@ $early_fee_raw = ( is_array( $saved_custom ) && array_key_exists( '_early_checki
 											} elseif ( $amts ? $amts['is_paid'] : in_array( $p_status, array( 'paid', 'completed', 'paid_full' ), true ) ) {
 												echo '<span class="mhbo-balance-pill paid">' . esc_html( I18n::get_label( 'status_completed' ) ) . '</span>';
 											} elseif ( 'deposit_paid' === $eff_pay_status || ( $amts && $amts['deposit_received'] ) ) {
-												echo '<span class="mhbo-balance-pill deposit-paid" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;">' . esc_html( I18n::get_label( 'label_deposit_paid' ) ) . '</span>';
+												$dep_paid_lbl = __( 'Deposit Paid', 'modern-hotel-booking' );
+												
+												echo '<span class="mhbo-balance-pill deposit-paid" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;">' . esc_html( $dep_paid_lbl ) . '</span>';
 											} elseif ( 'partially_paid' === $eff_pay_status || 'partially_paid' === $p_status || ( $amts && $amts['received']->isPositive() && $amts['remaining']->isPositive() ) ) {
 												echo '<span class="mhbo-balance-pill partially-paid" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;">' . esc_html( I18n::get_label( 'label_status_partially_paid' ) ) . '</span>';
 											} else {

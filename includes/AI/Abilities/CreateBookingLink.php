@@ -152,9 +152,9 @@ return array(
 					'public' => true,
 				),
 				'annotations'  => array(
-					'readonly'    => false,
+					'readonly'    => true,
 					'destructive' => false,
-					'idempotent'  => false,
+					'idempotent'  => true,
 				),
 			),
 		);
@@ -235,7 +235,7 @@ return array(
 			$resolved_type_id = $type_id > 0 ? $type_id : (int) $room->type_id;
 			$alt_room_id      = Pricing::find_available_room( $resolved_type_id, $check_in, $check_out, $adults + $children );
 			if ( false !== $alt_room_id && $alt_room_id > 0 ) {
-				$room_id = (int) $alt_room_id;
+				$room_id = $alt_room_id;
 			} else {
 				return array(
 					'error'            => \__( 'Room not Available', 'modern-hotel-booking' ),
@@ -270,7 +270,7 @@ $currency = Pricing::get_currency_code();
 		$base_url  = KnowledgeBase::get_booking_url();
 		$nonce     = \wp_create_nonce( 'mhbo_auto_action' );
 		if ( array() !== $child_ages ) {
-			\set_transient( 'mhbo_child_ages_' . (string) $nonce, (string) \wp_json_encode( $child_ages ), \HOUR_IN_SECONDS );
+			\set_transient( 'mhbo_child_ages_' . $nonce, (string) \wp_json_encode( $child_ages ), \HOUR_IN_SECONDS );
 		}
 		$url_args  = array(
 			'mhbo_auto_book' => 1,
@@ -300,7 +300,7 @@ $booking_url = \add_query_arg( $url_args, $base_url );
 			'booking_url'     => \esc_url_raw( $booking_url ),
 			'room_id'         => $room_id,
 			'room_number'     => (string) ( $room->room_number ?? '' ),
-			'room_name'       => I18n::decode( (string) $room->type_name ),
+			'room_name'       => I18n::translate_room_type_field_by_room_id( $room_id, 'name', (string) $room->type_name ),
 			'check_in'        => $check_in,
 			'check_out'       => $check_out,
 			'nights'          => $nights,

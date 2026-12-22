@@ -192,7 +192,7 @@ abstract class AbstractAdminRestController extends WP_REST_Controller {
 
 		return new WP_Error(
 			'rest_forbidden',
-			(string) I18n::get_label( 'label_permission_denied' ),
+			I18n::get_label('label_permission_denied'),
 			array( 'status' => 403 )
 		);
 	}
@@ -210,7 +210,7 @@ abstract class AbstractAdminRestController extends WP_REST_Controller {
 				'success' => true,
 				'data'    => $data,
 			),
-			$status
+			max( 100, min( 599, $status ) )
 		);
 	}
 

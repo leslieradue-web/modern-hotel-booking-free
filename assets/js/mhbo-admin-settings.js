@@ -487,23 +487,53 @@
 			return;
 		}
 
+		function syncSelectedThemeCard( selectedInput ) {
+			document
+				.querySelectorAll( '.mhbo-theme-card' )
+				.forEach( function ( card ) {
+					card.classList.remove( 'active' );
+				} );
+			if ( ! selectedInput ) {
+				return;
+			}
+			const parentCard = selectedInput.closest( '.mhbo-theme-card' );
+			if ( parentCard ) {
+				parentCard.classList.add( 'active' );
+			}
+			if ( customColors ) {
+				customColors.style.display =
+					selectedInput.value === 'custom' ? 'block' : 'none';
+			}
+		}
+
+		const initialChecked = document.querySelector(
+			'input[name="mhbo_active_theme"]:checked'
+		);
+		if ( initialChecked ) {
+			syncSelectedThemeCard( initialChecked );
+		}
+
 		themeInputs.forEach( function ( input ) {
 			input.addEventListener( 'change', function () {
-				document
-					.querySelectorAll( '.mhbo-theme-card' )
-					.forEach( function ( card ) {
-						card.classList.remove( 'active' );
-					} );
-				const parentCard = this.closest( '.mhbo-theme-card' );
-				if ( parentCard ) {
-					parentCard.classList.add( 'active' );
-				}
-				if ( customColors ) {
-					if ( this.value === 'custom' ) {
-						customColors.style.display = 'block';
-					} else {
-						customColors.style.display = 'none';
-					}
+				syncSelectedThemeCard( this );
+			} );
+		} );
+
+		[
+			'mhbo_custom_primary_color',
+			'mhbo_custom_secondary_color',
+			'mhbo_custom_accent_color',
+		].forEach( function ( colorId ) {
+			const colorInput = document.getElementById( colorId );
+			if ( ! colorInput ) {
+				return;
+			}
+			colorInput.addEventListener( 'input', function () {
+				const hexLabel =
+					colorInput.parentElement &&
+					colorInput.parentElement.querySelector( 'code' );
+				if ( hexLabel ) {
+					hexLabel.textContent = String( colorInput.value || '' );
 				}
 			} );
 		} );
@@ -825,13 +855,6 @@
 				resultSpan.classList.add( 'is-pending' );
 			}
 
-			const oldStatus = btn.parentElement
-				? btn.parentElement.querySelector( '.mhbo-cache-status' )
-				: null;
-			if ( oldStatus ) {
-				oldStatus.remove();
-			}
-
 			fetchApi( '/mhbo/v1/admin/system/cache/clear', 'POST' )
 				.then( function ( response ) {
 					const baseMessage =
@@ -856,12 +879,6 @@
 						resultSpan.classList.remove( 'is-pending', 'is-error' );
 						resultSpan.classList.add( 'is-success' );
 						resultSpan.textContent = '✓ ' + message;
-					} else {
-						const statusSpan = document.createElement( 'span' );
-						statusSpan.className =
-							'mhbo-cache-status mhbo-perf-result is-success';
-						statusSpan.textContent = '✓ ' + message;
-						btn.after( statusSpan );
 					}
 
 					if (
@@ -908,12 +925,6 @@
 						);
 						resultSpan.classList.add( 'is-error' );
 						resultSpan.textContent = '⚠ ' + message;
-					} else {
-						const statusSpan = document.createElement( 'span' );
-						statusSpan.className =
-							'mhbo-cache-status mhbo-perf-result is-error';
-						statusSpan.textContent = '⚠ ' + message;
-						btn.after( statusSpan );
 					}
 
 					if (
@@ -1539,6 +1550,158 @@
 		}
 	}
 
+	/**
+	 * Keep the Slide-in Drawer vs. Dedicated Booking Page comparison cards and
+	 * page-select status regions in sync with live form edits (Zero-jQuery).
+	 */
+	function initBookingFlowModeSync() {
+		const modalToggle = document.getElementById( 'mhbo_modal_enabled' );
+		const callout = document.getElementById( 'mhbo-flow-mode-callout' );
+
+		if ( modalToggle && callout ) {
+			const cards = callout.querySelectorAll(
+				'.mhbo-flow-mode-card[data-flow-mode]'
+			);
+			const syncModeCards = function () {
+				const activeMode = modalToggle.checked ? 'modal' : 'redirect';
+				cards.forEach( function ( card ) {
+					const isActive =
+						card.getAttribute( 'data-flow-mode' ) === activeMode;
+					card.classList.toggle( 'is-active', isActive );
+					card.classList.toggle( 'is-inactive', ! isActive );
+					card.setAttribute(
+						'aria-current',
+						isActive ? 'true' : 'false'
+					);
+					const pill = card.querySelector( '.mhbo-flow-mode-pill' );
+					if ( pill ) {
+						pill.hidden = ! isActive;
+					}
+				} );
+			};
+
+			modalToggle.addEventListener( 'change', syncModeCards );
+			cards.forEach( function ( card ) {
+				const activateCard = function () {
+					const wantModal =
+						'modal' === card.getAttribute( 'data-flow-mode' );
+					if ( modalToggle.checked !== wantModal ) {
+						modalToggle.checked = wantModal;
+						modalToggle.dispatchEvent(
+							new Event( 'change', { bubbles: true } )
+						);
+					}
+				};
+				card.addEventListener( 'click', activateCard );
+				card.addEventListener( 'keydown', function ( evt ) {
+					if ( 'Enter' === evt.key || ' ' === evt.key ) {
+						evt.preventDefault();
+						activateCard();
+					}
+				} );
+			} );
+			syncModeCards();
+		}
+
+		const setupI18n =
+			( window.mhboAdminSetupConfig &&
+				window.mhboAdminSetupConfig.i18n ) ||
+			{};
+		const pageFieldConfigs = [
+			{
+				selectId: 'mhbo_booking_page',
+				statusId: 'mhbo-booking-page-status',
+				emptyHint:
+					setupI18n.selectBookingHint ||
+					'No booking page linked yet. Click "Create Booking Page" above to publish one in 1 click, or pick an existing page.',
+			},
+			{
+				selectId: 'mhbo_guest_portal_page',
+				statusId: 'mhbo-portal-page-status',
+				emptyHint:
+					setupI18n.selectPortalHint ||
+					'Optional: Click "Create Portal Page" above to publish a ready-made guest portal page in 1 click.',
+			},
+			{
+				selectId: 'mhbo_balance_payment_page_id',
+				statusId: 'mhbo-balance-page-status',
+				emptyHint:
+					setupI18n.selectBalanceHint ||
+					'Optional (Pro): Click "Create Balance Page" above to publish a page for guests paying remaining deposit balances.',
+			},
+		];
+
+		pageFieldConfigs.forEach( function ( item ) {
+			const sel = document.getElementById( item.selectId );
+			const statusEl = document.getElementById( item.statusId );
+			if ( ! sel || ! statusEl ) {
+				return;
+			}
+			let savedVal = String( sel.value || '0' );
+			let savedNodes = Array.from( statusEl.childNodes ).map(
+				function ( node ) {
+					return node.cloneNode( true );
+				}
+			);
+			const row = sel.closest( '.mhbo-create-page-row' );
+			const createBtn = row
+				? row.querySelector( '.mhbo-create-page-btn' )
+				: null;
+			let savedBtnHidden = Boolean(
+				createBtn && createBtn.classList.contains( 'is-hidden' )
+			);
+
+			sel.addEventListener( 'mhbo:page-linked', function () {
+				savedVal = String( sel.dataset.mhboInitialValue || sel.value || '0' );
+				savedNodes = Array.from( statusEl.childNodes ).map(
+					function ( node ) {
+						return node.cloneNode( true );
+					}
+				);
+				savedBtnHidden = true;
+			} );
+
+			sel.addEventListener( 'change', function () {
+				const currentVal = String( sel.value || '0' );
+				if ( currentVal === savedVal ) {
+					statusEl.textContent = '';
+					savedNodes.forEach( function ( node ) {
+						statusEl.appendChild( node.cloneNode( true ) );
+					} );
+					if ( createBtn ) {
+						createBtn.classList.toggle(
+							'is-hidden',
+							savedBtnHidden
+						);
+					}
+					return;
+				}
+
+				statusEl.textContent = '';
+				const wrap = document.createElement( 'div' );
+				wrap.className = 'mhbo-page-status-inline is-info';
+				const badge = document.createElement( 'span' );
+				badge.className = 'mhbo-page-status-badge is-info';
+
+				if ( '0' === currentVal || '' === currentVal ) {
+					badge.textContent = '\u2139\ufe0f ' + item.emptyHint;
+					if ( createBtn ) {
+						createBtn.classList.remove( 'is-hidden' );
+					}
+				} else {
+					badge.textContent =
+						setupI18n.saveToVerify ||
+						'Selection changed \u2014 click Save Changes below to verify this page.';
+					if ( createBtn ) {
+						createBtn.classList.add( 'is-hidden' );
+					}
+				}
+				wrap.appendChild( badge );
+				statusEl.appendChild( wrap );
+			} );
+		} );
+	}
+
 	// Initialize on DOM ready (Vanilla JS native)
 	function initAll() {
 		initLicenseManagement();
@@ -1556,8 +1719,266 @@
 		initTaxModeToggle();
 		initConflictModeControls();
 		initPortalSelfServiceControls();
+		initBookingFlowModeSync();
+		initLabelsTabControls();
+		initInvoiceTemplateControls();
+		initConfirmButtons();
 		
 		initDirtyFormTracking();
+	}
+
+	/**
+	 * Wire Settings > Labels tab interactions without inline scripts or handlers (Zero-Inline-JS).
+	 */
+	function initLabelsTabControls() {
+		const toggleAllBtn = document.getElementById( 'mhbo_toggle_all_cats' );
+		const searchInput = document.getElementById( 'mhbo_label_search_input' );
+		const catSelect = document.getElementById( 'mhbo_label_category_select' );
+		const tierSelect = document.getElementById( 'mhbo_label_tier_select' );
+		const cards = document.querySelectorAll( '.mhbo-label-group-card' );
+
+		if ( ! toggleAllBtn && ! searchInput && ! catSelect && ! tierSelect && 0 === cards.length ) {
+			return;
+		}
+
+		function showFloatingSave() {
+			const submitBar = document.querySelector( '.mhbo-settings-submit-bar' );
+			if ( submitBar ) {
+				submitBar.classList.add( 'is-dirty' );
+			}
+			const indicator = document.getElementById( 'mhbo-settings-dirty-indicator' );
+			if ( indicator ) {
+				indicator.hidden = false;
+			}
+		}
+
+		function toggleCategory( card ) {
+			if ( ! card ) {
+				return;
+			}
+			const header = card.querySelector( '.mhbo-settings-section-header' );
+			const willExpand = card.classList.contains( 'is-collapsed' );
+			card.classList.toggle( 'is-collapsed', ! willExpand );
+			if ( header ) {
+				header.setAttribute( 'aria-expanded', willExpand ? 'true' : 'false' );
+			}
+		}
+
+		function syncCategoryOptionsByTier() {
+			if ( ! catSelect || ! tierSelect ) {
+				return;
+			}
+			const tierVal = tierSelect.value || 'all';
+			let selectedHidden = false;
+			Array.from( catSelect.options ).forEach( function ( opt ) {
+				if ( 'all' === opt.value ) {
+					opt.hidden = false;
+					opt.disabled = false;
+					return;
+				}
+				const optTier = opt.getAttribute( 'data-tier' ) || 'free';
+				const shouldHide = 'all' !== tierVal && optTier !== tierVal;
+				opt.hidden = shouldHide;
+				opt.disabled = shouldHide;
+				if ( shouldHide && opt.selected ) {
+					selectedHidden = true;
+				}
+			} );
+			if ( selectedHidden ) {
+				catSelect.value = 'all';
+			}
+		}
+
+		function filterLabels() {
+			const searchVal = searchInput ? ( searchInput.value || '' ).toLowerCase().trim() : '';
+			const catVal = catSelect ? catSelect.value : 'all';
+			const tierVal = tierSelect ? tierSelect.value : 'all';
+
+			cards.forEach( function ( card ) {
+				const cardGroup = card.getAttribute( 'data-group' ) || '';
+				const cardTier = card.getAttribute( 'data-tier' ) || 'free';
+				const header = card.querySelector( '.mhbo-settings-section-header' );
+
+				if ( catVal && 'all' !== catVal && cardGroup !== catVal ) {
+					card.style.display = 'none';
+					return;
+				}
+				if ( tierVal && 'all' !== tierVal && cardTier !== tierVal ) {
+					card.style.display = 'none';
+					return;
+				}
+
+				let visibleCount = 0;
+				card.querySelectorAll( '.mhbo-label-row' ).forEach( function ( row ) {
+					const searchData = ( row.getAttribute( 'data-search' ) || '' ).toLowerCase();
+					const rowTier = row.getAttribute( 'data-tier' ) || 'free';
+					const matchesTier = 'all' === tierVal || rowTier === tierVal;
+					const matchesSearch = ! searchVal || searchData.indexOf( searchVal ) !== -1;
+					const isVisible = matchesTier && matchesSearch;
+
+					row.style.display = isVisible ? '' : 'none';
+					if ( isVisible ) {
+						visibleCount++;
+					}
+				} );
+
+				card.style.display = visibleCount > 0 ? '' : 'none';
+
+				if ( visibleCount > 0 && ( searchVal || 'all' !== catVal ) ) {
+					card.classList.remove( 'is-collapsed' );
+					if ( header ) {
+						header.setAttribute( 'aria-expanded', 'true' );
+					}
+				}
+			} );
+		}
+
+		if ( toggleAllBtn ) {
+			toggleAllBtn.addEventListener( 'click', function () {
+				const icon = document.getElementById( 'mhbo_toggle_icon' );
+				const label = document.getElementById( 'mhbo_toggle_label' );
+				const isCurrentlyExpanded = 'true' === toggleAllBtn.getAttribute( 'aria-expanded' );
+				const nextExpanded = ! isCurrentlyExpanded;
+
+				cards.forEach( function ( card ) {
+					const header = card.querySelector( '.mhbo-settings-section-header' );
+					card.classList.toggle( 'is-collapsed', ! nextExpanded );
+					if ( header ) {
+						header.setAttribute( 'aria-expanded', nextExpanded ? 'true' : 'false' );
+					}
+				} );
+
+				toggleAllBtn.setAttribute( 'aria-expanded', nextExpanded ? 'true' : 'false' );
+				if ( icon ) {
+					icon.className = nextExpanded ? 'dashicons dashicons-arrow-up-alt2' : 'dashicons dashicons-arrow-down-alt2';
+				}
+				if ( label ) {
+					label.textContent = nextExpanded
+						? ( toggleAllBtn.getAttribute( 'data-label-collapse' ) || 'Collapse All' )
+						: ( toggleAllBtn.getAttribute( 'data-label-expand' ) || 'Expand All' );
+				}
+			} );
+		}
+
+		if ( tierSelect ) {
+			tierSelect.addEventListener( 'change', function () {
+				syncCategoryOptionsByTier();
+				filterLabels();
+			} );
+			syncCategoryOptionsByTier();
+		}
+		if ( catSelect ) {
+			catSelect.addEventListener( 'change', filterLabels );
+		}
+		if ( searchInput ) {
+			searchInput.addEventListener( 'input', filterLabels );
+		}
+
+		cards.forEach( function ( card ) {
+			const header = card.querySelector( '.mhbo-settings-section-header' );
+			if ( header ) {
+				header.addEventListener( 'click', function () {
+					toggleCategory( card );
+				} );
+				header.addEventListener( 'keydown', function ( event ) {
+					if ( 'Enter' === event.key || ' ' === event.key ) {
+						event.preventDefault();
+						toggleCategory( card );
+					}
+				} );
+			}
+		} );
+
+		document.querySelectorAll( '.mhbo-label-revert-btn' ).forEach( function ( btn ) {
+			btn.addEventListener( 'click', function () {
+				const row = btn.closest( '.mhbo-label-row' );
+				if ( ! row ) {
+					return;
+				}
+				row.querySelectorAll( 'input.mhbo-form-input' ).forEach( function ( input ) {
+					input.value = '';
+					input.dataset.modified = '1';
+				} );
+				btn.style.display = 'none';
+				const revertBadge = row.querySelector( '.mhbo-revert-badge' );
+				if ( revertBadge ) {
+					revertBadge.style.display = '';
+				}
+				const statusBadge = row.querySelector( '.mhbo-status-badge' );
+				if ( statusBadge ) {
+					statusBadge.style.display = 'none';
+				}
+				showFloatingSave();
+			} );
+		} );
+
+		document.querySelectorAll( '.mhbo-label-input' ).forEach( function ( input ) {
+			input.addEventListener( 'input', function () {
+				input.dataset.modified = '1';
+				showFloatingSave();
+			} );
+		} );
+
+		// max_input_vars protection: disable clean empty label inputs on submit.
+		const container = document.querySelector( '.mhbo-settings-card-container' );
+		const form = container ? container.closest( 'form' ) : null;
+		if ( form ) {
+			form.addEventListener( 'submit', function () {
+				form.querySelectorAll( '.mhbo-label-row input.mhbo-form-input' ).forEach( function ( input ) {
+					if ( ! input.value && ! input.dataset.modified ) {
+						input.disabled = true;
+					}
+				} );
+			} );
+		}
+	}
+
+	/**
+	 * Wire Invoice Template toggles and placeholder copy buttons (Zero-Inline-JS).
+	 */
+	function initInvoiceTemplateControls() {
+		document.querySelectorAll( 'input[data-mhbo-opacity-target]' ).forEach( function ( checkbox ) {
+			checkbox.addEventListener( 'change', function () {
+				const targetId = checkbox.getAttribute( 'data-mhbo-opacity-target' );
+				const targetEl = targetId ? document.getElementById( targetId ) : null;
+				if ( targetEl ) {
+					targetEl.style.opacity = checkbox.checked ? '1' : '0.5';
+				}
+			} );
+		} );
+
+		document.querySelectorAll( 'button[data-mhbo-copy-invoice-tag]' ).forEach( function ( btn ) {
+			btn.addEventListener( 'click', function () {
+				const tag = btn.getAttribute( 'data-mhbo-copy-invoice-tag' ) || '';
+				const copiedLabel = btn.getAttribute( 'data-mhbo-copied-label' ) || 'Copied';
+				if ( tag && navigator.clipboard && navigator.clipboard.writeText ) {
+					navigator.clipboard.writeText( tag ).then( function () {
+						const toast = document.getElementById( 'mhbo-invoices-copy-toast' );
+						if ( toast ) {
+							toast.style.display = 'inline-block';
+							toast.textContent = copiedLabel + ' ' + tag + '!';
+							setTimeout( function () {
+								toast.style.display = 'none';
+							}, 2500 );
+						}
+					} );
+				}
+			} );
+		} );
+	}
+
+	/**
+	 * Wire generic confirmation prompt buttons via data-mhbo-confirm (Zero-Inline-JS).
+	 */
+	function initConfirmButtons() {
+		document.querySelectorAll( '[data-mhbo-confirm]' ).forEach( function ( el ) {
+			el.addEventListener( 'click', function ( event ) {
+				const msg = el.getAttribute( 'data-mhbo-confirm' ) || '';
+				if ( msg && ! window.confirm( msg ) ) {
+					event.preventDefault();
+				}
+			} );
+		} );
 	}
 
 if ( document.readyState === 'loading' ) {

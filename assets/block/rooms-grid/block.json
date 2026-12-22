@@ -1,0 +1,72 @@
+{
+    "$schema": "https://schemas.wp.org/trunk/block.json",
+    "apiVersion": 3,
+    "name": "modern-hotel-booking/rooms-grid",
+    "version": "3.0.7",
+    "title": "Hotel: Rooms Grid",
+    "category": "hotel-booking",
+    "icon": "grid-view",
+    "description": "Display a responsive grid showcase of your hotel room types with live prices and booking links.",
+    "example": {
+        "attributes": {
+            "columns": 3,
+            "limit": 6,
+            "showTitle": true,
+            "showBadge": true
+        }
+    },
+    "keywords": [
+        "rooms",
+        "grid",
+        "hotel",
+        "showcase",
+        "booking"
+    ],
+    "textdomain": "modern-hotel-booking",
+    "attributes": {
+        "columns": {
+            "type": "number",
+            "default": 3
+        },
+        "limit": {
+            "type": "number",
+            "default": 6
+        },
+        "showTitle": {
+            "type": "boolean",
+            "default": true
+        },
+        "showBadge": {
+            "type": "boolean",
+            "default": true
+        },
+        "showCardTitle": {
+            "type": "boolean",
+            "default": true
+        },
+        "showCardBadge": {
+            "type": "boolean",
+            "default": true
+        }
+    },
+    "supports": {
+        "html": false,
+        "anchor": true,
+        "color": {
+            "background": true,
+            "text": true,
+            "gradients": true
+        },
+        "typography": {
+            "fontSize": true,
+            "lineHeight": true
+        },
+        "spacing": {
+            "margin": true,
+            "padding": true,
+            "blockGap": true
+        }
+    },
+    "editorScript": "file:./block.js",
+    "style": "mhbo-calendar-style"
+}

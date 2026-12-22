@@ -54,14 +54,16 @@ class Pricing {
 	 * @return \stdClass|null Room data object.
 	 */
 	public static function get_room_pricing_data( int $room_id ): ?\stdClass {
-		$version = Cache::get_prices_version();
-		$rt_key  = $version . ':' . Cache::get_version( Cache::TABLE_ROOMS ) . ':' . $room_id;
+		$version   = Cache::get_prices_version();
+		$rooms_ver = Cache::get_version( Cache::TABLE_ROOMS );
+		$types_ver = Cache::get_version( Cache::TABLE_ROOM_TYPES );
+		$rt_key    = $version . ':' . $rooms_ver . ':' . $types_ver . ':' . $room_id;
 
 		if ( isset( self::$room_data_runtime[ $rt_key ] ) ) {
 			return self::$room_data_runtime[ $rt_key ];
 		}
 
-		$cache_key = 'mhbo_room_policy_' . $room_id . '_' . $version;
+		$cache_key = 'mhbo_room_policy_' . $room_id . '_' . $version . '_' . $rooms_ver . '_' . $types_ver;
 		$cached    = Cache::is_enabled() ? wp_cache_get( $cache_key, 'mhbo' ) : false;
 
 		if ( false !== $cached ) {
@@ -108,7 +110,7 @@ class Pricing {
 	 * @return int Number of decimal places.
 	 */
 	public static function get_price_decimals( ?string $currency = null ): int {
-		$currency = $currency ?? self::get_currency_code();
+		$currency ??= self::get_currency_code();
 		$setting  = (string) get_option( 'mhbo_price_decimals', '2' );
 
 		if ( 'auto' === $setting ) {
@@ -264,12 +266,65 @@ class Pricing {
 	public static function get_available_unit_ids_of_type( int $type_id, string $check_in, string $check_out ): array {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rooms = $wpdb->get_results( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}mhbo_rooms WHERE type_id = %d ORDER BY id ASC", $type_id ) );
-		
-		$available = array();
+		$rooms = $wpdb->get_results( $wpdb->prepare( "SELECT id, status FROM {$wpdb->prefix}mhbo_rooms WHERE type_id = %d ORDER BY id ASC", $type_id ) );
+		if ( ! is_array( $rooms ) || array() === $rooms ) {
+			return array();
+		}
+
+		$blocked_statuses = array( 'disabled', 'maintenance', 'inactive', 'hidden' );
+		$active_room_ids  = array();
 		foreach ( $rooms as $r ) {
-			if ( true === self::is_room_available( (int) $r->id, $check_in, $check_out ) ) {
-				$available[] = (int) $r->id;
+			$r_status = is_string( $r->status ?? null ) ? $r->status : '';
+			if ( ! in_array( $r_status, $blocked_statuses, true ) ) {
+				$active_room_ids[] = (int) $r->id;
+			}
+		}
+		if ( array() === $active_room_ids ) {
+			return array();
+		}
+
+		$prevent_same_day = ( class_exists( \MHBO\Core\Tier::class ) && \MHBO\Core\Tier::has_feature( 'prevent_same_day_turnover' ) ) && (int) get_option( 'mhbo_prevent_same_day_turnover', 0 ) === 1;
+		$pending_cutoff   = self::get_pending_payment_cutoff();
+		$in_clause        = implode( ',', array_fill( 0, count( $active_room_ids ), '%d' ) );
+		$query_params     = array_merge( $active_room_ids, array( $pending_cutoff, $check_out, $check_in ) );
+
+		if ( $prevent_same_day ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Batched room conflict lookup.
+			$conflicted_rows = $wpdb->get_col(
+				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Dynamic %d list unpacked via ...$query_params.
+				$wpdb->prepare(
+					// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $in_clause is a deterministic '%d' token list built via array_fill().
+					'SELECT DISTINCT room_id FROM ' . $wpdb->prefix . 'mhbo_bookings WHERE room_id IN (' . $in_clause . ') AND status NOT IN (\'cancelled\', \'refunded\', \'failed\') AND (status != \'pending_payment\' OR COALESCE(payment_status, \'pending\') != \'pending\' OR COALESCE(deposit_received, 0) = 1 OR COALESCE(payment_received, 0) = 1 OR COALESCE(payment_amount, 0) > 0 OR created_at >= %s) AND check_in <= DATE(%s) AND check_out >= DATE(%s)',
+					...$query_params
+				)
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Batched room conflict lookup.
+			$conflicted_rows = $wpdb->get_col(
+				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Dynamic %d list unpacked via ...$query_params.
+				$wpdb->prepare(
+					// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $in_clause is a deterministic '%d' token list built via array_fill().
+					'SELECT DISTINCT room_id FROM ' . $wpdb->prefix . 'mhbo_bookings WHERE room_id IN (' . $in_clause . ') AND status NOT IN (\'cancelled\', \'refunded\', \'failed\') AND (status != \'pending_payment\' OR COALESCE(payment_status, \'pending\') != \'pending\' OR COALESCE(deposit_received, 0) = 1 OR COALESCE(payment_received, 0) = 1 OR COALESCE(payment_amount, 0) > 0 OR created_at >= %s) AND check_in < DATE(%s) AND check_out > DATE(%s)',
+					...$query_params
+				)
+			);
+		}
+
+		$conflicted_map = array_flip( array_map( 'intval', is_array( $conflicted_rows ) ? $conflicted_rows : array() ) );
+		$candidate_ids  = array_values(
+			array_filter(
+				$active_room_ids,
+				static fn( int $rid ): bool => ! isset( $conflicted_map[ $rid ] )
+			)
+		);
+		if ( array() === $candidate_ids ) {
+			return array();
+		}
+
+$available = array();
+		foreach ( $candidate_ids as $rid ) {
+			if ( true === self::check_pro_room_availability( $rid, $check_in, $check_out, 0, $prevent_same_day, false ) ) {
+				$available[] = $rid;
 			}
 		}
 		return $available;
@@ -384,7 +439,7 @@ class Pricing {
 	 */
 	public static function calculate_daily_price_money( int $room_id, string $date ): Money {
 		$room = self::get_room_pricing_data( $room_id );
-		if ( ! $room ) {
+		if ( ! $room instanceof \stdClass ) {
 			return Money::fromCents( 0, self::get_currency_code() );
 		}
 
@@ -532,9 +587,8 @@ class Pricing {
 	 * @return bool
 	 */
 	public static function is_closed_to_arrival( int $room_id, string $check_in ): bool {
-		$is_cta = false;
 		
-		return $is_cta;
+		return false;
 	}
 
 	/**
@@ -545,9 +599,8 @@ class Pricing {
 	 * @return bool
 	 */
 	public static function is_closed_to_departure( int $room_id, string $check_out ): bool {
-		$is_ctd = false;
 		
-		return $is_ctd;
+		return false;
 	}
 
 /**
@@ -600,7 +653,7 @@ return $min_stay;
 		}
 
 		// 2026 BP: Respect same-day turnover setting and active pending_payment checkout hold cutoff in WP timezone.
-		$prevent_same_day = ( class_exists( '\MHBO\Core\Tier' ) && \MHBO\Core\Tier::has_feature( 'prevent_same_day_turnover' ) ) && (int) get_option( 'mhbo_prevent_same_day_turnover', 0 ) === 1;
+		$prevent_same_day = ( class_exists( \MHBO\Core\Tier::class ) && \MHBO\Core\Tier::has_feature( 'prevent_same_day_turnover' ) ) && (int) get_option( 'mhbo_prevent_same_day_turnover', 0 ) === 1;
 		$pending_cutoff   = self::get_pending_payment_cutoff();
 
 		if ( $exclude_booking_id > 0 ) {
@@ -657,6 +710,29 @@ return $min_stay;
 			return 'label_room_not_available';
 		}
 
+		return self::check_pro_room_availability( $room_id, $check_in, $check_out, $exclude_booking_id, $prevent_same_day, true );
+	}
+
+	/**
+	 * Evaluate Pro calendar overrides and stay-timing turnaround rules for an active, unconflicted room.
+	 *
+	 * @param int    $room_id            Room ID.
+	 * @param string $check_in           Check-in date (YYYY-MM-DD).
+	 * @param string $check_out          Check-out date (YYYY-MM-DD).
+	 * @param int    $exclude_booking_id Booking ID to exclude.
+	 * @param bool   $prevent_same_day   Whether same-day turnover is globally blocked.
+	 * @param bool   $prime_overrides    Whether to prime overrides for this room before checking.
+	 * @return bool|string True if available; I18n label key on conflict.
+	 */
+	private static function check_pro_room_availability(
+		int $room_id,
+		string $check_in,
+		string $check_out,
+		int $exclude_booking_id,
+		bool $prevent_same_day,
+		bool $prime_overrides = true
+	): bool|string {
+
 return true;
 	}
 
@@ -691,7 +767,7 @@ return true;
 		global $wpdb;
 
 		// Detect SQLite/Playground where GET_LOCK is unsupported.
-		$wpdb_class = is_object( $wpdb ) ? get_class( $wpdb ) : '';
+		$wpdb_class = is_object( $wpdb ) ? $wpdb::class : '';
 		if ( str_contains( strtolower( $wpdb_class ), 'sqlite' ) ) {
 			return true;
 		}
@@ -719,7 +795,7 @@ return true;
 			return;
 		}
 
-		$wpdb_class = get_class( $wpdb );
+		$wpdb_class = $wpdb::class;
 		if ( str_contains( strtolower( $wpdb_class ), 'sqlite' ) ) {
 			return;
 		}
@@ -745,14 +821,13 @@ return true;
 	}
 
 	/**
-	 * Invoke an optional method on a lightweight unit-test database double.
-	 *
-	 * @param object            $db     Database mock instance.
-	 * @param string            $method Method name to invoke.
-	 * @param array<int, mixed> $args   Positional arguments.
-	 * @return mixed
-	 */
-	private static function invoke_db_mock_method( object $db, string $method, array $args ): mixed {
+     * Invoke an optional method on a lightweight unit-test database double.
+     *
+     * @param object            $db     Database mock instance.
+     * @param string            $method Method name to invoke.
+     * @param array<int, mixed> $args   Positional arguments.
+     */
+    private static function invoke_db_mock_method( object $db, string $method, array $args ): mixed {
 		$callable = array( $db, $method );
 		if ( ! is_callable( $callable ) ) {
 			return null;
@@ -896,13 +971,13 @@ return true;
 		$cache_key = '';
 		if ( $bk_id > 0 ) {
 			$cache_key = $bk_id . '_' . md5(
-				(string) ( $booking->payment_ledger ?? '' ) .
-				(string) ( $booking->payment_amount ?? '' ) .
-				(string) ( $booking->remaining_balance ?? '' ) .
-				(string) ( $booking->payment_status ?? '' ) .
-				(string) ( $booking->payment_received ?? '' ) .
-				(string) ( $booking->deposit_received ?? '' ) .
-				(string) ( $booking->total_price ?? '' )
+				( $booking->payment_ledger ?? '' ) .
+				( $booking->payment_amount ?? '' ) .
+				( $booking->remaining_balance ?? '' ) .
+				( $booking->payment_status ?? '' ) .
+				( $booking->payment_received ?? '' ) .
+				( $booking->deposit_received ?? '' ) .
+				( $booking->total_price ?? '' )
 			);
 			if ( isset( self::$payment_amounts_cache[ $cache_key ] ) ) {
 				return self::$payment_amounts_cache[ $cache_key ];
@@ -925,7 +1000,7 @@ return true;
 
 		if ( ! empty( $raw_ledger ) ) {
 			$entries = self::get_payment_ledger( $booking );
-			if ( ! empty( $entries ) ) {
+			if ( $entries !== array() ) {
 				$has_ledger_entries = true;
 				foreach ( $entries as $entry ) {
 					$entry_amt = Money::fromDecimal( (string) ( $entry['amount'] ?? 0 ), $currency );
@@ -1274,25 +1349,22 @@ return true;
 				if ( '' === $txn ) {
 					continue;
 				}
-				if ( ! isset( $txn_map[ $txn ] ) ) {
-					$txn_map[ $txn ] = array(
-						'transaction_id' => $txn,
-						'method'         => (string) ( $entry['method'] ?? '' ),
-						'total_amount'   => 0.0,
-						'total_amount_m' => Money::fromCents( 0, $currency ),
-						'currency'       => (string) ( $entry['currency'] ?? $currency ),
-						'is_split'       => false,
-						'allocations'    => array(),
-					);
-				}
+				$txn_map[ $txn ] ??= array(
+					'transaction_id' => $txn,
+					'method'         => (string) ( $entry['method'] ?? '' ),
+					'total_amount'   => 0.0,
+					'total_amount_m' => Money::fromCents( 0, $currency ),
+					'currency'       => (string) ( $entry['currency'] ?? $currency ),
+					'is_split'       => false,
+					'allocations'    => array(),
+				);
 				$entry_m = Money::fromDecimal( (string) ( $entry['amount'] ?? 0 ), $currency );
-				/** @var Money $curr_total */
 				$curr_total = $txn_map[ $txn ]['total_amount_m'];
 				$txn_map[ $txn ]['total_amount_m'] = $curr_total->add( $entry_m );
 				$txn_map[ $txn ]['allocations'][]  = array(
 					'booking_id'  => (int) ( $sib->id ?? 0 ),
 					'room_number' => (string) ( $sib->room_number ?? '' ),
-					'room_name'   => class_exists( I18n::class ) ? ( (string) ( I18n::decode( (string) ( $sib->room_name ?? '' ) ) ?? '' ) ) : (string) ( $sib->room_name ?? '' ),
+					'room_name'   => class_exists( I18n::class ) ? ( I18n::decode( (string) ( $sib->room_name ?? '' ) ) ?? '' ) : (string) ( $sib->room_name ?? '' ),
 					'amount'      => floatval( $entry_m->toDecimal() ),
 					'type'        => (string) ( $entry['type'] ?? 'payment' ),
 				);
@@ -1300,7 +1372,6 @@ return true;
 		}
 
 		foreach ( $txn_map as &$item ) {
-			/** @var Money $tot_m */
 			$tot_m               = $item['total_amount_m'];
 			$item['total_amount'] = floatval( $tot_m->toDecimal() );
 			unset( $item['total_amount_m'] );
@@ -1324,7 +1395,7 @@ return true;
 
 		if ( ! empty( $booking->payment_ledger ) ) {
 			$raw = is_string( $booking->payment_ledger ) ? json_decode( $booking->payment_ledger, true ) : $booking->payment_ledger;
-			if ( is_array( $raw ) && ! empty( $raw ) ) {
+			if ( is_array( $raw ) && $raw !== array() ) {
 				// Self-healing guard (Law 59): strip any phantom pre-payment intent entry
 				// (e.g. an unpaid Stripe pi_... or synthetic fallback entry recorded alongside a verified gateway payment).
 				if ( count( $raw ) > 1 ) {
@@ -1353,7 +1424,7 @@ return true;
 						}
 						$filtered[] = $entry;
 					}
-					if ( ! empty( $filtered ) ) {
+					if ( $filtered !== array() ) {
 						$cleaned = $filtered;
 						if ( count( $cleaned ) < count( $raw ) && ! empty( $booking->id ) ) {
 							global $wpdb;
@@ -1745,7 +1816,7 @@ return true;
 			}
 		}
 		if ( class_exists( I18n::class ) && '' !== $room_name ) {
-			$room_name = (string) ( I18n::decode( $room_name, $lang ) ?? $room_name );
+			$room_name = I18n::decode( $room_name, $lang ) ?? $room_name;
 		}
 
 		// Stored booking-time breakdown is the audit trail; decode once for tax resolution and room/children reuse.
@@ -1787,8 +1858,8 @@ return true;
 			: ( class_exists( Tax::class ) ? Tax::get_label( $lang, $tax_mode ) : 'Tax' );
 		$tax_label       = $is_tax_vat ? sprintf( I18n::get_label( 'label_tax_included' ), $base_tax_label ) : $base_tax_label;
 		$use_global_tax_rate = ( '' !== $saved_norm_mode && $saved_norm_mode !== $tax_mode && ( class_exists( Tax::class ) ? Tax::MODE_DISABLED : 'disabled' ) === $saved_norm_mode );
-		$acc_rate            = $tax_enabled ? ( ( ! $use_global_tax_rate && isset( $booking->tax_rate_accommodation ) && '' !== (string) $booking->tax_rate_accommodation ) ? floatval( $booking->tax_rate_accommodation ) : ( class_exists( Tax::class ) ? (float) Tax::get_accommodation_rate() : 0.0 ) ) : 0.0;
-		$ext_rate            = $tax_enabled ? ( ( ! $use_global_tax_rate && isset( $booking->tax_rate_extras ) && '' !== (string) $booking->tax_rate_extras ) ? floatval( $booking->tax_rate_extras ) : ( class_exists( Tax::class ) ? (float) Tax::get_extras_rate() : 0.0 ) ) : 0.0;
+		$acc_rate            = $tax_enabled ? ( ( ! $use_global_tax_rate && isset( $booking->tax_rate_accommodation ) && '' !== (string) $booking->tax_rate_accommodation ) ? floatval( $booking->tax_rate_accommodation ) : ( class_exists( Tax::class ) ? Tax::get_accommodation_rate() : 0.0 ) ) : 0.0;
+		$ext_rate            = $tax_enabled ? ( ( ! $use_global_tax_rate && isset( $booking->tax_rate_extras ) && '' !== (string) $booking->tax_rate_extras ) ? floatval( $booking->tax_rate_extras ) : ( class_exists( Tax::class ) ? Tax::get_extras_rate() : 0.0 ) ) : 0.0;
 
 		// 1. Room accommodation & daily rates
 		$daily_prices = array();
@@ -1859,11 +1930,11 @@ return true;
 		);
 
 		// 2. Children
-		$children_count = (int) ( $booking->children ?? 0 );
+		$children_count = max( 0, (int) ( $booking->children ?? 0 ) );
 		$children_ages  = ! empty( $booking->children_ages ) ? ( is_array( $booking->children_ages ) ? $booking->children_ages : json_decode( (string) $booking->children_ages, true ) ) : array();
-		if ( ! is_array( $children_ages ) ) {
-			$children_ages = array();
-		}
+		$children_ages  = $children_count > 0
+			? array_slice( self::sanitize_child_ages( is_array( $children_ages ) ? $children_ages : array() ), 0, $children_count )
+			: array();
 		$children_net_m   = Money::fromDecimal( (string) ( $booking->children_total_net ?? '0' ), $currency );
 		$children_tax_col = Money::fromDecimal( (string) ( $booking->children_tax ?? '0' ), $currency );
 		$children_total_m = ( $is_tax_vat && $children_tax_col->isPositive() )
@@ -1878,10 +1949,10 @@ return true;
 
 		if ( $children_count > 0 ) {
 			/* translators: %s: comma-separated list of child ages */
-			$ages_str = ! empty( $children_ages ) ? sprintf( __( 'Ages: %s', 'modern-hotel-booking' ), implode( ', ', $children_ages ) ) : '';
+			$ages_str = $children_ages !== array() ? sprintf( __( 'Ages: %s', 'modern-hotel-booking' ), implode( ', ', $children_ages ) ) : '';
 			$ch_calc  = class_exists( Tax::class ) ? Tax::calculate_tax_money( $children_total_m, $acc_rate, $tax_mode ) : array( 'net' => $children_total_m, 'tax' => Money::fromCents( 0, $currency ), 'gross' => $children_total_m );
 
-			$ch_details = '' !== $ages_str ? $ages_str : '';
+			$ch_details = $ages_str;
 			if ( ! $children_total_m->isPositive() ) {
 				$ch_details .= ( '' !== $ch_details ? ' • ' : '' ) . __( 'Complimentary under hotel family policy', 'modern-hotel-booking' );
 			}
@@ -1983,7 +2054,9 @@ $folio_extra_meta = array();
 		// 4. Service Fee
 		$sf_money = Money::fromDecimal( (string) ( $booking->service_fee_amount ?? '0' ), $currency );
 		if ( $sf_money->isPositive() ) {
-			$sf_label = (string) get_option( 'mhbo_service_fee_label', I18n::get_label( 'label_service_fee' ) );
+			$sf_default_lbl = __( 'Service Fee', 'modern-hotel-booking' );
+			
+			$sf_label = (string) get_option( 'mhbo_service_fee_label', $sf_default_lbl );
 			if ( '' === $sf_label ) {
 				$sf_label = __( 'Service Fee', 'modern-hotel-booking' );
 			}
@@ -2340,7 +2413,7 @@ $folio_extra_meta = array();
 			'base_tax_label'              => $base_tax_label,
 			'is_vat'                      => $is_tax_vat,
 			'tax_included'                => in_array( $tax_mode, array( 'vat', 'inclusive' ), true ),
-			'tax_registration_number'     => ( class_exists( Tax::class ) ? (string) Tax::get_registration_number() : '' ),
+			'tax_registration_number'     => ( class_exists( Tax::class ) ? Tax::get_registration_number() : '' ),
 			'accommodation_tax'           => (float) $acc_tax_m->toDecimal(),
 			'accommodation_tax_formatted' => I18n::format_currency( $acc_tax_m ),
 			'extras_tax'                  => (float) $ext_tax_m->toDecimal(),
@@ -2426,7 +2499,7 @@ $folio_extra_meta = array();
 		
 		$extras = self::normalize_extras( $extras );
 		$room   = self::get_room_pricing_data( $room_id );
-		if ( ! $room ) {
+		if ( ! $room instanceof \stdClass ) {
 			return false;
 		}
 
@@ -2459,12 +2532,17 @@ $folio_extra_meta = array();
 		$max_adults   = (int) ( $room->max_adults ?? 0 );
 		$max_children = (int) ( $room->max_children ?? 0 );
 
-		if ( $adults > $max_adults || $children > $max_children ) {
-			return false; // Over-occupancy
+		if ( $adults < 1 || $children < 0 || $adults > $max_adults || $children > $max_children ) {
+			return false; // Invalid or over-occupancy
 		}
 
 		// --- Children pricing (Starter/Pro) ---
-		$children_total_money = Money::fromCents( 0, $currency );
+		$children_total_money        = Money::fromCents( 0, $currency );
+		$children_enabled            = false;
+		$children_billed             = 0;
+		$children_adult_slot_filled  = 0;
+		$children_free_age_limit     = 0;
+		$children_rate_per_night     = Money::fromCents( 0, $currency );
 
 // --- Extras pricing (Pro) ---
 		$extras_total_money = Money::fromCents( 0, $currency );
@@ -2522,18 +2600,24 @@ $folio_extra_meta = array();
 			: $subtotal_money;
 
 		return array(
-			'total'             => $total_money,
-			'subtotal'          => $subtotal_money,
-			'room_total'        => $room_total_money,
-			'children_total'    => $children_total_money,
-			'extras_total'      => $extras_total_money,
-			'service_fee'       => $service_fee_money,
-			'service_fee_label' => $service_fee_label,
-			'daily_prices'      => $daily_prices,
-			'nights'            => $nights,
-			'extras_breakdown'  => $extras_breakdown,
-			'tax'               => $tax_data,
-			'is_pro'            => array() !== $extras_breakdown || $children_total_money->isPositive() || $service_fee_money->isPositive(),
+			'total'                      => $total_money,
+			'subtotal'                   => $subtotal_money,
+			'room_total'                 => $room_total_money,
+			'children_total'             => $children_total_money,
+			'children_billed'            => $children_billed,
+			'children_free'              => max( 0, $children - $children_billed ),
+			'children_adult_slot_filled' => $children_adult_slot_filled,
+			'children_rate_per_night'    => $children_rate_per_night->toDecimal(),
+			'children_free_age_limit'    => $children_free_age_limit,
+			'children_enabled'           => $children_enabled,
+			'extras_total'               => $extras_total_money,
+			'service_fee'                => $service_fee_money,
+			'service_fee_label'          => $service_fee_label,
+			'daily_prices'               => $daily_prices,
+			'nights'                     => $nights,
+			'extras_breakdown'           => $extras_breakdown,
+			'tax'                        => $tax_data,
+			'is_pro'                     => array() !== $extras_breakdown || $children_total_money->isPositive() || $service_fee_money->isPositive(),
 		);
 	}
 
@@ -2563,7 +2647,8 @@ $folio_extra_meta = array();
 		switch ( $deposit_type ) {
 			case 'first_night':
 				$deposit_money      = $first_night;
-				$deposit_type_label = I18n::get_label( 'label_first_night_rate' );
+				$deposit_type_label = __( 'First Night Rate', 'modern-hotel-booking' );
+				
 				break;
 			case 'fixed':
 				$fixed_m            = Money::fromDecimal( '' !== $deposit_val_raw ? $deposit_val_raw : '20.00', $currency );
@@ -2609,7 +2694,7 @@ $folio_extra_meta = array();
 		} elseif ( isset( $calc['total'] ) && $calc['total'] instanceof Money ) {
 			$currency = $calc['total']->getCurrency();
 		}
-		$currency = $currency ?? self::get_currency_code();
+		$currency ??= self::get_currency_code();
 
 		$tax_arr = $tax_data ?? ( is_array( $calc['tax'] ?? null ) ? $calc['tax'] : array() );
 		$reds    = is_array( $tax_arr['coupon_reductions'] ?? null ) ? $tax_arr['coupon_reductions'] : null;
@@ -2653,7 +2738,7 @@ $folio_extra_meta = array();
 	 * @return array{discount: ?Money, base: ?Money}
 	 */
 	public static function extract_coupon_context_from_booking( object $booking, ?string $currency = null ): array {
-		$currency = $currency ?? self::get_currency_code();
+		$currency ??= self::get_currency_code();
 		$tb_raw   = ! empty( $booking->tax_breakdown )
 			? ( is_string( $booking->tax_breakdown ) ? json_decode( $booking->tax_breakdown, true ) : (array) $booking->tax_breakdown )
 			: null;
@@ -2731,8 +2816,8 @@ $folio_extra_meta = array();
 		?string $tax_mode = null,
 		?array $tax_rates = null
 	): Money {
-		$deposit_type = $deposit_type ?? (string) get_option( 'mhbo_deposit_type', 'percentage' );
-		$currency     = $currency ?? self::get_currency_code();
+		$deposit_type ??= (string) get_option( 'mhbo_deposit_type', 'percentage' );
+		$currency ??= self::get_currency_code();
 
 		if ( 'first_night' !== $deposit_type ) {
 			return Money::fromCents( 0, $currency );
@@ -2907,21 +2992,28 @@ $fn_tax_input = array(
 					<?php if ( ! $allow_choice ) : ?>
 						<div class="mhbo-card-badge"><?php echo esc_html( I18n::get_label( 'label_required' ) ); ?></div>
 					<?php endif; ?>
+					<?php
+					$lbl_pay_dep      = __( 'Pay Deposit', 'modern-hotel-booking' );
+					/* translators: %s: remaining balance formatted amount */
+					$lbl_pay_dep_desc = __( 'Remaining balance of %s due at check-in.', 'modern-hotel-booking' );
+					$lbl_dep_nonref   = __( 'This deposit is non-refundable.', 'modern-hotel-booking' );
+					
+					?>
 					<div class="mhbo-card-header">
 						<div class="mhbo-card-icon">
 							<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
 						</div>
-						<span class="mhbo-card-title"><?php echo esc_html( I18n::get_label( 'label_pay_deposit' ) ); ?></span>
+						<span class="mhbo-card-title"><?php echo esc_html( $lbl_pay_dep ); ?></span>
 					</div>
 					<div class="mhbo-card-amount mhbo-deposit-amount"><?php echo esc_html( $deposit_money->format() ); ?></div>
 					<div class="mhbo-card-description mhbo-deposit-description">
 						<?php
 						printf(
-							esc_html( I18n::get_label( 'label_pay_deposit_desc' ) ),
+							esc_html( $lbl_pay_dep_desc ),
 							'<strong class="mhbo-deposit-balance-display">' . esc_html( I18n::format_currency( $remaining_money ) ) . '</strong>'
 						);
 						if ( $deposit_data && $deposit_data['is_non_refundable'] ) {
-							echo ' <div class="mhbo-deposit-note">' . esc_html( I18n::get_label( 'msg_deposit_non_refundable' ) ) . '</div>';
+							echo ' <div class="mhbo-deposit-note">' . esc_html( $lbl_dep_nonref ) . '</div>';
 						}
 						if ( 'percentage' === ( $deposit_data['deposit_type'] ?? '' ) && class_exists( Tax::class ) && Tax::is_enabled() && Tax::MODE_SALES_TAX === Tax::get_mode() ) {
 							echo ' <div class="mhbo-deposit-tax-note" style="font-size: 11px; color: #64748b; margin-top: 4px;">' . esc_html( __( 'Deposit calculated on total including applicable taxes.', 'modern-hotel-booking' ) ) . '</div>';
@@ -3043,7 +3135,6 @@ $fn_tax_input = array(
 			return null;
 		}
 
-		/** @var Money $new_total */
 		$new_total  = $recalc['total'];
 		$tax_data   = is_array( $recalc['tax'] ?? null ) ? $recalc['tax'] : array();
 		$discount_m = Money::fromCents( 0, $currency );

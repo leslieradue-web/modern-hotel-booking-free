@@ -173,11 +173,12 @@ class Security {
 			if ( false === $ips ) {
 				return new \WP_Error( 'mhbo_unsafe_dns', __( 'Outbound hostname did not resolve to a public routable IP address.', 'modern-hotel-booking' ) );
 			}
-			$pin_ip = $ips[0];
-			$pin_cb = static function ( mixed $handle ) use ( $host, $port, $pin_ip ): void {
+			$pin_ip       = $ips[0];
+			$formatted_ip = str_contains( $pin_ip, ':' ) ? "[{$pin_ip}]" : $pin_ip;
+			$pin_cb       = static function ( mixed $handle ) use ( $host, $port, $formatted_ip ): void {
 				if ( function_exists( 'curl_setopt' ) && ( $handle instanceof \CurlHandle ) && defined( 'CURLOPT_RESOLVE' ) ) {
 					// phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- Pin resolved public IP to close DNS TOCTOU rebinding window.
-					curl_setopt( $handle, CURLOPT_RESOLVE, array( "{$host}:{$port}:{$pin_ip}" ) );
+					curl_setopt( $handle, CURLOPT_RESOLVE, array( "{$host}:{$port}:{$formatted_ip}" ) );
 				}
 			};
 			add_action( 'http_api_curl', $pin_cb, 10, 1 );
@@ -216,7 +217,7 @@ class Security {
 			$prefix_nat64     = "\x00\x64\xff\x9b\x00\x00\x00\x00\x00\x00\x00\x00";
 			$head             = substr( $bin, 0, 12 );
 
-			if ( $head === $prefix_v4_mapped || $head === $prefix_v4_compat || $head === $prefix_nat64 ) {
+			if ( in_array($head, array($prefix_v4_mapped, $prefix_v4_compat, $prefix_nat64), true) ) {
 				$embedded_v4 = inet_ntop( substr( $bin, 12, 4 ) );
 				if ( false === $embedded_v4 || ! self::is_public_routable_ip( $embedded_v4 ) ) {
 					return false;
@@ -269,7 +270,7 @@ class Security {
 	 * @return bool True if in range, false otherwise.
 	 */
 	public static function ip_in_range( string $ip, string $range ): bool {
-		if ( false === strpos( $range, '/' ) ) {
+		if ( ! str_contains( $range, '/' ) ) {
 			return $ip === $range;
 		}
 
@@ -548,7 +549,7 @@ class Security {
 			if ( '' === $cidr ) {
 				continue;
 			}
-			if ( false !== strpos( $cidr, '/' ) ) {
+			if ( str_contains( $cidr, '/' ) ) {
 				$parts = explode( '/', $cidr, 2 );
 				$ip    = trim( $parts[0] );
 				$bits  = trim( $parts[1] ?? '' );
@@ -649,9 +650,7 @@ class Security {
 			}
 		}
 		if ( ! self::is_core_wp_secrets_api() ) {
-			$allow_polyfill = function_exists( 'apply_filters' )
-				? (bool) apply_filters( 'mhbo_allow_plugin_secrets_api', false )
-				: false;
+			$allow_polyfill = function_exists( 'apply_filters' ) && (bool) apply_filters( 'mhbo_allow_plugin_secrets_api', false );
 			if ( ! $allow_polyfill ) {
 				return false;
 			}
@@ -850,7 +849,7 @@ class Security {
 		}
 
 		// Encrypt-then-MAC fallback (AES-256-CBC + HMAC-SHA256).
-		$iv_length  = (int) openssl_cipher_iv_length( 'aes-256-cbc' );
+		$iv_length  = openssl_cipher_iv_length('aes-256-cbc');
 		$iv         = random_bytes( max( 1, $iv_length ) );
 		$ciphertext = openssl_encrypt( $value, 'aes-256-cbc', $raw_key, OPENSSL_RAW_DATA, $iv );
 		if ( false === $ciphertext ) {
@@ -887,7 +886,7 @@ class Security {
 			$tag        = substr( $decoded, 12, 16 );
 			$ciphertext = substr( $decoded, 28 );
 			$decrypted  = openssl_decrypt( $ciphertext, 'aes-256-gcm', $raw_key, OPENSSL_RAW_DATA, $iv, $tag );
-			return ( false !== $decrypted ) ? (string) $decrypted : '';
+			return ( false !== $decrypted ) ? $decrypted : '';
 		}
 
 		if ( str_starts_with( $value, 'mhbo_enc_v2m:' ) ) {
@@ -905,7 +904,7 @@ class Security {
 			$iv         = substr( $payload, 0, $iv_length );
 			$ciphertext = substr( $payload, $iv_length );
 			$decrypted  = openssl_decrypt( $ciphertext, 'aes-256-cbc', $raw_key, OPENSSL_RAW_DATA, $iv );
-			return ( false !== $decrypted ) ? (string) $decrypted : '';
+			return ( false !== $decrypted ) ? $decrypted : '';
 		}
 
 		// Legacy unprefixed AES-256-CBC backward compatibility.
@@ -931,7 +930,7 @@ class Security {
 
 		$decrypted = openssl_decrypt( $encrypted, 'aes-256-cbc', substr( (string) $key, 0, 32 ), OPENSSL_RAW_DATA, $iv );
 
-		return ( false !== $decrypted ) ? (string) $decrypted : $value;
+		return ( false !== $decrypted ) ? $decrypted : $value;
 	}
 
 	/**
@@ -980,7 +979,7 @@ class Security {
 
 		return false;
 	}
-	
+
 	/**
 	 * Normalize verbal inputs into standard formats (Neuromorphic Normalization).
 	 *
@@ -997,10 +996,10 @@ class Security {
 			// Replace common verbal segments captured by TTS/STT.
 			$normalized = str_ireplace(
 				array( ' at ', ' dot ', ' [at] ', ' [dot] ', ' (at) ', ' (dot) ', '(at)', '(dot)' ),
-				array( '@', '.', '@', '.', '.', '.', '@', '.' ),
+				array( '@', '.', '@', '.', '@', '.', '@', '.' ),
 				$input
 			);
-			
+
 			// Final scrubbing: remove any residual spaces and sanitize.
 			return (string) sanitize_email( str_replace( ' ', '', $normalized ) );
 		}
@@ -1036,7 +1035,7 @@ class Security {
 					$booking_id
 				)
 			);
-			
+
 			if ( is_string( $db_token ) && hash_equals( $db_token, $token ) ) {
 				return true;
 			}

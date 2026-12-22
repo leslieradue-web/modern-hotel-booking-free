@@ -46,8 +46,8 @@ class EmailPortalNotifier {
 			$template_message = Email::get_default_email_template( 'identity_verification' );
 		}
 
-		$subject = (string) ( I18n::decode( $template_subject, $lang ) ?? '' );
-		$message = (string) ( I18n::decode( $template_message, $lang ) ?? '' );
+		$subject = I18n::get_translated_string( 'Email identity_verification Subject', (string) $template_subject, 'MHBO Email Templates', $lang );
+		$message = I18n::get_translated_string( 'Email identity_verification Message', (string) $template_message, 'MHBO Email Templates', $lang );
 
 		$mins = max( 1, $expiry_minutes );
 		/* translators: %d: number of minutes until the verification code expires */

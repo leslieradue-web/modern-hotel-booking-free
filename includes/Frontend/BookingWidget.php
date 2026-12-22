@@ -44,7 +44,7 @@ class BookingWidget extends \WP_Widget {
 		}
 
 		// Delegate to Calendar to load unified assets
-		if ( class_exists( 'MHBO\Frontend\Calendar' ) ) {
+		if ( class_exists( \MHBO\Frontend\Calendar::class ) ) {
 			Calendar::enqueue_assets();
 		}
 	}
@@ -77,7 +77,7 @@ class BookingWidget extends \WP_Widget {
 		}
 
 		// Render the unified calendar view (aggregated)
-		if ( class_exists( 'MHBO\Frontend\Calendar' ) ) {
+		if ( class_exists( \MHBO\Frontend\Calendar::class ) ) {
 			// Reset the static flag to allow widget to render even if shortcode rendered?
 			// No, Calendar::render_unified_view enforces singleton per page for now.
 			// If we want widget + main content, we'd need to remove that check in Calendar.php.
@@ -96,7 +96,7 @@ class BookingWidget extends \WP_Widget {
 	 * Render widget settings form.
 	 *
 	 * @param array<string, mixed> $instance Settings for the current instance.
-	 * @return string|null
+	 * @return string
 	 */
 	public function form( $instance ) {
 		$title = ( isset( $instance['title'] ) && '' !== $instance['title'] ) ? $instance['title'] : I18n::get_label( 'widget_default_title' );
@@ -110,7 +110,7 @@ class BookingWidget extends \WP_Widget {
 				value="<?php echo esc_attr( $title ); ?>">
 		</p>
 		<?php
-		return null;
+		return '';
 	}
 
 	/**
@@ -121,8 +121,6 @@ class BookingWidget extends \WP_Widget {
 	 * @return array<string, mixed>
 	 */
 	public function update( $new_instance, $old_instance ) {
-		$instance          = array();
-		$instance['title'] = ( isset( $new_instance['title'] ) && '' !== $new_instance['title'] ) ? wp_strip_all_tags( $new_instance['title'] ) : '';
-		return $instance;
-	}
+        return array('title' => ( isset( $new_instance['title'] ) && '' !== $new_instance['title'] ) ? wp_strip_all_tags( $new_instance['title'] ) : '');
+    }
 }

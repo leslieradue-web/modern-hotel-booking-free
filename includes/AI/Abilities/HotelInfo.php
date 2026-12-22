@@ -109,8 +109,8 @@ class HotelInfo {
 		$policies_parts = array_filter(
 			array(
 				'' !== $cancel_clean ? 'Cancellation: ' . $cancel_clean : '',
-				get_option( 'mhbo_pet_policy', '' ) ? 'Pets: ' . (string) get_option( 'mhbo_pet_policy' ) : '',
-				get_option( 'mhbo_smoking_policy', '' ) ? 'Smoking: ' . (string) get_option( 'mhbo_smoking_policy' ) : '',
+				get_option( 'mhbo_pet_policy', '' ) ? 'Pets: ' . get_option( 'mhbo_pet_policy' ) : '',
+				get_option( 'mhbo_smoking_policy', '' ) ? 'Smoking: ' . get_option( 'mhbo_smoking_policy' ) : '',
 			),
 			fn( $val ) => '' !== $val 
 		);

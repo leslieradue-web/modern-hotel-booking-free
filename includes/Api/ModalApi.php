@@ -128,12 +128,11 @@ class ModalApi {
 	}
 
 	/**
-	 * Return the booking form HTML for injection into the modal.
-	 *
-	 * @param \WP_REST_Request $request
-	 * @return \WP_REST_Response|\WP_Error
-	 */
-	public function get_booking_form( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+     * Return the booking form HTML for injection into the modal.
+     *
+     * @param \WP_REST_Request $request
+     */
+    public function get_booking_form( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$ip       = Security::get_client_ip();
 		$rate_key = 'mhbo_modal_form_rl_' . md5( $ip );
 		$rl       = Security::consume_fixed_window_rate_limit( $rate_key, 60, MINUTE_IN_SECONDS );
@@ -200,13 +199,12 @@ class ModalApi {
 	}
 
 	/**
-	 * Return the confirmation panel HTML for a completed booking.
-	 * The booking_token is the security credential — no additional nonce needed.
-	 *
-	 * @param \WP_REST_Request $request
-	 * @return \WP_REST_Response|\WP_Error
-	 */
-	public function get_confirmation( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+     * Return the confirmation panel HTML for a completed booking.
+     * The booking_token is the security credential — no additional nonce needed.
+     *
+     * @param \WP_REST_Request $request
+     */
+    public function get_confirmation( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$ip       = Security::get_client_ip();
 		$rate_key = 'mhbo_modal_conf_rl_' . md5( $ip );
 		$rl       = Security::consume_fixed_window_rate_limit( $rate_key, 60, MINUTE_IN_SECONDS );

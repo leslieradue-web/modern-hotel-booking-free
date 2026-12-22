@@ -15,15 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class Money implements \JsonSerializable {
-
-	/**
-	 * Internal amount in minor units (e.g. cents for USD, units for JPY).
-	 * Stored as string to support BCMath and arbitrarily large values.
-	 * 
-	 * @var numeric-string
-	 */
-	private string $amount_in_cents;
+class Money implements \JsonSerializable, \Stringable {
 
 	/**
 	 * ISO-4217 Currency Precisions (Decimal Places).
@@ -91,22 +83,23 @@ class Money implements \JsonSerializable {
 	);
 
 	/**
-	 * Currency code (e.g. 'USD').
-	 * 
-	 * @var string
-	 */
-	private string $currency;
-
-	/**
 	 * Constructor.
 	 * 
 	 * @param numeric-string $amount_in_cents Amount in minor units.
 	 * @param string         $currency        Currency code.
 	 */
-	private function __construct( string $amount_in_cents, string $currency ) {
-		$this->amount_in_cents = $amount_in_cents;
-		$this->currency        = $currency;
-	}
+	private function __construct(
+        /**
+         * Internal amount in minor units (e.g. cents for USD, units for JPY).
+         * Stored as string to support BCMath and arbitrarily large values.
+         */
+        private string $amount_in_cents,
+        /**
+         * Currency code (e.g. 'USD').
+         */
+        private string $currency,
+    ) {
+    }
 
 	/**
 	 * Primary Factory: Create from integer/string cents.
@@ -121,7 +114,7 @@ class Money implements \JsonSerializable {
 			$cents_str = '0';
 		}
 		/** @var numeric-string $cents_str */
-		$currency = $currency ?? Pricing::get_currency_code();
+		$currency ??= Pricing::get_currency_code();
 
 		return new self( $cents_str, $currency );
 	}
@@ -135,7 +128,7 @@ class Money implements \JsonSerializable {
 	 * @return self
 	 */
 	public static function fromDecimal( string $decimal, ?string $currency = null ): self {
-		$currency  = $currency ?? Pricing::get_currency_code();
+		$currency ??= Pricing::get_currency_code();
 		$precision = self::get_precision( $currency );
 		
 		// Locale-safe normalization: Ensure '.' is the decimal separator and expand scientific notation.
@@ -214,9 +207,9 @@ class Money implements \JsonSerializable {
 	 * @return self
 	 */
 	public static function fromFloat( float $amount, ?string $currency = null ): self {
-		$currency  = $currency ?? Pricing::get_currency_code();
+		$currency ??= Pricing::get_currency_code();
 		$precision = self::get_precision( $currency );
-		$factor    = pow( 10, $precision );
+		$factor    = 10 ** $precision;
 
 		$cents = (string) (int) round( $amount * $factor );
 		return self::fromCents( $cents, $currency );
@@ -283,7 +276,7 @@ class Money implements \JsonSerializable {
 		$res = bcmul( $this->amount_in_cents, $multiplier_str, 4 );
 		
 		// Pure BCMath Rounding (Round Half Up)
-		$is_negative = strpos( $res, '-' ) === 0;
+		$is_negative = str_starts_with($res, '-');
 		/** @var numeric-string $abs_res */
 		$abs_res     = $is_negative ? substr( $res, 1 ) : $res;
 		/** @var numeric-string $rounded */
@@ -316,7 +309,7 @@ class Money implements \JsonSerializable {
 		$res = bcdiv( $this->amount_in_cents, $divisor_str, 4 );
 		
 		// Pure BCMath Rounding (Round Half Up)
-		$is_negative = strpos( $res, '-' ) === 0;
+		$is_negative = str_starts_with($res, '-');
 		/** @var numeric-string $abs_res */
 		$abs_res     = $is_negative ? substr( $res, 1 ) : $res;
 		/** @var numeric-string $rounded */
@@ -353,7 +346,7 @@ class Money implements \JsonSerializable {
 	 */
 	public function toDecimal( ?int $decimals = null ): string {
 		$currency_precision = self::get_precision( $this->currency );
-		$factor             = function_exists( 'bcpow' ) ? bcpow( '10', (string) $currency_precision ) : (string) pow( 10, $currency_precision );
+		$factor             = function_exists( 'bcpow' ) ? bcpow( '10', (string) $currency_precision ) : (string) 10 ** $currency_precision;
 		/** @var numeric-string $factor */
 		
 		if ( ! function_exists( 'bcdiv' ) ) {
@@ -371,7 +364,7 @@ class Money implements \JsonSerializable {
 
 		if ( $decimals > $currency_precision ) {
 			$parts    = explode( '.', $base_decimal );
-			$fraction = isset( $parts[1] ) ? $parts[1] : '';
+			$fraction = $parts[1] ?? '';
 			return $parts[0] . '.' . str_pad( $fraction, $decimals, '0', STR_PAD_RIGHT );
 		}
 
@@ -401,7 +394,7 @@ class Money implements \JsonSerializable {
 	public function __toString(): string {
 		try {
 			return $this->toDecimal();
-		} catch ( \Throwable $e ) {
+		} catch ( \Throwable ) {
 			return '0.00';
 		}
 	}

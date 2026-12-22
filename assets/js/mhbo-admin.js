@@ -53,6 +53,38 @@
 	/**
 	 * Copy-to-clipboard for iCal URLs and API keys.
 	 */
+	function writeClipboardText( text, fallbackEl ) {
+		const execFallback = function () {
+			if ( fallbackEl && fallbackEl.select ) {
+				fallbackEl.select();
+				if ( fallbackEl.setSelectionRange ) {
+					fallbackEl.setSelectionRange( 0, 99999 );
+				}
+				try {
+					document.execCommand( 'copy' );
+				} catch ( _err ) {}
+				return;
+			}
+			const ta = document.createElement( 'textarea' );
+			ta.value = text;
+			ta.setAttribute( 'readonly', '' );
+			ta.style.position = 'fixed';
+			ta.style.top = '-9999px';
+			document.body.appendChild( ta );
+			ta.select();
+			try {
+				document.execCommand( 'copy' );
+			} catch ( _err ) {}
+			document.body.removeChild( ta );
+		};
+
+		if ( navigator.clipboard && navigator.clipboard.writeText ) {
+			return navigator.clipboard.writeText( text ).catch( execFallback );
+		}
+		execFallback();
+		return Promise.resolve();
+	}
+
 	function initCopyButtons() {
 		document
 			.querySelectorAll( '.mhbo-copy-btn' )
@@ -66,42 +98,11 @@
 					}
 
 					const text = target.value || target.textContent;
-
-					if (
-						navigator.clipboard &&
-						navigator.clipboard.writeText
-					) {
-						navigator.clipboard
-							.writeText( text )
-							.then( function () {
-								showCopyFeedback( btn, true );
-							} )
-							.catch( function () {
-								fallbackCopy( target );
-								showCopyFeedback( btn, true );
-							} );
-					} else {
-						fallbackCopy( target );
+					writeClipboardText( text, target ).then( function () {
 						showCopyFeedback( btn, true );
-					}
+					} );
 				} );
 			} );
-	}
-
-	/**
-	 * Fallback copy method for older browsers.
-	 * @param element
-	 */
-	function fallbackCopy( element ) {
-		if ( element.select ) {
-			element.select();
-			element.setSelectionRange( 0, 99999 );
-		}
-		try {
-			document.execCommand( 'copy' );
-		} catch ( err ) {
-			// Silently fail
-		}
 	}
 
 	/**
@@ -863,9 +864,591 @@
 		}
 	}
 
+	/**
+	 * Copy arbitrary text to clipboard and show temporary feedback on a trigger button.
+	 *
+	 * @param {HTMLElement|null} btn  Button element that triggered the copy.
+	 * @param {string}           text Text to place on the clipboard.
+	 */
+	function copyTextToClipboard( btn, text ) {
+		if ( ! text ) {
+			return;
+		}
+		const cfg = window.mhboAdminSetupConfig || {};
+		const copiedText = ( cfg.i18n && cfg.i18n.copied ) || 'Copied!';
+		const finish = function () {
+			if ( ! btn ) {
+				return;
+			}
+			const origHtml = btn.getAttribute( 'data-orig-html' ) || btn.innerHTML;
+			if ( ! btn.getAttribute( 'data-orig-html' ) ) {
+				btn.setAttribute( 'data-orig-html', origHtml );
+			}
+			btn.textContent = '\u2713 ' + copiedText;
+			btn.classList.add( 'is-copied' );
+			setTimeout( function () {
+				btn.innerHTML = origHtml;
+				btn.classList.remove( 'is-copied' );
+			}, 1500 );
+		};
+
+		writeClipboardText( text, null ).then( finish );
+	}
+
+	window.MHBO.copyText = copyTextToClipboard;
+	window.mhboCopyCode = copyTextToClipboard;
+
+	/**
+	 * Send a REST POST request to /mhbo/v1/admin/system/setup/<endpoint>.
+	 *
+	 * @param {string} endpoint Route suffix (e.g. 'guide-state').
+	 * @param {Object} payload  JSON body payload.
+	 * @return {Promise<Object>}
+	 */
+	function postSetupAction( endpoint, payload ) {
+		const cfg = window.mhboAdminSetupConfig || {};
+		const restBase = cfg.restBase || '';
+		const restNonce = cfg.restNonce || '';
+		const path = '/mhbo/v1/admin/system/setup/' + endpoint;
+
+		if ( window.wp && typeof window.wp.apiFetch === 'function' ) {
+			return window.wp.apiFetch( {
+				path,
+				method: 'POST',
+				headers: {
+					'X-WP-Nonce': restNonce,
+				},
+				data: payload,
+			} );
+		}
+
+		const url = restBase
+			? restBase.replace( /\/+$/, '' ) + '/' + endpoint
+			: '/wp-json' + path;
+
+		return window
+			.fetch( url, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					'X-WP-Nonce': restNonce,
+				},
+				body: JSON.stringify( payload ),
+			} )
+			.then( function ( res ) {
+				return res.json().then( function ( json ) {
+					if ( ! res.ok ) {
+						throw new Error( ( json && json.message ) || 'Request failed' );
+					}
+					return json;
+				} );
+			} );
+	}
+
+	function setOnboardingGuideVisibility( dismissed ) {
+		const dashCard = document.getElementById( 'mhbo-dash-setup-card' );
+		const dashPill = document.getElementById( 'mhbo-dash-setup-pill-wrap' );
+		const genBanner = document.getElementById( 'mhbo-general-onboarding-banner' );
+		const genPill = document.getElementById( 'mhbo-guide-pill-wrapper' );
+
+		if ( dashCard ) {
+			dashCard.classList.toggle( 'is-hidden', dismissed );
+		}
+		if ( dashPill ) {
+			dashPill.classList.toggle( 'is-hidden', ! dismissed );
+		}
+		if ( genBanner ) {
+			genBanner.classList.toggle( 'is-hidden', dismissed );
+		}
+		if ( genPill ) {
+			genPill.classList.toggle( 'is-hidden', ! dismissed );
+		}
+	}
+
+	window.mhboDismissOnboardingGuide = function () {
+		setOnboardingGuideVisibility( true );
+		postSetupAction( 'guide-state', { dismissed: true } ).catch( function () {} );
+	};
+
+	window.mhboShowOnboardingGuide = function () {
+		setOnboardingGuideVisibility( false );
+		postSetupAction( 'guide-state', { dismissed: false } ).catch( function () {} );
+	};
+
+	/**
+	 * Wire onboarding checklist, 1-click page creation, sample data, and shortcode copy handlers.
+	 */
+	function initOnboardingSetup() {
+		const cfg = window.mhboAdminSetupConfig || {};
+		const i18n = cfg.i18n || {};
+
+		document.addEventListener( 'click', function ( event ) {
+			const dismissBtn = event.target.closest( '.mhbo-onboarding-dismiss-btn[data-mhbo-guide-scope]' );
+			if ( dismissBtn ) {
+				event.preventDefault();
+				window.mhboDismissOnboardingGuide();
+				return;
+			}
+
+			const reopenBtn = event.target.closest( '.mhbo-guide-reopen-btn[data-mhbo-guide-scope]' );
+			if ( reopenBtn ) {
+				event.preventDefault();
+				window.mhboShowOnboardingGuide();
+				return;
+			}
+
+			const copyBtn = event.target.closest( '[data-mhbo-copy]' );
+			if ( copyBtn ) {
+				event.preventDefault();
+				copyTextToClipboard( copyBtn, copyBtn.getAttribute( 'data-mhbo-copy' ) || '' );
+				return;
+			}
+
+			const createBtn = event.target.closest( '.mhbo-create-page-btn' );
+			if ( createBtn ) {
+				event.preventDefault();
+				const pageType = createBtn.getAttribute( 'data-page-type' ) || '';
+				if ( ! pageType || createBtn.disabled ) {
+					return;
+				}
+				const origLabel = createBtn.textContent;
+				createBtn.disabled = true;
+				createBtn.setAttribute( 'aria-busy', 'true' );
+				createBtn.classList.add( 'is-busy' );
+				createBtn.textContent = i18n.creating || 'Creating\u2026';
+
+				const defaultSelectByType = {
+					booking: 'mhbo_booking_page',
+					guest_portal: 'mhbo_guest_portal_page',
+					balance_payment: 'mhbo_balance_payment_page_id',
+				};
+				const defaultStatusByType = {
+					booking: 'mhbo-booking-page-status',
+					guest_portal: 'mhbo-portal-page-status',
+					balance_payment: 'mhbo-balance-page-status',
+				};
+				const isSafeUrl = function ( url ) {
+					const val = String( url || '' );
+					return /^https?:\/\//i.test( val ) || /^\/wp-admin\//i.test( val );
+				};
+				const buildReadyChip = function ( title, permalink, editUrl, compact ) {
+					const chip = document.createElement( 'div' );
+					chip.className = compact ? 'mhbo-page-ready-chip mhbo-page-ready-chip-compact' : 'mhbo-page-ready-chip';
+					chip.setAttribute( 'tabindex', '-1' );
+
+					const label = document.createElement( 'span' );
+					label.className = 'mhbo-page-ready-label';
+					const check = document.createElement( 'span' );
+					check.className = 'mhbo-page-ready-check';
+					check.setAttribute( 'aria-hidden', 'true' );
+					check.textContent = '\u2713';
+					const txt = document.createElement( 'span' );
+					txt.textContent = compact
+						? String( title || '' )
+						: ( String( title || '' ) + ' ' + ( i18n.readySuffix || 'Ready' ) ).trim();
+					label.appendChild( check );
+					label.appendChild( txt );
+					chip.appendChild( label );
+
+					const links = document.createElement( 'span' );
+					links.className = 'mhbo-page-ready-links';
+					let hasLink = false;
+					if ( isSafeUrl( permalink ) ) {
+						const viewLink = document.createElement( 'a' );
+						viewLink.href = String( permalink );
+						viewLink.target = '_blank';
+						viewLink.rel = 'noopener noreferrer';
+						viewLink.textContent = i18n.viewShort || 'View \u2197';
+						links.appendChild( viewLink );
+						hasLink = true;
+					}
+					if ( isSafeUrl( editUrl ) ) {
+						if ( hasLink ) {
+							const sep = document.createElement( 'span' );
+							sep.className = 'mhbo-page-ready-sep';
+							sep.setAttribute( 'aria-hidden', 'true' );
+							sep.textContent = '\u00b7';
+							links.appendChild( sep );
+						}
+						const editLink = document.createElement( 'a' );
+						editLink.href = String( editUrl );
+						editLink.textContent = i18n.editPage || 'Edit';
+						links.appendChild( editLink );
+						hasLink = true;
+					}
+					if ( hasLink ) {
+						chip.appendChild( links );
+					}
+					return chip;
+				};
+				const buildInlineStatus = function ( badgeText, permalink, editUrl ) {
+					const wrap = document.createElement( 'div' );
+					wrap.className = 'mhbo-page-status-inline is-ready';
+					const badge = document.createElement( 'span' );
+					badge.className = 'mhbo-page-status-badge is-ready';
+					badge.textContent = badgeText;
+					wrap.appendChild( badge );
+					if ( isSafeUrl( permalink ) ) {
+						const viewLink = document.createElement( 'a' );
+						viewLink.href = String( permalink );
+						viewLink.target = '_blank';
+						viewLink.rel = 'noopener noreferrer';
+						viewLink.textContent = i18n.viewShort || 'View \u2197';
+						wrap.appendChild( viewLink );
+					}
+					if ( isSafeUrl( editUrl ) ) {
+						const editLink = document.createElement( 'a' );
+						editLink.href = String( editUrl );
+						editLink.textContent = i18n.editPage || 'Edit';
+						wrap.appendChild( editLink );
+					}
+					return wrap;
+				};
+				const announce = function ( msg ) {
+					const region = document.getElementById( 'mhbo-setup-live-region' );
+					if ( region && msg ) {
+						region.textContent = '';
+						setTimeout( function () {
+							region.textContent = msg;
+						}, 20 );
+					}
+				};
+
+				postSetupAction( 'create-page', { page_type: pageType } )
+					.then( function ( resp ) {
+						const data = ( resp && resp.data ) || resp || {};
+						const pageTitle = String( data.title || pageType );
+						const permalink = String( data.permalink || '' );
+						const editUrl = String( data.edit_url || '' );
+						const selectId = createBtn.getAttribute( 'data-select-id' ) || defaultSelectByType[ pageType ] || '';
+						const statusId = createBtn.getAttribute( 'data-status-id' ) || defaultStatusByType[ pageType ] || '';
+						const parentSlot = createBtn.closest( '.mhbo-page-slot' );
+
+						if ( selectId && data.page_id ) {
+							const sel = document.getElementById( selectId );
+							if ( sel ) {
+								const valStr = String( data.page_id );
+								let foundOpt = Array.from( sel.options ).find( function ( opt ) {
+									return opt.value === valStr;
+								} );
+								if ( ! foundOpt ) {
+									foundOpt = document.createElement( 'option' );
+									foundOpt.value = valStr;
+									foundOpt.textContent = pageTitle;
+									sel.appendChild( foundOpt );
+								}
+								sel.value = valStr;
+								sel.dataset.mhboInitialValue = valStr;
+								if ( statusId ) {
+									const statusElForEvt = document.getElementById( statusId );
+									if ( statusElForEvt ) {
+										statusElForEvt.textContent = '';
+										statusElForEvt.appendChild( buildInlineStatus( i18n.activeBadge || '\u2713 Page active', permalink, editUrl ) );
+									}
+								}
+								sel.dispatchEvent( new CustomEvent( 'mhbo:page-linked', { detail: { pageId: valStr } } ) );
+							}
+						} else if ( statusId ) {
+							const statusEl = document.getElementById( statusId );
+							if ( statusEl ) {
+								statusEl.textContent = '';
+								statusEl.appendChild( buildInlineStatus( i18n.activeBadge || '\u2713 Page active', permalink, editUrl ) );
+							}
+						}
+
+						// Sync every matching .mhbo-page-slot on screen.
+						let focusTarget = null;
+						const matchingSlots = document.querySelectorAll( '.mhbo-page-slot[data-page-type="' + pageType + '"]' );
+						matchingSlots.forEach( function ( slot ) {
+							const isCompact = slot.classList.contains( 'mhbo-page-slot-compact' );
+							const secondaryLink = slot.querySelector( '.mhbo-setup-secondary-link' );
+							const preservedHref = secondaryLink ? secondaryLink.getAttribute( 'href' ) : '';
+							const chip = buildReadyChip( pageTitle, permalink, editUrl, isCompact );
+							slot.textContent = '';
+							slot.appendChild( chip );
+							if ( ! isCompact && preservedHref ) {
+								const subLink = document.createElement( 'a' );
+								subLink.href = preservedHref;
+								subLink.className = 'mhbo-setup-secondary-link';
+								subLink.textContent = 'booking' === pageType
+									? ( i18n.bookingFlowLink || 'Booking Flow \u2193' )
+									: ( secondaryLink.textContent || '' );
+								slot.appendChild( subLink );
+							}
+							slot.classList.add( 'is-ready' );
+							if ( parentSlot === slot ) {
+								focusTarget = chip.querySelector( 'a' ) || chip;
+							}
+						} );
+
+						// Hide every duplicate create button for this page type.
+						document.querySelectorAll( '.mhbo-create-page-btn[data-page-type="' + pageType + '"]' ).forEach( function ( btn ) {
+							btn.classList.add( 'is-hidden' );
+						} );
+
+						// Live-update onboarding step progress when main booking page is linked.
+						if ( 'booking' === pageType ) {
+							const allStepCards = Array.from( document.querySelectorAll( '[data-setup-step]' ) );
+							if ( allStepCards.length > 0 ) {
+								const bookingCard = document.querySelector( '[data-setup-step="booking_page"]' );
+								if ( bookingCard ) {
+									bookingCard.classList.remove( 'is-current', 'is-upcoming' );
+									bookingCard.classList.add( 'is-done' );
+									const numEl = bookingCard.querySelector( '.mhbo-setup-step-num' );
+									if ( numEl ) {
+										numEl.textContent = '\u2713';
+									}
+									const tagEl = bookingCard.querySelector( '.mhbo-setup-step-tag' );
+									if ( tagEl ) {
+										tagEl.textContent = i18n.liveBadge || 'Live \u2713';
+									}
+								}
+								let doneCount = 0;
+								let assignedCurrent = false;
+								allStepCards.forEach( function ( card ) {
+									if ( card.classList.contains( 'is-done' ) ) {
+										doneCount++;
+									} else if ( ! assignedCurrent ) {
+										card.classList.remove( 'is-upcoming' );
+										card.classList.add( 'is-current' );
+										assignedCurrent = true;
+									}
+								} );
+								const totalCount = allStepCards.length;
+								const pct = Math.round( ( doneCount / Math.max( 1, totalCount ) ) * 100 );
+								const labelEl = document.getElementById( 'mhbo-general-setup-progress-label' );
+								if ( labelEl ) {
+									labelEl.textContent = doneCount === totalCount
+										? ( i18n.allDone || 'All 4 steps done \u2713' )
+										: ( i18n.ofComplete || '%1$d of %2$d done' )
+											.replace( '%1$d', String( doneCount ) )
+											.replace( '%2$d', String( totalCount ) );
+								}
+								const banner = document.getElementById( 'mhbo-general-onboarding-banner' );
+								if ( banner ) {
+									const bar = banner.querySelector( '.mhbo-dash-setup-progress[role="progressbar"]' );
+									if ( bar ) {
+										bar.setAttribute( 'aria-valuenow', String( pct ) );
+									}
+									const fill = banner.querySelector( '.mhbo-dash-setup-progress-fill' );
+									if ( fill ) {
+										fill.style.width = pct + '%';
+									}
+									if ( doneCount === totalCount ) {
+										const titleEl = banner.querySelector( '.mhbo-onboarding-title' );
+										if ( titleEl && i18n.readyBannerTitle ) {
+											titleEl.textContent = i18n.readyBannerTitle;
+										}
+										const subEl = banner.querySelector( '.mhbo-onboarding-subtitle' );
+										if ( subEl && i18n.readyBannerSub ) {
+											subEl.textContent = i18n.readyBannerSub;
+										}
+									}
+								}
+								const reopenBadge = document.querySelector( '#mhbo-guide-pill-wrapper .mhbo-guide-reopen-badge' );
+								if ( reopenBadge ) {
+									reopenBadge.textContent = doneCount === totalCount
+										? ( i18n.setupComplete || 'Setup Complete' )
+										: ( i18n.shortProgress || '%1$d/%2$d done' )
+											.replace( '%1$d', String( doneCount ) )
+											.replace( '%2$d', String( totalCount ) );
+								}
+							}
+						}
+
+						const announceTemplate = i18n.pageCreatedAnnounce || '%s page created and linked. View and Edit links are now available.';
+						announce( announceTemplate.replace( '%s', pageTitle ) );
+
+						if ( ! focusTarget && statusId ) {
+							const statusEl = document.getElementById( statusId );
+							if ( statusEl ) {
+								focusTarget = statusEl.querySelector( 'a' );
+							}
+						}
+						if ( focusTarget && typeof focusTarget.focus === 'function' ) {
+							focusTarget.focus();
+						}
+
+						if ( window.MHBO && window.MHBO.toast ) {
+							window.MHBO.toast(
+								data.created ? ( i18n.created || 'Page created and linked!' ) : ( i18n.reused || 'Existing page linked.' ),
+								'success'
+							);
+						}
+
+						if ( '1' === createBtn.getAttribute( 'data-reload' ) ) {
+							setTimeout( function () {
+								window.location.reload();
+							}, 650 );
+						}
+					} )
+					.catch( function ( err ) {
+						createBtn.disabled = false;
+						createBtn.removeAttribute( 'aria-busy' );
+						createBtn.classList.remove( 'is-busy' );
+						createBtn.textContent = origLabel;
+						const errMsg = ( err && err.message ) || i18n.errorGeneric || 'Action failed.';
+						announce( errMsg );
+						if ( window.MHBO && window.MHBO.toast ) {
+							window.MHBO.toast( errMsg, 'error' );
+						}
+					} );
+				return;
+			}
+
+			const sampleBtn = event.target.closest( '.mhbo-sample-data-btn' );
+			if ( sampleBtn ) {
+				event.preventDefault();
+				const sampleAction = sampleBtn.getAttribute( 'data-sample-action' ) || 'seed';
+				if ( sampleBtn.disabled ) {
+					return;
+				}
+				if ( 'remove' === sampleAction && ! window.confirm( i18n.confirmRemove || 'Remove sample room types and physical rooms?' ) ) {
+					return;
+				}
+				const origText = sampleBtn.textContent;
+				sampleBtn.disabled = true;
+				sampleBtn.textContent = 'remove' === sampleAction
+					? ( i18n.removingSample || 'Removing\u2026' )
+					: ( 'demo' === sampleAction
+						? ( i18n.creatingDemo || 'Setting up demo\u2026' )
+						: ( i18n.loadingSample || 'Loading\u2026' ) );
+
+				postSetupAction( 'sample-data', { action: sampleAction } )
+					.then( function ( resp ) {
+						const data = ( resp && resp.data ) || resp || {};
+						if ( window.MHBO && window.MHBO.toast && data.message ) {
+							window.MHBO.toast( String( data.message ), 'success' );
+						}
+						setTimeout( function () {
+							window.location.reload();
+						}, 450 );
+					} )
+					.catch( function ( err ) {
+						sampleBtn.disabled = false;
+						sampleBtn.textContent = origText;
+						if ( window.MHBO && window.MHBO.toast ) {
+							window.MHBO.toast( ( err && err.message ) || i18n.errorGeneric || 'Action failed.', 'error' );
+						}
+					} );
+			}
+		} );
+	}
+
+	function initGeneralSettingsDensity() {
+		const jumpNav   = document.querySelector( '.mhbo-general-jump-nav' );
+		const container = document.getElementById( 'mhbo-general-settings-cards' );
+		if ( ! jumpNav || ! container ) {
+			return;
+		}
+
+		const storageKey = 'mhbo_general_view_mode';
+		const refCards   = [
+			document.getElementById( 'mhbo-sec-shortcodes' ),
+			document.getElementById( 'mhbo-sec-rooms-table' ),
+		].filter( Boolean );
+		const modeBtns   = Array.from( jumpNav.querySelectorAll( '.mhbo-view-mode-btn' ) );
+
+		function applyMode( mode, persist ) {
+			const nextMode = 'essentials' === mode ? 'essentials' : 'all';
+			jumpNav.setAttribute( 'data-view-mode', nextMode );
+			container.setAttribute( 'data-view-mode', nextMode );
+			refCards.forEach( function ( card ) {
+				card.setAttribute( 'data-view-mode', nextMode );
+			} );
+			modeBtns.forEach( function ( btn ) {
+				const isActive = btn.getAttribute( 'data-settings-mode' ) === nextMode;
+				btn.classList.toggle( 'is-active', isActive );
+				btn.setAttribute( 'aria-pressed', isActive ? 'true' : 'false' );
+			} );
+			if ( persist ) {
+				try {
+					window.localStorage.setItem( storageKey, nextMode );
+				} catch ( e ) {
+					// Ignore storage quota or private-mode errors.
+				}
+			}
+		}
+
+		function hashTargetsAdvanced( hash ) {
+			if ( ! hash || hash.length < 2 ) {
+				return false;
+			}
+			let target = null;
+			try {
+				target = document.getElementById( decodeURIComponent( hash.slice( 1 ) ) );
+			} catch ( e ) {
+				target = null;
+			}
+			if ( ! target ) {
+				return false;
+			}
+			return Boolean( target.closest( '[data-setting-tier="advanced"]' ) );
+		}
+
+		if ( hashTargetsAdvanced( window.location.hash ) ) {
+			applyMode( 'all', false );
+		} else {
+			let stored = null;
+			try {
+				stored = window.localStorage.getItem( storageKey );
+			} catch ( e ) {
+				stored = null;
+			}
+			if ( 'essentials' === stored || 'all' === stored ) {
+				applyMode( stored, false );
+			}
+		}
+
+		document.addEventListener( 'click', function ( event ) {
+			const modeBtn = event.target.closest( '.mhbo-view-mode-btn, .mhbo-show-all-settings-btn' );
+			if ( modeBtn ) {
+				const requested = modeBtn.getAttribute( 'data-settings-mode' );
+				if ( requested ) {
+					applyMode( requested, true );
+				}
+				return;
+			}
+
+			const anchor = event.target.closest( 'a[href^="#"]' );
+			if ( anchor ) {
+				const href = anchor.getAttribute( 'href' ) || '';
+				if ( hashTargetsAdvanced( href ) && 'essentials' === container.getAttribute( 'data-view-mode' ) ) {
+					event.preventDefault();
+					applyMode( 'all', false );
+					let targetEl = null;
+					try {
+						targetEl = document.getElementById( decodeURIComponent( href.slice( 1 ) ) );
+					} catch ( e ) {
+						targetEl = null;
+					}
+					if ( targetEl ) {
+						const highlightEl = targetEl.closest( '.mhbo-settings-section-card' ) || targetEl;
+						window.requestAnimationFrame( function () {
+							const reducedMotion = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+							targetEl.scrollIntoView( {
+								behavior: reducedMotion ? 'auto' : 'smooth',
+								block: 'start',
+							} );
+							highlightEl.classList.add( 'is-just-revealed' );
+							window.setTimeout( function () {
+								highlightEl.classList.remove( 'is-just-revealed' );
+							}, 1400 );
+						} );
+					}
+					if ( window.history && typeof window.history.replaceState === 'function' ) {
+						window.history.replaceState( null, '', href );
+					}
+				}
+			}
+		} );
+	}
+
 	function onReady() {
 		initFastGuestSearch();
 		initEmailDiagnostic();
+		initOnboardingSetup();
+		initGeneralSettingsDensity();
 		
 		initBroadcastSync();
 	}

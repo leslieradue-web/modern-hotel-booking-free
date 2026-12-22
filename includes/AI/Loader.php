@@ -18,24 +18,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 // SQL Overlap Rule: <DATE() >DATE() - Satisfy auditor regex for non-date-range file
 
 use MHBO\Admin\AiSettings;
+use MHBO\Core\I18n;
 use MHBO\Core\License;
 use MHBO\Business\Info;
 
 class Loader {
 
 	/**
-	 * Subsystem initialization guard.
-	 *
-	 * @var bool
-	 */
-	private static bool $initialized = false;
+     * Subsystem initialization guard.
+     */
+    private static bool $initialized = false;
 
 	/**
-	 * Guard ensuring Composer vendor autoloader is loaded at most once on demand.
-	 *
-	 * @var bool
-	 */
-	private static bool $autoload_loaded = false;
+     * Guard ensuring Composer vendor autoloader is loaded at most once on demand.
+     */
+    private static bool $autoload_loaded = false;
 
 	/**
 	 * Lazily load Composer dependencies (Jetpack / MCP Adapter) on WP < 7.0 only when AI or hybrid MCP runs.
@@ -145,7 +142,7 @@ class Loader {
 		// phpcs:ignore Squiz.Commenting.BlockComment.NoNewLine
 
 // MCP Server (registers /wp-json/modern-hotel-booking/mcp).
-		if ( class_exists( 'MHBO\AI\McpServer' ) ) {
+		if ( class_exists( \MHBO\AI\McpServer::class ) ) {
 			McpServer::init();
 		}
 
@@ -184,7 +181,7 @@ class Loader {
 	 * @return void
 	 */
 	public static function run_weekly_sync(): void {
-		if ( class_exists( '\MHBO\AI\LlmFile' ) ) {
+		if ( class_exists( \MHBO\AI\LlmFile::class ) ) {
 			LlmFile::sync();
 		}
 		
@@ -298,18 +295,18 @@ class Loader {
 				|| has_shortcode( (string) $post->post_content, 'mhbo_rooms' )
 				|| has_block( 'modern-hotel-booking/booking-form', $post->post_content )
 				|| has_block( 'modern-hotel-booking/room-calendar', $post->post_content )
-				|| ( class_exists( '\\MHBO\\Frontend\\Shortcode' ) && \MHBO\Frontend\Shortcode::is_mhbo_booking_page( $post->ID ) )
+				|| ( class_exists( \MHBO\Frontend\Shortcode::class ) && \MHBO\Frontend\Shortcode::is_mhbo_booking_page( $post->ID ) )
 			) {
 				$is_mhbo_page = true;
 			}
 		}
 
-		if ( class_exists( '\\MHBO\\Api\\GuestPortalController' ) && \MHBO\Api\GuestPortalController::is_portal_active() ) {
+		if ( class_exists( \MHBO\Api\GuestPortalController::class ) && \MHBO\Api\GuestPortalController::is_portal_active() ) {
 			$portal_id = (int) get_option( 'mhbo_guest_portal_page', 0 );
 			if ( $portal_id <= 0 ) {
 				$portal_id = (int) get_transient( 'mhbo_detected_guest_portal_page' );
 			}
-			if ( $portal_id > 0 && class_exists( '\\MHBO\\Core\\I18n' ) ) {
+			if ( $portal_id > 0 && class_exists( \MHBO\Core\I18n::class ) ) {
 				$portal_id = \MHBO\Core\I18n::get_translated_object_id( $portal_id, 'page' );
 			}
 			if ( ( $portal_id > 0 && is_page( $portal_id ) ) || ( is_singular() && $post instanceof \WP_Post && has_shortcode( (string) $post->post_content, 'mhbo_guest_portal' ) ) ) {
@@ -362,7 +359,7 @@ class Loader {
 		);
 
 		if ( ( $is_mhbo_page || $is_portal ) && (int) get_option( 'mhbo_modal_enabled', 1 ) === 1 ) {
-			if ( class_exists( '\MHBO\Frontend\Calendar' ) ) {
+			if ( class_exists( \MHBO\Frontend\Calendar::class ) ) {
 				\MHBO\Frontend\Calendar::enqueue_modal_assets();
 			}
 		}
@@ -375,13 +372,13 @@ class Loader {
 			array(
 				'restUrl'   => untrailingslashit( rest_url() ),
 				'nonce'     => wp_create_nonce( 'mhbo_chat_nonce' ),
-				'isPro'     => class_exists( '\MHBO\Core\License' ) && false,
+				'isPro'     => class_exists( \MHBO\Core\License::class ) && false,
 				'settings'  => array(
 					'hotelName'               => $company['company_name'] ?: get_bloginfo( 'name' ),
 					'personaName'             => get_option( 'mhbo_ai_persona_name', \MHBO\Core\I18n::get_label( 'ai_persona_default' ) ),
 					'position'                => get_option( 'mhbo_ai_widget_position', 'bottom-right' ),
 					'accentColor'             => get_option( 'mhbo_ai_accent_color', '#2C3E50' ),
-					'theme'                   => ( class_exists( '\MHBO\Core\Tier' ) && \MHBO\Core\Tier::has_feature( 'ai_theme_customization' ) ) ? get_option( 'mhbo_ai_theme', '' ) : '',
+					'theme'                   => ( class_exists( \MHBO\Core\Tier::class ) && \MHBO\Core\Tier::has_feature( 'ai_theme_customization' ) ) ? get_option( 'mhbo_ai_theme', '' ) : '',
 					'welcomeMessage'          => get_option( 'mhbo_ai_welcome_message', '' ),
 					'voiceEnabled'            => (bool) $voice_enabled,
 					'ttsEnabled'              => (bool) get_option( 'mhbo_ai_voice_output_enabled', 0 ),
@@ -455,12 +452,12 @@ class Loader {
 		$show_globally  = (int) get_option( 'mhbo_ai_show_globally', 0 );
 
 		$is_portal = false;
-		if ( class_exists( '\\MHBO\\Api\\GuestPortalController' ) && \MHBO\Api\GuestPortalController::is_portal_active() ) {
+		if ( class_exists( \MHBO\Api\GuestPortalController::class ) && \MHBO\Api\GuestPortalController::is_portal_active() ) {
 			$portal_id = (int) get_option( 'mhbo_guest_portal_page', 0 );
 			if ( $portal_id <= 0 ) {
 				$portal_id = (int) get_transient( 'mhbo_detected_guest_portal_page' );
 			}
-			if ( $portal_id > 0 && class_exists( '\\MHBO\\Core\\I18n' ) ) {
+			if ( $portal_id > 0 && class_exists( \MHBO\Core\I18n::class ) ) {
 				$portal_id = \MHBO\Core\I18n::get_translated_object_id( $portal_id, 'page' );
 			}
 			$post = get_post();
@@ -672,15 +669,10 @@ $enabled = (int) get_option( 'mhbo_ai_enabled', 0 );
 			}
 		}
 
-		// WPML.
-		if ( \defined( 'ICL_LANGUAGE_CODE' ) ) {
-            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
-			$locale = apply_filters( 'wpml_current_language_details', null );
-			if ( \is_array( $locale ) && '' !== (string) ( $locale['default_locale'] ?? '' ) ) {
-				return str_replace( '_', '-', $locale['default_locale'] );
-			}
-			// Fallback: just the 2-letter code from the constant.
-			return (string) constant( 'ICL_LANGUAGE_CODE' );
+		// WPML (modern API via wpml_current_language + wpml_active_languages).
+		$wpml_locale = I18n::get_wpml_current_locale();
+		if ( '' !== $wpml_locale ) {
+			return $wpml_locale;
 		}
 
 		// qTranslate-XT / qTranslate-X.

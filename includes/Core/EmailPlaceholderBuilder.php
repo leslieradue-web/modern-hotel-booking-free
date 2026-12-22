@@ -43,7 +43,7 @@ $start_dt = new \DateTime( $check_in_date . ' ' . $ci_time, $tz );
 			$end_dt = new \DateTime( $check_out_date . ' ' . $co_time, $tz );
 			$end_dt->setTimezone( new \DateTimeZone( 'UTC' ) );
 			$dtend = 'DTEND:' . $end_dt->format( 'Ymd\THis\Z' );
-		} catch ( \Exception $e ) {
+		} catch ( \Exception ) {
 			// Fallback to all-day events if parsing fails
 			$dtstart = 'DTSTART;VALUE=DATE:' . wp_date( 'Ymd', (int) ( strtotime( $check_in_date ) ?: time() ) );
 			$dtend   = 'DTEND;VALUE=DATE:' . wp_date( 'Ymd', (int) ( strtotime( $check_out_date ) ?: time() ) );
@@ -71,7 +71,7 @@ $start_dt = new \DateTime( $check_in_date . ' ' . $ci_time, $tz );
 	public static function get_business_placeholders( string $lang = '' ): array {
 		$placeholders = array();
 
-		if ( class_exists( 'MHBO\Business\Info' ) ) {
+		if ( class_exists( \MHBO\Business\Info::class ) ) {
 			$company  = \MHBO\Business\Info::get_company();
 			$whatsapp = \MHBO\Business\Info::get_whatsapp();
 
@@ -97,7 +97,7 @@ $start_dt = new \DateTime( $check_in_date . ' ' . $ci_time, $tz );
 
 			$placeholders['{company_name}']         = esc_html( (string) ( I18n::decode( (string) $c_name, $lang ) ?? $c_name ) );
 			$placeholders['{hotel_name}']           = esc_html( (string) ( I18n::decode( (string) $c_name, $lang ) ?? $c_name ) );
-			$placeholders['{company_address}']      = esc_html( (string) ( I18n::decode( (string) $c_addr, $lang ) ?? '' ) );
+			$placeholders['{company_address}']      = esc_html( I18n::decode( $c_addr, $lang ) ?? '' );
 			$placeholders['{company_phone}']        = esc_html( (string) $c_phone );
 			$placeholders['{company_email}']        = esc_html( (string) ( $company['email'] ?? '' ) );
 			$placeholders['{company_website}']      = esc_html( (string) ( $company['website'] ?? '' ) );
@@ -222,7 +222,7 @@ $portal_card_heading = $has_self_sv
 
 		// Cache payment amounts once — avoids repeated ledger parsing per email.
 		$ph_amts                  = class_exists( Pricing::class ) ? Pricing::get_booking_payment_amounts( $booking ) : null;
-		$is_cancelled_or_refunded = in_array( (string) $status, array( 'cancelled', 'refunded' ), true )
+		$is_cancelled_or_refunded = in_array( $status, array( 'cancelled', 'refunded' ), true )
 			|| in_array( (string) ( $booking->status ?? '' ), array( 'cancelled', 'refunded' ), true );
 		$ph_zero_currency_fmt     = ( null !== $ph_amts )
 			? I18n::format_currency( Money::fromCents( 0, $ph_amts['remaining']->getCurrency() )->toDecimal() )
@@ -241,6 +241,9 @@ $portal_card_heading = $has_self_sv
 		$ph_checkout_time = HotelTime::get_checkout_time();
 
 $discount_row = '';
+
+$due_type_dep = __( 'Deposit Required', 'modern-hotel-booking' );
+		$due_type_bal = __( 'Balance Due', 'modern-hotel-booking' );
 
 $placeholders = array(
 			// Core IDs & References
@@ -269,15 +272,15 @@ $placeholders = array(
 				: I18n::format_currency( Money::fromDecimal( (string) ( $booking->payment_amount ?? 0 ) ) ),
 			'{due_now}'                 => $ph_due_now_fmt,
 			'{amount_due_now}'          => $ph_due_now_fmt,
-			'{due_type}'                => ( null !== $ph_amts ? ( 'deposit' === $ph_amts['due_type'] ? I18n::get_label( 'label_deposit_required' ) : I18n::get_label( 'label_balance_due' ) ) : '' ),
+			'{due_type}'                => ( null !== $ph_amts ? ( 'deposit' === $ph_amts['due_type'] ? $due_type_dep : $due_type_bal ) : '' ),
 			'{remaining_balance}'       => $ph_remaining_fmt,
 			'{amount_outstanding}'      => $ph_remaining_fmt,
 			'{payment_ledger}'          => EmailHtmlRenderer::render_payment_ledger_html( $booking ),
 			'{payment_transaction_id}'  => esc_html( $booking->payment_transaction_id ?? '' ),
 			'{payment_date}'            => esc_html( $booking->payment_date ?? '' ),
 			'{payment_method}'          => esc_html( I18n::translate_payment_method( (string) ( $booking->payment_method ?? '' ) ) ),
-			'{status}'                  => I18n::translate_status( (string) $status ),
-			'{room_name}'               => esc_html( (string) ( I18n::decode( (string) ( $booking->room_name ?? '' ), $lang ) ?? '' ) ),
+			'{status}'                  => I18n::translate_status( $status ),
+			'{room_name}'               => esc_html( I18n::decode( (string) ( $booking->room_name ?? '' ), $lang ) ?? '' ),
 			'{room_number}'             => esc_html( (string) ( $booking->room_number ?? '' ) ),
 
 			// Customer Information
@@ -320,7 +323,22 @@ $placeholders = array(
 			'{reservation_breakdown}'   => $reservation_breakdown_html,
 			'{discount_row}'            => $discount_row,
 			'{payment_note_row}'        => '',
-			
+
+			// Tier-gated defaults (always defined so stripped/inactive tokens never leak raw braces).
+			'{access_pin_card}'            => '',
+			'{access_pin}'                 => '',
+			'{lockbox_location}'           => '',
+			'{lockbox_instructions}'       => '',
+			'{reset_next_pin}'             => '',
+			'{lockbox_reset_instructions}' => '',
+			'{confirm_reset_button}'       => '',
+			'{confirm_reset_url}'          => '',
+			'{balance_pay_button}'         => '',
+			'{balance_payment_link}'       => '',
+			'{deposit_details}'            => '',
+			'{review_links}'               => '',
+			'{coupon_code}'                => '',
+			'{coupon_discount}'            => '',
 		);
 
 // Add Business Information Placeholders
@@ -342,7 +360,7 @@ foreach ( $additional as $k => $v ) {
 	 * @return string The processed text.
 	 */
 	public static function apply_placeholders( string $text, array $placeholders ): string {
-		if ( '' === (string) $text ) {
+		if ( '' === $text ) {
 			return '';
 		}
 
@@ -455,5 +473,24 @@ foreach ( $additional as $k => $v ) {
 		}
 
 		return $file_path;
+	}
+
+	/**
+	 * Check whether a recipient email or booking source represents a synthetic iCal placeholder.
+	 *
+	 * @param string $email  Sanitized recipient email address.
+	 * @param string $source Booking source identifier.
+	 * @return bool True if recipient should never be mailed.
+	 */
+	public static function is_synthetic_or_ical_recipient( string $email, string $source = '' ): bool {
+		$norm_source = strtolower( trim( $source ) );
+		if ( in_array( $norm_source, array( 'ical', 'ical_import' ), true ) ) {
+			return true;
+		}
+		$norm_email = strtolower( trim( $email ) );
+		if ( '' === $norm_email || in_array( $norm_email, array( 'guest@pending.local', 'ical@external.local', 'deleted@site.invalid', 'external@import' ), true ) ) {
+			return true;
+		}
+		return str_ends_with( $norm_email, '.local' ) || str_ends_with( $norm_email, '.import' ) || str_ends_with( $norm_email, '.invalid' );
 	}
 }

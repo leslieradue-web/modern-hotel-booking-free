@@ -5,6 +5,133 @@
 ( function () {
 	'use strict';
 
+	let flatpickrUid = 0;
+
+	function assignFlatpickrHeaderIds( instance ) {
+		if ( ! instance ) {
+			return;
+		}
+		flatpickrUid += 1;
+		const uid = flatpickrUid;
+		if (
+			instance.monthsDropdownContainer &&
+			! instance.monthsDropdownContainer.id
+		) {
+			instance.monthsDropdownContainer.id = 'mhbo-fp-month-' + uid;
+			if ( ! instance.monthsDropdownContainer.name ) {
+				instance.monthsDropdownContainer.name = 'mhbo_fp_month_' + uid;
+			}
+		}
+		if (
+			instance.currentYearElement &&
+			! instance.currentYearElement.id
+		) {
+			instance.currentYearElement.id = 'mhbo-fp-year-' + uid;
+			if ( ! instance.currentYearElement.name ) {
+				instance.currentYearElement.name = 'mhbo_fp_year_' + uid;
+			}
+		}
+	}
+
+	function resolveFlatpickrLocale( langCode, localeCode, serverL10n ) {
+		const firstDayOfWeek =
+			serverL10n && typeof serverL10n.firstDayOfWeek === 'number'
+				? serverL10n.firstDayOfWeek
+				: 1;
+		const rangeSeparator =
+			serverL10n && serverL10n.rangeSeparator
+				? serverL10n.rangeSeparator
+				: ' — ';
+		const lang = String( langCode || '' )
+			.toLowerCase()
+			.split( /[-_]/ )[ 0 ];
+		const bcp47 = String(
+			localeCode || document.documentElement.lang || lang || 'en'
+		).replace( /_/g, '-' );
+
+		if (
+			lang &&
+			typeof flatpickr !== 'undefined' &&
+			flatpickr.l10ns &&
+			flatpickr.l10ns[ lang ]
+		) {
+			return Object.assign( {}, flatpickr.l10ns[ lang ], {
+				firstDayOfWeek,
+			} );
+		}
+
+		if (
+			serverL10n &&
+			serverL10n.months &&
+			Array.isArray( serverL10n.months.longhand ) &&
+			serverL10n.months.longhand.length === 12 &&
+			serverL10n.weekdays &&
+			Array.isArray( serverL10n.weekdays.shorthand ) &&
+			serverL10n.weekdays.shorthand.length === 7
+		) {
+			return serverL10n;
+		}
+
+		if (
+			lang &&
+			lang !== 'en' &&
+			typeof Intl !== 'undefined' &&
+			typeof Intl.DateTimeFormat === 'function'
+		) {
+			try {
+				const cap = ( s ) =>
+					s ? s.charAt( 0 ).toUpperCase() + s.slice( 1 ) : s;
+				const wdShortFmt = new Intl.DateTimeFormat( bcp47, {
+					weekday: 'short',
+					timeZone: 'UTC',
+				} );
+				const wdLongFmt = new Intl.DateTimeFormat( bcp47, {
+					weekday: 'long',
+					timeZone: 'UTC',
+				} );
+				const mShortFmt = new Intl.DateTimeFormat( bcp47, {
+					month: 'short',
+					timeZone: 'UTC',
+				} );
+				const mLongFmt = new Intl.DateTimeFormat( bcp47, {
+					month: 'long',
+					timeZone: 'UTC',
+				} );
+
+				const wdShort = [];
+				const wdLong = [];
+				for ( let d = 0; d < 7; d++ ) {
+					const dt = new Date( Date.UTC( 2026, 0, 4 + d, 12 ) );
+					wdShort.push(
+						cap( wdShortFmt.format( dt ).replace( /\.$/, '' ) )
+					);
+					wdLong.push( cap( wdLongFmt.format( dt ) ) );
+				}
+
+				const mShort = [];
+				const mLong = [];
+				for ( let m = 0; m < 12; m++ ) {
+					const dt = new Date( Date.UTC( 2026, m, 15, 12 ) );
+					mShort.push(
+						cap( mShortFmt.format( dt ).replace( /\.$/, '' ) )
+					);
+					mLong.push( cap( mLongFmt.format( dt ) ) );
+				}
+
+				return {
+					weekdays: { shorthand: wdShort, longhand: wdLong },
+					months: { shorthand: mShort, longhand: mLong },
+					firstDayOfWeek,
+					rangeSeparator,
+				};
+			} catch ( _e ) {
+				// Fall back cleanly to default English locale below.
+			}
+		}
+
+		return { firstDayOfWeek, rangeSeparator };
+	}
+
 	// Future booking window limits (dynamic settings with safe fallbacks)
 	function getMaxAdvanceDays() {
 		if (
@@ -308,6 +435,11 @@
 						offset_days: offset,
 						days_limit: limit,
 					} );
+					const activeLocale =
+						mhbo_calendar.locale || mhbo_calendar.current_lang || '';
+					if ( activeLocale ) {
+						params.set( 'mhbo_locale', activeLocale );
+					}
 					const fetchOpts = {
 						method: 'GET',
 						headers: {
@@ -318,7 +450,11 @@
 						fetchOpts.signal = reqController.signal;
 					}
 					fetch(
-						mhbo_calendar.rest_url + '?' + params.toString(),
+						mhbo_calendar.rest_url +
+							( mhbo_calendar.rest_url.includes( '?' )
+								? '&'
+								: '?' ) +
+							params.toString(),
 						fetchOpts
 					)
 						.then( ( res ) => {
@@ -555,6 +691,11 @@ if ( preloadedData && Array.isArray( preloadedData ) ) {
 					if ( currentHash ) {
 						params.set( 'known_hash', currentHash );
 					}
+					const activeLocale =
+						mhbo_calendar.locale || mhbo_calendar.current_lang || '';
+					if ( activeLocale ) {
+						params.set( 'mhbo_locale', activeLocale );
+					}
 					const fetchOpts = {
 						method: 'GET',
 						headers: {
@@ -565,7 +706,11 @@ if ( preloadedData && Array.isArray( preloadedData ) ) {
 						fetchOpts.signal = reqController.signal;
 					}
 					fetch(
-						mhbo_calendar.rest_url + '?' + params.toString(),
+						mhbo_calendar.rest_url +
+							( mhbo_calendar.rest_url.includes( '?' )
+								? '&'
+								: '?' ) +
+							params.toString(),
 						fetchOpts
 					)
 						.then( ( response ) => {
@@ -655,6 +800,11 @@ if ( preloadedData && Array.isArray( preloadedData ) ) {
 						offset_days: 0,
 						days_limit: initialDays,
 					} );
+					const activeLocale =
+						mhbo_calendar.locale || mhbo_calendar.current_lang || '';
+					if ( activeLocale ) {
+						params.set( 'mhbo_locale', activeLocale );
+					}
 					const fetchOpts = {
 						method: 'GET',
 						headers: {
@@ -665,7 +815,11 @@ if ( preloadedData && Array.isArray( preloadedData ) ) {
 						fetchOpts.signal = reqController.signal;
 					}
 					fetch(
-						mhbo_calendar.rest_url + '?' + params.toString(),
+						mhbo_calendar.rest_url +
+							( mhbo_calendar.rest_url.includes( '?' )
+								? '&'
+								: '?' ) +
+							params.toString(),
 						fetchOpts
 					)
 						.then( ( response ) => {
@@ -1420,16 +1574,12 @@ if ( preloadedData && Array.isArray( preloadedData ) ) {
 						return;
 					}
 
-					// Determine locale dynamically based on loaded scripts
-					let locale = 'en';
-					if (
-						mhbo_calendar.current_lang &&
-						typeof flatpickr !== 'undefined' &&
-						flatpickr.l10ns &&
-						flatpickr.l10ns[ mhbo_calendar.current_lang ]
-					) {
-						locale = mhbo_calendar.current_lang;
-					}
+					// Determine locale dynamically based on loaded scripts, WP locale, or Intl fallback
+					const locale = resolveFlatpickrLocale(
+						mhbo_calendar.current_lang,
+						mhbo_calendar.locale,
+						mhbo_calendar.flatpickr_l10n
+					);
 
 					picker = flatpickr( inlineContainer, {
 						inline: true,
@@ -1444,6 +1594,9 @@ if ( preloadedData && Array.isArray( preloadedData ) ) {
 						disableMobile: true,
 						showMonths: 1,
 						locale,
+						onReady( _selectedDates, _dateStr, instance ) {
+							assignFlatpickrHeaderIds( instance );
+						},
 						onChange( selectedDates, dateStr, instance ) {
 							// Clear errors on change
 							if ( errorBox ) {
@@ -2697,12 +2850,20 @@ if ( preloadedData && Array.isArray( preloadedData ) ) {
 						);
 						if ( dateValEls.length >= 2 ) {
 							const fmtOpts = {
-								month: 'short',
+								month: 'long',
 								day: 'numeric',
 								year: 'numeric',
 							};
 							const docLang =
-								document.documentElement.lang || 'en-US';
+								( typeof mhbo_calendar !== 'undefined' &&
+								mhbo_calendar.locale
+									? String( mhbo_calendar.locale ).replace(
+											'_',
+											'-'
+									  )
+									: '' ) ||
+								document.documentElement.lang ||
+								'en-US';
 							dateValEls[ 0 ].textContent =
 								start.toLocaleDateString( docLang, fmtOpts );
 							dateValEls[ 1 ].textContent =

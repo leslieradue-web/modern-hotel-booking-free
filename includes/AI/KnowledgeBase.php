@@ -229,7 +229,8 @@ return "=== CONCIERGE RULEBOOK (2026) ===\n" .
 
 		$page_id = (int) get_option( 'mhbo_booking_page', 0 );
 		if ( $page_id > 0 ) {
-			$url = get_permalink( $page_id );
+			$page_id = I18n::get_translated_page_id( $page_id );
+			$url     = get_permalink( $page_id );
 			if ( $url ) {
 				return esc_url_raw( $url );
 			}
@@ -253,7 +254,7 @@ return "=== CONCIERGE RULEBOOK (2026) ===\n" .
 		$non_r       = (bool) get_option( 'mhbo_deposit_non_refundable', 0 );
 		$refund_note = $non_r ? ' (non-refundable)' : '';
 
-		return match ( (string) $type ) {
+		return match ( $type ) {
 			// Standard first night rate logic.
 			'first_night' => \sprintf(
 				// translators: %1$s: optional refund policy note e.g. " (non-refundable)"
@@ -265,7 +266,7 @@ return "=== CONCIERGE RULEBOOK (2026) ===\n" .
 			'fixed' => \sprintf(
 				// translators: %1$s: deposit amount, %2$s: currency symbol, %3$s: optional refund policy note
 				\__( '- A deposit of %1$s %2$s is required at booking time%3$s.', 'modern-hotel-booking' ),
-				\number_format( (float) $value, 2 ),
+				\number_format( $value, 2 ),
 				(string) \get_option( 'mhbo_currency_symbol', '$' ),
 				(string) $refund_note
 			),

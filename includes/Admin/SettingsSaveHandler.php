@@ -25,11 +25,9 @@ use MHBO\Core\Tier;
 class SettingsSaveHandler {
 
 	/**
-	 * Parent Settings facade for shared field sanitization helpers.
-	 *
-	 * @var Settings
-	 */
-	private Settings $settings;
+     * Parent Settings facade for shared field sanitization helpers.
+     */
+    private Settings $settings;
 
 	/**
 	 * Constructor.
@@ -49,6 +47,16 @@ class SettingsSaveHandler {
             return;
         }
 
+        // Save Automated Email Trigger toggles
+        if ( 'emails' === sanitize_key( wp_unslash( $data['mhbo_save_tab'] ) ) ) {
+            foreach ( array( 'mhbo_email_send_on_confirmed', 'mhbo_email_send_on_payment_collected', 'mhbo_email_send_on_pending' ) as $email_trigger_opt ) {
+                if ( isset( $data[ $email_trigger_opt ] ) ) {
+                    $raw_flag = (string) wp_unslash( $data[ $email_trigger_opt ] );
+                    update_option( $email_trigger_opt, '1' === $raw_flag ? 1 : 0 );
+                }
+            }
+        }
+
         // Save Emails
         $allowed_email_statuses = array(
             'pending',
@@ -65,12 +73,12 @@ class SettingsSaveHandler {
             'admin_modification_request',
             'admin_cancellation_request',
             'admin_cancellation',
-            
-        );
+
+);
         if (isset($data['mhbo_email_templates']) && is_array($data['mhbo_email_templates'])) {
             $is_pro_save = class_exists( Tier::class ) && Tier::is_effective_at_least( Tier::TIER_PRO );
             
-            $pro_only_statuses = array('balance_payment', 'balance_payment_confirmed', 'vip_coupon', 'review_request');
+            $pro_only_statuses = array('balance_payment', 'balance_payment_confirmed', 'vip_coupon', 'review_request', 'access_instructions', 'checkout_lockbox_reset');
 
             // 2026 BP: Rule 11 - Decouple extraction from sanitization.
             $raw_email_templates = wp_unslash($data['mhbo_email_templates']);
@@ -88,12 +96,12 @@ class SettingsSaveHandler {
                     $subject_data = is_array($tpl_entry['subject'])
                         ? array_map('sanitize_text_field', $tpl_entry['subject'])
                         : sanitize_text_field($tpl_entry['subject']);
-                    update_option("mhbo_email_{$status}_subject", I18n::encode($subject_data));
+                    update_option("mhbo_email_{$status}_subject", I18n::encode($subject_data), false);
                 }
                 if (isset($tpl_entry['message'])) {
                     // Messages are already safe from map_deep(... 'wp_kses_post').
                     $message_data = $tpl_entry['message'];
-                    update_option("mhbo_email_{$status}_message", I18n::encode($message_data));
+                    update_option("mhbo_email_{$status}_message", I18n::encode($message_data), false);
                 }
             }
         }
@@ -109,15 +117,16 @@ class SettingsSaveHandler {
 
             // 2026 BP: Rule 11 - Decouple extraction from sanitization.
             $raw_label_templates = wp_unslash($data['mhbo_label_templates']);
-            $label_templates_post = map_deep($raw_label_templates, 'sanitize_text_field');
+            $html_allowed_labels = array('booking_terms_checkbox_text', 'gdpr_checkbox_text');
             foreach ($allowed_label_keys as $key) {
-                if ( ! isset($label_templates_post[ $key ])) {
+                if ( ! isset($raw_label_templates[ $key ])) {
                     continue;
                 }
-                $val = $label_templates_post[ $key ];
+                $val       = $raw_label_templates[ $key ];
+                $sanitizer = in_array($key, $html_allowed_labels, true) ? 'wp_kses_post' : 'sanitize_text_field';
                 $label_data = is_array($val)
-                    ? array_map('sanitize_text_field', $val)
-                    : sanitize_text_field( (string) $val);
+                    ? array_map($sanitizer, $val)
+                    : call_user_func($sanitizer, (string) $val);
                 $encoded = I18n::encode($label_data);
                 if ( '' === $encoded ) {
                     delete_option("mhbo_label_{$key}");
@@ -148,6 +157,9 @@ class SettingsSaveHandler {
         }
         if (isset($data['mhbo_booking_page'])) {
             update_option('mhbo_booking_page', absint(wp_unslash($data['mhbo_booking_page'])));
+        }
+        if (isset($data['mhbo_rooms_page'])) {
+            update_option('mhbo_rooms_page', absint(wp_unslash($data['mhbo_rooms_page'])));
         }
         if (isset($data['mhbo_guest_portal_page'])) {
             update_option('mhbo_guest_portal_page', absint(wp_unslash($data['mhbo_guest_portal_page'])));
@@ -272,8 +284,8 @@ foreach ($bool_fields as $field) {
         }
 
         if (isset($data['mhbo_guest_crm_enabled']) && '1' === (string) $data['mhbo_guest_crm_enabled']) {
-            if (class_exists('MHBO\Core\GuestMigration') && \MHBO\Core\GuestMigration::get_unmigrated_count() > 0) {
-                if (class_exists('MHBO\Core\GuestAsyncTasks')) {
+            if (class_exists(\MHBO\Core\GuestMigration::class) && \MHBO\Core\GuestMigration::get_unmigrated_count() > 0) {
+                if (class_exists(\MHBO\Core\GuestAsyncTasks::class)) {
                     \MHBO\Core\GuestAsyncTasks::queue_migrate_batch(0, 250);
                 }
             }

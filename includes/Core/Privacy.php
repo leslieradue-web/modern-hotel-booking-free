@@ -126,7 +126,7 @@ class Privacy {
 	 */
 	public static function export_personal_data( string $email_address, int $page = 1 ): array {
 		$number = 500; // Limit per page
-		$page   = max( 1, (int) $page );
+		$page   = max( 1, $page );
 
 		$export_items = array();
 		global $wpdb;
@@ -210,10 +210,7 @@ class Privacy {
 					'name'  => I18n::get_label( 'gdpr_custom_fields' ),
 					'value' => $booking->custom_fields,
 				),
-				array(
-					'name'  => I18n::get_label( 'gdpr_booking_extras' ),
-					'value' => $booking->booking_extras,
-				),
+				
 				array(
 					'name'  => I18n::get_label( 'gdpr_payment_errors' ),
 					'value' => $booking->payment_error,
@@ -301,7 +298,7 @@ class Privacy {
 	 */
 	public static function erase_personal_data( string $email_address, int $page = 1 ): array {
 		$number         = 500; // Limit per page
-		$page           = max( 1, (int) $page );
+		$page           = max( 1, $page );
 		$items_removed  = false;
 		$items_retained = false;
 		$messages       = array();

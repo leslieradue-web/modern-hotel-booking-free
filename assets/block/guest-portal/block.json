@@ -1,0 +1,59 @@
+{
+    "$schema": "https://schemas.wp.org/trunk/block.json",
+    "apiVersion": 3,
+    "name": "modern-hotel-booking/guest-portal",
+    "version": "3.0.7",
+    "title": "Hotel: Guest Portal",
+    "category": "hotel-booking",
+    "icon": "admin-users",
+    "description": "Self-service reservation lookup portal where guests can view booking status, print vouchers, or pay remaining balances.",
+    "example": {
+        "attributes": {
+            "showHeader": true,
+            "showTitle": true,
+            "showBadge": true
+        }
+    },
+    "keywords": [
+        "guest",
+        "portal",
+        "lookup",
+        "reservation",
+        "booking"
+    ],
+    "textdomain": "modern-hotel-booking",
+    "attributes": {
+        "showHeader": {
+            "type": "boolean",
+            "default": true
+        },
+        "showTitle": {
+            "type": "boolean",
+            "default": true
+        },
+        "showBadge": {
+            "type": "boolean",
+            "default": true
+        }
+    },
+    "supports": {
+        "html": false,
+        "anchor": true,
+        "color": {
+            "background": true,
+            "text": true,
+            "gradients": true
+        },
+        "typography": {
+            "fontSize": true,
+            "lineHeight": true
+        },
+        "spacing": {
+            "margin": true,
+            "padding": true,
+            "blockGap": true
+        }
+    },
+    "editorScript": "file:./block.js",
+    "style": "mhbo-style"
+}

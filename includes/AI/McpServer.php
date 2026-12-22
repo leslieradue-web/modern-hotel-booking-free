@@ -26,7 +26,7 @@ use Throwable;
  *
  * @package MHBO\AI
  * @since   2.3.8
- * @version 3.0.6 (Streamable HTTP 2026 Edition)
+ * @version 3.0.7 (Streamable HTTP 2026 Edition)
  */
 class McpServer {
 
@@ -50,11 +50,9 @@ class McpServer {
 	public const LATEST_VERSION = '2025-03-26';
 
 	/**
-	 * Client identifier captured during initialize handshake (for booking attribution).
-	 *
-	 * @var string
-	 */
-	private static string $client_name = 'ai_agent';
+     * Client identifier captured during initialize handshake (for booking attribution).
+     */
+    private static string $client_name = 'ai_agent';
 
 	/**
 	 * Initialise the MCP server hooks.
@@ -83,7 +81,7 @@ class McpServer {
 			}
 
 			// Official WordPress/mcp-adapter plugin bridge compatibility.
-			if ( class_exists( '\WP\MCP\Core\McpAdapter' ) ) {
+			if ( class_exists( \WP\MCP\Core\McpAdapter::class ) ) {
 				add_action( 'mcp_adapter_init', array( self::class, 'register_adapter' ) );
 			}
 		}
@@ -94,7 +92,7 @@ class McpServer {
 	 */
 	public static function register_rest_routes(): void {
 		$hybrid_enabled = (bool) get_option( 'mhbo_ai_mcp_hybrid_bridge', 0 );
-		$adapter_active = $hybrid_enabled && class_exists( '\WP\MCP\Core\McpAdapter' );
+		$adapter_active = $hybrid_enabled && class_exists( \WP\MCP\Core\McpAdapter::class );
 
 		// 1. Canonical MCP Streamable HTTP endpoint (avoid collision when WP/mcp-adapter claims it).
 		if ( ! $adapter_active ) {
@@ -150,7 +148,7 @@ class McpServer {
 
 		// 4. Official Adapter route alias fallback (only if official adapter is NOT actively bridged).
 		$hybrid_enabled = (bool) get_option( 'mhbo_ai_mcp_hybrid_bridge', 0 );
-		if ( ! ( $hybrid_enabled && class_exists( '\WP\MCP\Core\McpAdapter' ) ) ) {
+		if ( ! $hybrid_enabled || ! class_exists( \WP\MCP\Core\McpAdapter::class ) ) {
 			register_rest_route(
 				'mcp',
 				'/mcp-adapter-default-server',
@@ -201,7 +199,7 @@ class McpServer {
 				array(
 					'name'                => 'Modern Hotel Booking MCP Server',
 					'server_id'           => self::SERVER_ID,
-					'version'             => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6',
+					'version'             => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.7',
 					'status'              => 'active',
 					'transport'           => 'Streamable HTTP (JSON-RPC 2.0 over POST)',
 					'supported_protocols' => self::SUPPORTED_VERSIONS,
@@ -219,7 +217,7 @@ class McpServer {
 		}
 
 		// 3. POST JSON-RPC 2.0 Request processing.
-		$raw_body = $request->get_body();
+		$raw_body = (string) ( $request->get_body() ?? '' );
 		if ( strlen( $raw_body ) > 65536 ) {
 			return self::json_rpc_error( null, -32600, __( 'Request payload exceeds 64KB maximum size.', 'modern-hotel-booking' ), 400 );
 		}
@@ -251,34 +249,21 @@ class McpServer {
 		}
 
 		// Dispatch JSON-RPC methods.
-		switch ( $rpc_method ) {
-			case 'initialize':
-				return self::handle_initialize( $rpc_id, $params );
-
-			case 'ping':
-				return new WP_REST_Response(
+		return match ($rpc_method) {
+            'initialize' => self::handle_initialize( $rpc_id, $params ),
+            'ping' => new WP_REST_Response(
 					array(
 						'jsonrpc' => '2.0',
 						'id'      => $rpc_id,
 						'result'  => (object) array(),
 					),
 					200
-				);
-
-			case 'tools/list':
-				return self::handle_tools_list( $rpc_id );
-
-			case 'tools/call':
-				return self::handle_tools_call( $rpc_id, $params );
-
-			case 'resources/list':
-				return self::handle_resources_list( $rpc_id );
-
-			case 'resources/read':
-				return self::handle_resources_read( $rpc_id, $params );
-
-			default:
-				return self::json_rpc_error(
+				),
+            'tools/list' => self::handle_tools_list( $rpc_id ),
+            'tools/call' => self::handle_tools_call( $rpc_id, $params ),
+            'resources/list' => self::handle_resources_list( $rpc_id ),
+            'resources/read' => self::handle_resources_read( $rpc_id, $params ),
+            default => self::json_rpc_error(
 					$rpc_id,
 					-32601,
 					sprintf(
@@ -287,18 +272,17 @@ class McpServer {
 						$rpc_method
 					),
 					404
-				);
-		}
+				),
+        };
 	}
 
 	/**
-	 * Handle initialize JSON-RPC request with protocol version negotiation.
-	 *
-	 * @param mixed $rpc_id
-	 * @param array<string, mixed> $params
-	 * @return WP_REST_Response
-	 */
-	private static function handle_initialize( mixed $rpc_id, array $params ): WP_REST_Response {
+     * Handle initialize JSON-RPC request with protocol version negotiation.
+     *
+     * @param array<string, mixed> $params
+     * @return WP_REST_Response
+     */
+    private static function handle_initialize( mixed $rpc_id, array $params ): WP_REST_Response {
 		$requested_version = (string) ( $params['protocolVersion'] ?? '' );
 		$negotiated_version = in_array( $requested_version, self::SUPPORTED_VERSIONS, true ) ? $requested_version : self::LATEST_VERSION;
 
@@ -320,7 +304,7 @@ class McpServer {
 					),
 					'serverInfo'      => array(
 						'name'    => 'Modern Hotel Booking MCP Server',
-						'version' => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6',
+						'version' => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.7',
 					),
 					'instructions'    => __( 'Official Model Context Protocol server for Modern Hotel Booking. Query real-time room availability, policies, rates, and direct booking links.', 'modern-hotel-booking' ),
 				),
@@ -330,12 +314,11 @@ class McpServer {
 	}
 
 	/**
-	 * Handle tools/list JSON-RPC request (caller-scoped filtering).
-	 *
-	 * @param mixed $rpc_id
-	 * @return WP_REST_Response
-	 */
-	private static function handle_tools_list( mixed $rpc_id ): WP_REST_Response {
+     * Handle tools/list JSON-RPC request (caller-scoped filtering).
+     *
+     * @return WP_REST_Response
+     */
+    private static function handle_tools_list( mixed $rpc_id ): WP_REST_Response {
 		$is_operator = self::is_operator_authenticated();
 		return new WP_REST_Response(
 			array(
@@ -363,7 +346,7 @@ class McpServer {
 		$ip       = Security::get_client_ip();
 		$ip_key   = 'mhbo_mcp_rl_' . md5( $ip );
 		$is_pro   = self::is_pro_active();
-		$max_rate = $is_pro ? 200 : ( ( class_exists( '\MHBO\Core\Tier' ) && \MHBO\Core\Tier::is_starter() ) ? 60 : 30 );
+		$max_rate = $is_pro ? 200 : ( ( class_exists( \MHBO\Core\Tier::class ) && \MHBO\Core\Tier::is_starter() ) ? 60 : 30 );
 		$now      = time();
 		$data     = get_transient( $ip_key );
 		if ( is_array( $data ) && isset( $data['count'], $data['reset'] ) ) {
@@ -447,14 +430,14 @@ class McpServer {
 
 		// 1. Rate Limiting Check (only tools/call counts towards quota).
 		$rl_resp = self::check_ip_rate_limit();
-		if ( null !== $rl_resp ) {
+		if ( $rl_resp instanceof \WP_REST_Response ) {
 			return self::json_rpc_error( $rpc_id, -32000, __( 'Rate limit exceeded. Please wait before executing more tool calls.', 'modern-hotel-booking' ), 429, array( 'Retry-After' => '3600' ) );
 		}
 
 		// 2. Oracle Attack Protection: extra sub-limit on coupon guessing.
 		$has_promo_arg = ! empty( $arguments['promo_code'] ) || ! empty( $arguments['coupon_code'] );
 		if ( $has_promo_arg || in_array( $tool_name, array( 'apply_promo_code', 'mhbo_apply_promo_code', 'mhbo/apply-promo-code' ), true ) ) {
-			if ( null !== self::check_promo_rate_limit() ) {
+			if ( self::check_promo_rate_limit() instanceof \WP_REST_Response ) {
 				return self::json_rpc_error( $rpc_id, -32000, __( 'Promotional code rate limit exceeded. Try again in one hour.', 'modern-hotel-booking' ), 429, array( 'Retry-After' => '3600' ) );
 			}
 		}
@@ -590,12 +573,11 @@ class McpServer {
 	}
 
 	/**
-	 * Handle resources/list JSON-RPC request.
-	 *
-	 * @param mixed $rpc_id
-	 * @return WP_REST_Response
-	 */
-	private static function handle_resources_list( mixed $rpc_id ): WP_REST_Response {
+     * Handle resources/list JSON-RPC request.
+     *
+     * @return WP_REST_Response
+     */
+    private static function handle_resources_list( mixed $rpc_id ): WP_REST_Response {
 		$resources = array();
 
 return new WP_REST_Response(
@@ -611,14 +593,13 @@ return new WP_REST_Response(
 	}
 
 	/**
-	 * Handle resources/read JSON-RPC request.
-	 *
-	 * @param mixed $rpc_id
-	 * @param array<string, mixed> $params
-	 * @return WP_REST_Response
-	 */
-	private static function handle_resources_read( mixed $rpc_id, array $params ): WP_REST_Response {
-		if ( null !== self::check_ip_rate_limit() ) {
+     * Handle resources/read JSON-RPC request.
+     *
+     * @param array<string, mixed> $params
+     * @return WP_REST_Response
+     */
+    private static function handle_resources_read( mixed $rpc_id, array $params ): WP_REST_Response {
+		if ( self::check_ip_rate_limit() instanceof \WP_REST_Response ) {
 			return self::json_rpc_error( $rpc_id, -32000, __( 'Rate limit exceeded. Please wait before reading more resources.', 'modern-hotel-booking' ), 429, array( 'Retry-After' => '3600' ) );
 		}
 		$uri = (string) ( $params['uri'] ?? '' );
@@ -672,18 +653,7 @@ $all_tools = array_merge( $guest_tools, $operator_tools );
 
 			if ( method_exists( $class_name, 'get_definition' ) ) {
 				$def          = $class_name::get_definition();
-				$input_schema = $def['input_schema'] ?? (object) array();
-				if ( is_array( $input_schema ) ) {
-					if ( function_exists( 'wp_prepare_json_schema_for_client' ) ) {
-						$input_schema = \wp_prepare_json_schema_for_client( $input_schema );
-					} elseif (
-						isset( $input_schema['type'], $input_schema['default'] )
-						&& 'object' === $input_schema['type']
-						&& array() === $input_schema['default']
-					) {
-						$input_schema['default'] = (object) array();
-					}
-				}
+				$input_schema = self::prepare_client_schema( $def['input_schema'] ?? (object) array() );
 				$tools[] = array(
 					'name'        => $slug,
 					'description' => (string) ( $def['description'] ?? '' ),
@@ -786,7 +756,7 @@ return $map;
 			'info'    => array(
 				'title'       => __( 'Modern Hotel Booking AI Assistant API', 'modern-hotel-booking' ),
 				'description' => __( 'Public machine-readable API for room availability, rates, policies, and direct booking links.', 'modern-hotel-booking' ),
-				'version'     => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6',
+				'version'     => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.7',
 			),
 			'servers' => array(
 				array(
@@ -803,7 +773,7 @@ return $map;
 							'required' => true,
 							'content'  => array(
 								'application/json' => array(
-									'schema' => Abilities\CheckAvailability::get_definition()['input_schema'],
+									'schema' => self::prepare_client_schema( Abilities\CheckAvailability::get_definition()['input_schema'] ),
 								),
 							),
 						),
@@ -855,7 +825,7 @@ return $map;
 							'required' => true,
 							'content'  => array(
 								'application/json' => array(
-									'schema' => Abilities\GetPriceBreakdown::get_definition()['input_schema'],
+									'schema' => self::prepare_client_schema( Abilities\GetPriceBreakdown::get_definition()['input_schema'] ),
 								),
 							),
 						),
@@ -874,7 +844,7 @@ return $map;
 							'required' => true,
 							'content'  => array(
 								'application/json' => array(
-									'schema' => Abilities\CreateBookingLink::get_definition()['input_schema'],
+									'schema' => self::prepare_client_schema( Abilities\CreateBookingLink::get_definition()['input_schema'] ),
 								),
 							),
 						),
@@ -901,7 +871,7 @@ return $map;
 	 */
 	public static function rest_availability( WP_REST_Request $request ): WP_REST_Response {
 		self::set_cors_headers();
-		if ( null !== ( $rl = self::check_ip_rate_limit() ) ) {
+		if ( ( $rl = self::check_ip_rate_limit() ) instanceof \WP_REST_Response ) {
 			return $rl;
 		}
 		$args   = $request->get_json_params() ?: $request->get_params();
@@ -917,7 +887,7 @@ return $map;
 	 */
 	public static function rest_hotel_info( WP_REST_Request $request ): WP_REST_Response {
 		self::set_cors_headers();
-		if ( null !== ( $rl = self::check_ip_rate_limit() ) ) {
+		if ( ( $rl = self::check_ip_rate_limit() ) instanceof \WP_REST_Response ) {
 			return $rl;
 		}
 		$args   = $request->get_json_params() ?: $request->get_params();
@@ -933,7 +903,7 @@ return $map;
 	 */
 	public static function rest_rooms( WP_REST_Request $request ): WP_REST_Response {
 		self::set_cors_headers();
-		if ( null !== ( $rl = self::check_ip_rate_limit() ) ) {
+		if ( ( $rl = self::check_ip_rate_limit() ) instanceof \WP_REST_Response ) {
 			return $rl;
 		}
 		$args   = $request->get_json_params() ?: $request->get_params();
@@ -949,7 +919,7 @@ return $map;
 	 */
 	public static function rest_policies( WP_REST_Request $request ): WP_REST_Response {
 		self::set_cors_headers();
-		if ( null !== ( $rl = self::check_ip_rate_limit() ) ) {
+		if ( ( $rl = self::check_ip_rate_limit() ) instanceof \WP_REST_Response ) {
 			return $rl;
 		}
 		$args   = $request->get_json_params() ?: $request->get_params();
@@ -965,13 +935,13 @@ return $map;
 	 */
 	public static function rest_quote( WP_REST_Request $request ): WP_REST_Response {
 		self::set_cors_headers();
-		if ( null !== ( $rl = self::check_ip_rate_limit() ) ) {
+		if ( ( $rl = self::check_ip_rate_limit() ) instanceof \WP_REST_Response ) {
 			return $rl;
 		}
 		$args       = $request->get_json_params() ?: $request->get_params();
 		$clean_args = is_array( $args ) ? $args : array();
 		if ( ! empty( $clean_args['promo_code'] ) || ! empty( $clean_args['coupon_code'] ) ) {
-			if ( null !== ( $prl = self::check_promo_rate_limit() ) ) {
+			if ( ( $prl = self::check_promo_rate_limit() ) instanceof \WP_REST_Response ) {
 				return $prl;
 			}
 		}
@@ -987,13 +957,13 @@ return $map;
 	 */
 	public static function rest_booking_link( WP_REST_Request $request ): WP_REST_Response {
 		self::set_cors_headers();
-		if ( null !== ( $rl = self::check_ip_rate_limit() ) ) {
+		if ( ( $rl = self::check_ip_rate_limit() ) instanceof \WP_REST_Response ) {
 			return $rl;
 		}
 		$args                       = $request->get_json_params() ?: $request->get_params();
 		$clean_args                 = is_array( $args ) ? $args : array();
 		if ( ! empty( $clean_args['promo_code'] ) || ! empty( $clean_args['coupon_code'] ) ) {
-			if ( null !== ( $prl = self::check_promo_rate_limit() ) ) {
+			if ( ( $prl = self::check_promo_rate_limit() ) instanceof \WP_REST_Response ) {
 				return $prl;
 			}
 		}
@@ -1020,7 +990,7 @@ return $map;
 				'id'          => self::SERVER_ID,
 				'name'        => I18n::get_label( 'ai_mcp_name' ),
 				'description' => I18n::get_label( 'ai_mcp_description' ),
-				'version'     => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6',
+				'version'     => defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.7',
 				'abilities'   => self::get_registered_ability_names(),
 				'resources'   => array( self::SERVER_ID . '/site-knowledge-base' ),
 			)
@@ -1038,24 +1008,50 @@ return $map;
 		}
 
 		try {
-			$adapter->create_server(
+			$server_result = $adapter->create_server(
 				self::SERVER_ID,
 				self::SERVER_NS,
 				self::SERVER_ROUTE,
 				I18n::get_label( 'ai_mcp_name' ),
 				I18n::get_label( 'ai_mcp_description' ),
-				defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.6',
+				defined( 'MHBO_VERSION' ) ? MHBO_VERSION : '3.0.7',
 				array( 'WP\\MCP\\Transport\\Http\\RestTransport' ),
 				null,
 				null,
 				self::get_registered_ability_names()
 			);
+			if ( is_wp_error( $server_result ) && defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
+				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Rationale: Critical error logging for 3rd-party MCP integrations.
+				error_log( 'MHBO MCP Adapter Registration Error: ' . $server_result->get_error_message() );
+			}
 		} catch ( Throwable $e ) {
 			if ( defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
 				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Rationale: Critical exception logging for 3rd-party MCP integrations.
 				error_log( 'MHBO MCP Adapter Registration Error: ' . $e->getMessage() );
 			}
 		}
+	}
+
+	/**
+     * Normalize a JSON schema array for client/MCP/OpenAPI serialization (WP 7.1+ with fallback).
+     *
+     * @param mixed $schema Raw schema array or object.
+     */
+    private static function prepare_client_schema( mixed $schema ): mixed {
+		if ( ! is_array( $schema ) ) {
+			return $schema;
+		}
+		if ( function_exists( 'wp_prepare_json_schema_for_client' ) ) {
+			return \call_user_func( 'wp_prepare_json_schema_for_client', $schema );
+		}
+		if (
+			isset( $schema['type'], $schema['default'] )
+			&& 'object' === $schema['type']
+			&& array() === $schema['default']
+		) {
+			$schema['default'] = (object) array();
+		}
+		return $schema;
 	}
 
 	// ── Helpers ──────────────────────────────────────────────────────────────
@@ -1123,16 +1119,15 @@ return $is_pro;
 	}
 
 	/**
-	 * Format a standard JSON-RPC 2.0 error response with proper HTTP status code.
-	 *
-	 * @param mixed $rpc_id
-	 * @param int $code
-	 * @param string $message
-	 * @param int $http_status
-	 * @param array<string, string> $extra_headers
-	 * @return WP_REST_Response
-	 */
-	private static function json_rpc_error( mixed $rpc_id, int $code, string $message, int $http_status = 200, array $extra_headers = array() ): WP_REST_Response {
+     * Format a standard JSON-RPC 2.0 error response with proper HTTP status code.
+     *
+     * @param int $code
+     * @param string $message
+     * @param int $http_status
+     * @param array<string, string> $extra_headers
+     * @return WP_REST_Response
+     */
+    private static function json_rpc_error( mixed $rpc_id, int $code, string $message, int $http_status = 200, array $extra_headers = array() ): WP_REST_Response {
 		$response = new WP_REST_Response(
 			array(
 				'jsonrpc' => '2.0',
@@ -1142,7 +1137,7 @@ return $is_pro;
 					'message' => $message,
 				),
 			),
-			$http_status
+			max( 100, min( 599, $http_status ) )
 		);
 
 		foreach ( $extra_headers as $header_name => $header_value ) {
@@ -1159,7 +1154,7 @@ return $is_pro;
 	 */
 	public static function get_endpoint_url(): string {
 		$hybrid_enabled = (bool) get_option( 'mhbo_ai_mcp_hybrid_bridge', 0 );
-		if ( $hybrid_enabled && class_exists( '\WP\MCP\Core\McpAdapter' ) ) {
+		if ( $hybrid_enabled && class_exists( \WP\MCP\Core\McpAdapter::class ) ) {
 			return rest_url( 'mcp/mcp-adapter-default-server' );
 		}
 		return rest_url( self::SERVER_NS . '/' . self::SERVER_ROUTE );
@@ -1182,7 +1177,7 @@ return $is_pro;
 	public static function get_status(): array {
 		$mcp_enabled       = (bool) get_option( 'mhbo_ai_mcp_enabled', 0 );
 		$hybrid_enabled    = (bool) get_option( 'mhbo_ai_mcp_hybrid_bridge', 0 );
-		$adapter_installed = class_exists( '\WP\MCP\Core\McpAdapter' );
+		$adapter_installed = class_exists( \WP\MCP\Core\McpAdapter::class );
 		$is_bridged        = $adapter_installed && $hybrid_enabled;
 		$is_pro            = self::is_pro_active();
 		$tools_count       = count( self::get_tools_list( true ) );
@@ -1200,7 +1195,7 @@ return $is_pro;
 			'adapter_endpoint'  => rest_url( 'mcp/mcp-adapter-default-server' ),
 			'openapi_url'       => self::get_openapi_url(),
 			'mode'              => $is_bridged ? __( 'WordPress MCP Adapter Bridge (Unified)', 'modern-hotel-booking' ) : __( 'Hybrid Native Streamable HTTP Engine (Standalone)', 'modern-hotel-booking' ),
-			'tier'              => $is_pro ? 'pro' : ( ( class_exists( '\MHBO\Core\Tier' ) && \MHBO\Core\Tier::is_starter() ) ? 'starter' : 'free' ),
+			'tier'              => $is_pro ? 'pro' : ( ( class_exists( \MHBO\Core\Tier::class ) && \MHBO\Core\Tier::is_starter() ) ? 'starter' : 'free' ),
 		);
 	}
 }

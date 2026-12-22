@@ -15,6 +15,13 @@ use MHBO\Business\Shortcodes as BusinessShortcodes;
 class Block {
 
 	/**
+	 * Registered editor script handles for injecting block editor configuration.
+	 *
+	 * @var list<string>
+	 */
+	private array $editor_script_handles = array();
+
+	/**
 	 * Initialize block hooks.
 	 *
 	 * @return void
@@ -23,7 +30,8 @@ class Block {
 		add_filter( 'block_categories_all', array( $this, 'add_block_category' ), 10, 2 );
 		add_action( 'init', array( $this, 'register_frontend_assets' ), 5 );
 		add_action( 'init', array( $this, 'register_blocks' ), 25 );
-		
+		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor_data' ) );
+
 		$bindings = new BlockBindings();
 		$bindings->init();
 	}
@@ -108,7 +116,7 @@ class Block {
 	}
 
 	/**
-	 * Register all 7 blocks using metadata.
+	 * Register all 9 blocks using metadata.
 	 *
 	 * @return void
 	 */
@@ -116,6 +124,8 @@ class Block {
 		$blocks = array(
 			'booking-form'    => 'render_booking_block',
 			'room-calendar'   => 'render_calendar_block',
+			'rooms-grid'      => 'render_rooms_grid_block',
+			'guest-portal'    => 'render_guest_portal_block',
 			'company-info'    => 'render_company_block',
 			'whatsapp-button' => 'render_whatsapp_block',
 			'banking-details' => 'render_banking_block',
@@ -137,6 +147,20 @@ class Block {
 					'render_callback' => array( $this, $callback ),
 				)
 			);
+
+			if ( $block ) {
+				if ( property_exists( $block, 'editor_script_handles' ) && is_array( $block->editor_script_handles ) ) {
+					foreach ( $block->editor_script_handles as $handle ) {
+						if ( is_string( $handle ) && '' !== $handle && ! in_array( $handle, $this->editor_script_handles, true ) ) {
+							$this->editor_script_handles[] = $handle;
+						}
+					}
+				} elseif ( property_exists( $block, 'editor_script' ) && is_string( $block->editor_script ) && '' !== $block->editor_script ) {
+					if ( ! in_array( $block->editor_script, $this->editor_script_handles, true ) ) {
+						$this->editor_script_handles[] = $block->editor_script;
+					}
+				}
+			}
 
 			// Set translations for the editor script if present.
 			// WP 6.7 BP: guard with has_translation() before calling wp_set_script_translations().
@@ -191,6 +215,32 @@ class Block {
 				'render_callback' => array( $this, 'render_chat_widget_block' ),
 			)
 		);
+	}
+
+	/**
+	 * Inject room picker options and currency symbol into the block editor.
+	 *
+	 * @return void
+	 */
+	public function enqueue_editor_data(): void {
+		if ( ! current_user_can( 'edit_posts' ) || array() === $this->editor_script_handles ) {
+			return;
+		}
+
+		$editor_data = array(
+			'rooms'             => \MHBO\Admin\SetupAssistant::get_editor_rooms(),
+			'currencySymbol'    => (string) get_option( 'mhbo_currency_symbol', '$' ),
+			'roomsAdminUrl'     => admin_url( 'admin.php?page=mhbo-rooms' ),
+			'roomTypesAdminUrl' => admin_url( 'admin.php?page=mhbo-room-types' ),
+		);
+		$inline_js   = 'window.mhboBlockEditorData = ' . wp_json_encode( $editor_data ) . ';';
+
+		foreach ( $this->editor_script_handles as $handle ) {
+			if ( wp_script_is( $handle, 'registered' ) || wp_script_is( $handle, 'enqueued' ) ) {
+				wp_add_inline_script( $handle, $inline_js, 'before' );
+				break;
+			}
+		}
 	}
 
 	/* ---- Render Callbacks (Dynamic) ---- */
@@ -273,6 +323,54 @@ class Block {
 			$extra_atts .= ' show_badge="no"';
 		}
 		return self::wrap_block_html( do_shortcode( sprintf( '[mhbo_room_calendar room_id="%d"%s]', $room_id, $extra_atts ) ) );
+	}
+
+	/**
+	 * Render the Room Showcase Grid block (`modern-hotel-booking/rooms-grid`).
+	 *
+	 * @param array<string, mixed> $attributes Block attributes.
+	 */
+	public function render_rooms_grid_block( $attributes ): string {
+		$raw_cols = isset( $attributes['columns'] ) ? self::scalar_int( $attributes['columns'] ) : 3;
+		$columns  = $raw_cols > 0 ? min( 6, max( 1, $raw_cols ) ) : 3;
+		$raw_lim  = isset( $attributes['limit'] ) ? self::scalar_int( $attributes['limit'] ) : 6;
+		$limit    = $raw_lim > 0 ? min( 50, max( 1, $raw_lim ) ) : 6;
+
+		$extra_atts = '';
+		if ( array_key_exists( 'showTitle', $attributes ) && empty( $attributes['showTitle'] ) ) {
+			$extra_atts .= ' show_title="no"';
+		}
+		if ( array_key_exists( 'showBadge', $attributes ) && empty( $attributes['showBadge'] ) ) {
+			$extra_atts .= ' show_badge="no"';
+		}
+		if ( array_key_exists( 'showCardTitle', $attributes ) && empty( $attributes['showCardTitle'] ) ) {
+			$extra_atts .= ' show_card_title="no"';
+		}
+		if ( array_key_exists( 'showCardBadge', $attributes ) && empty( $attributes['showCardBadge'] ) ) {
+			$extra_atts .= ' show_card_badge="no"';
+		}
+
+		return self::wrap_block_html( do_shortcode( sprintf( '[mhbo_rooms columns="%d" limit="%d"%s]', $columns, $limit, $extra_atts ) ) );
+	}
+
+	/**
+	 * Render the Guest Self-Service Portal block (`modern-hotel-booking/guest-portal`).
+	 *
+	 * @param array<string, mixed> $attributes Block attributes.
+	 */
+	public function render_guest_portal_block( $attributes ): string {
+		$extra_atts = '';
+		if ( array_key_exists( 'showHeader', $attributes ) && empty( $attributes['showHeader'] ) ) {
+			$extra_atts .= ' show_header="no"';
+		}
+		if ( array_key_exists( 'showTitle', $attributes ) && empty( $attributes['showTitle'] ) ) {
+			$extra_atts .= ' show_title="no"';
+		}
+		if ( array_key_exists( 'showBadge', $attributes ) && empty( $attributes['showBadge'] ) ) {
+			$extra_atts .= ' show_badge="no"';
+		}
+
+		return self::wrap_block_html( do_shortcode( sprintf( '[mhbo_guest_portal%s]', $extra_atts ) ) );
 	}
 
 	/**
@@ -363,7 +461,7 @@ class Block {
 		$raw_pos  = self::scalar_str( $attributes['position'] ?? 'bottom-right', 'bottom-right', 64 );
 		$position = sanitize_html_class( $raw_pos, 'bottom-right' );
 		$welcome  = esc_attr( self::scalar_str( $attributes['welcomeMessage'] ?? '', '', 500 ) );
-		if ( class_exists( '\\MHBO\\AI\\Loader' ) && 1 === (int) get_option( 'mhbo_ai_enabled', 0 ) ) {
+		if ( class_exists( \MHBO\AI\Loader::class ) && 1 === (int) get_option( 'mhbo_ai_enabled', 0 ) ) {
 			\MHBO\AI\Loader::enqueue_frontend( true );
 		}
 		return self::wrap_block_html(

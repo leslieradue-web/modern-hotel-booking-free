@@ -88,7 +88,7 @@ class GetKnowledgeBase {
 		// Last-updated is when the snapshot option was last touched.
 		$last_updated = (string) get_option( 'mhbo_kb_snapshot_updated', '' );
 		if ( '' === $last_updated ) {
-			$last_updated = (string) gmdate( 'Y-m-d H:i:s' );
+			$last_updated = gmdate('Y-m-d H:i:s');
 		}
 
 		return array(

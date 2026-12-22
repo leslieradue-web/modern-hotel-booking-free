@@ -21,18 +21,14 @@ use MHBO\Core\Cache;
 class CheckoutReturnHandler {
 
 	/**
-	 * Parent Shortcode facade instance for URL and date helpers.
-	 *
-	 * @var Shortcode
-	 */
-	private Shortcode $shortcode;
+     * Parent Shortcode facade instance for URL and date helpers.
+     */
+    private Shortcode $shortcode;
 
 	/**
-	 * Booking form view renderer.
-	 *
-	 * @var BookingFormView
-	 */
-	private BookingFormView $form_view;
+     * Booking form view renderer.
+     */
+    private BookingFormView $form_view;
 
 	/**
 	 * Constructor.
@@ -152,13 +148,13 @@ class CheckoutReturnHandler {
 			// Store error in transient to show after redirect (valid for 1 minute)
 			$user_id   = get_current_user_id();
 			$client_ip = Security::get_client_ip();
-			$key       = 'mhbo_err_' . ( $user_id ? $user_id : md5( (string) $client_ip ) );
+			$key       = 'mhbo_err_' . ( $user_id ?: md5( $client_ip ) );
 			set_transient( $key, $output, 60 );
-			
+
 			// Redirect back to same page but with parameters to restore the booking form state.
 			// This prevents the "Redirect Loop" by ensuring the shortcode re-enters the 'Booking Form' stage (Stage 3).
 			$referer      = wp_get_referer();
-			$redirect_url = $referer ? $referer : $this->shortcode->get_booking_page_url();
+			$redirect_url = $referer ?: $this->shortcode->get_booking_page_url();
 
 			// Resolve room_id from type_id if it's missing (0) before redirecting back on error
             // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified at the start of handle_form_submissions.
@@ -200,14 +196,14 @@ class CheckoutReturnHandler {
 			// CLEAN REDIRECT: Remove existing parameters to avoid stacking and potential loop triggers
 			// This is the "Neural Damper" - we MUST NOT redirect back with mhbo_auto_book enabled on failure.
 			$redirect_url = $this->shortcode->remove_mhbo_query_args( $redirect_url );
-			
+
 			// Add error flag to suppress auto-submit on the next load
 			$args['mhbo_error'] = 1;
 			$redirect_url       = add_query_arg( $args, $redirect_url );
-			
+
 			// SECURITY: Ensure we don't carry over the auto-book flag into the next session
 			$redirect_url = remove_query_arg( array( 'mhbo_auto_book', 'mhbo_nonce' ), $redirect_url );
-			
+
 			wp_safe_redirect( $redirect_url );
 			exit;
 		}
@@ -263,7 +259,7 @@ class CheckoutReturnHandler {
 			if ( 0 === $room_id && $type_id > 0 && '' !== $check_in && '' !== $check_out ) {
 				$resolved_room_id = Pricing::find_available_room( $type_id, $check_in, $check_out, max( 1, $guests ) );
 				if ( $resolved_room_id > 0 ) {
-					$room_id = (int) $resolved_room_id;
+					$room_id = $resolved_room_id;
 				}
 			}
 			if ( $room_id > 0 ) {
@@ -336,14 +332,13 @@ class CheckoutReturnHandler {
 					if ( $room_id === 0 && $type_id > 0 && '' !== $check_in && '' !== $check_out ) {
 						$resolved_room_id = Pricing::find_available_room( $type_id, $check_in, $check_out, $guests );
 						if ( $resolved_room_id > 0 ) {
-							$room_id = (int) $resolved_room_id;
+							$room_id = $resolved_room_id;
 						}
 					}
-
-					if ( $room_id > 0 ) {
-						$recovered_child_ages = array();
-						$nonce_key            = isset( $_GET['mhbo_nonce'] ) ? sanitize_key( wp_unslash( $_GET['mhbo_nonce'] ) ) : '';
-						if ( '' !== $nonce_key ) {
+                    if ($room_id > 0) {
+                        $recovered_child_ages = array();
+                        $nonce_key            = isset( $_GET['mhbo_nonce'] ) ? sanitize_key( wp_unslash( $_GET['mhbo_nonce'] ) ) : '';
+                        if ( '' !== $nonce_key ) {
 							$raw_ages = get_transient( 'mhbo_child_ages_' . $nonce_key );
 							if ( false !== $raw_ages ) {
 								delete_transient( 'mhbo_child_ages_' . $nonce_key );
@@ -351,13 +346,11 @@ class CheckoutReturnHandler {
 								$recovered_child_ages = is_array( $decoded ) ? array_map( 'absint', $decoded ) : array();
 							}
 						}
-
-						$auto_extras = array();
-
-$calc_preview = Pricing::calculate_booking_money( $room_id, $check_in, $check_out, max( 1, $guests ), $auto_extras, $children, $recovered_child_ages );
-						$total        = ( is_array( $calc_preview ) && isset( $calc_preview['total'] ) ) ? $calc_preview['total'] : Money::fromCents( 0, Pricing::get_currency_code() );
-						
-						$this->form_view->render_booking_form(
+                        $auto_extras = array();
+                        
+                        $calc_preview = Pricing::calculate_booking_money( $room_id, $check_in, $check_out, max( 1, $guests ), $auto_extras, $children, $recovered_child_ages );
+                        $total        = ( is_array( $calc_preview ) && isset( $calc_preview['total'] ) ) ? $calc_preview['total'] : Money::fromCents( 0, Pricing::get_currency_code() );
+                        $this->form_view->render_booking_form(
 							array(
 								'room_id'        => $room_id,
 								'type_id'        => $type_id,
@@ -375,10 +368,12 @@ $calc_preview = Pricing::calculate_booking_money( $room_id, $check_in, $check_ou
 								'admin_notes'    => isset( $_GET['admin_notes'] ) ? sanitize_textarea_field( wp_unslash( $_GET['admin_notes'] ) ) : '',
 							)
 						);
-						return;
-					} elseif ( ! $is_auto_search ) {
-							echo '<div class="mhbo-error mhbo-message mhbo-error">' . esc_html( I18n::get_label( 'label_no_room_available_auto' ) ) . '</div>';
-					}
+                        return;
+                    }
+
+					if ( ! $is_auto_search) {
+                        echo '<div class="mhbo-error mhbo-message mhbo-error">' . esc_html( I18n::get_label( 'label_no_room_available_auto' ) ) . '</div>';
+                    }
 				}
 			}
 
@@ -409,7 +404,7 @@ $calc_preview = Pricing::calculate_booking_money( $room_id, $check_in, $check_ou
 
 // SECURITY: Fixed-window rate limiting for booking submissions (5 per minute per IP)
 		$ip       = Security::get_client_ip();
-		$rate_key = 'mhbo_booking_rate_' . md5( (string) $ip );
+		$rate_key = 'mhbo_booking_rate_' . md5( $ip );
 		$rl       = Security::consume_fixed_window_rate_limit( $rate_key, 5, MINUTE_IN_SECONDS );
 		if ( ! $rl['allowed'] ) {
 			$this->booking_fail( '<div class="mhbo-error">' . esc_html( I18n::get_label( 'label_rate_limit_error' ) ) . '</div>' );
@@ -444,8 +439,8 @@ $calc_preview = Pricing::calculate_booking_money( $room_id, $check_in, $check_ou
 			'page_url'            => $this->shortcode->get_booking_page_url(),
 			'language'                 => isset( $_POST['booking_language'] ) ? sanitize_key( wp_unslash( $_POST['booking_language'] ) ) : I18n::get_current_language(),
 			'email_verification_token' => isset( $_POST['mhbo_email_verification_token'] ) ? sanitize_text_field( wp_unslash( $_POST['mhbo_email_verification_token'] ) ) : '',
-			'consent'                  => isset( $_POST['mhbo_consent'] ) ? (bool) sanitize_text_field( wp_unslash( $_POST['mhbo_consent'] ) ) : false,
-			'terms_accepted'      => isset( $_POST['mhbo_terms_accepted'] ) ? (bool) sanitize_text_field( wp_unslash( $_POST['mhbo_terms_accepted'] ) ) : false,
+			'consent'                  => isset( $_POST['mhbo_consent'] ) && (bool) sanitize_text_field( wp_unslash( $_POST['mhbo_consent'] ) ),
+			'terms_accepted'      => isset( $_POST['mhbo_terms_accepted'] ) && (bool) sanitize_text_field( wp_unslash( $_POST['mhbo_terms_accepted'] ) ),
 			
 		);
         // phpcs:enable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended

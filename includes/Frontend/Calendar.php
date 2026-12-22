@@ -15,11 +15,9 @@ use MHBO\Core\Pricing;
 class Calendar {
 
 	/**
-	 * Flag indicating if calendar assets have been enqueued.
-	 *
-	 * @var bool
-	 */
-	private static bool $assets_enqueued = false;
+     * Flag indicating if calendar assets have been enqueued.
+     */
+    private static bool $assets_enqueued = false;
 
 	/**
 	 * Initialize calendar hooks.
@@ -123,7 +121,7 @@ class Calendar {
 		self::enqueue_modal_assets();
 
 		// Inject theme styles if available (must be after enqueueing styles)
-		if ( class_exists( 'MHBO\\Frontend\\Shortcode' ) ) {
+		if ( class_exists( \MHBO\Frontend\Shortcode::class ) ) {
 			Shortcode::inject_theme_styles();
 		}
 
@@ -191,7 +189,7 @@ class Calendar {
 						'currency_space_after'  => 0,
 						'checkin_time'          => get_option( 'mhbo_checkin_time', '14:00' ),
 						'checkout_time'         => get_option( 'mhbo_checkout_time', '11:00' ),
-						'prevent_turnover'      => ( class_exists( '\MHBO\Core\Tier' ) && \MHBO\Core\Tier::has_feature( 'prevent_same_day_turnover' ) ) && (int) get_option( 'mhbo_prevent_same_day_turnover', 0 ) === 1,
+						'prevent_turnover'      => ( class_exists( \MHBO\Core\Tier::class ) && \MHBO\Core\Tier::has_feature( 'prevent_same_day_turnover' ) ) && (int) get_option( 'mhbo_prevent_same_day_turnover', 0 ) === 1,
 						'max_advance_days'      => HotelTime::get_max_advance_booking_days(),
 						'initial_calendar_days' => HotelTime::get_initial_calendar_days(),
 					),
@@ -228,9 +226,11 @@ class Calendar {
 						'api_err_ctd'         => I18n::get_label( 'api_err_ctd' ),
 						'status_pending'      => I18n::get_label( 'label_legend_pending' ),
 					),
-					'inline_modal' => (int) get_option( 'mhbo_modal_enabled', 1 ) === 1,
-					'current_lang' => $current_lang,
-					'hotel_today'  => HotelTime::today(),
+					'inline_modal'  => (int) get_option( 'mhbo_modal_enabled', 1 ) === 1,
+					'locale'        => function_exists( 'determine_locale' ) ? determine_locale() : get_locale(),
+					'current_lang'  => $current_lang,
+					'flatpickr_l10n' => I18n::get_flatpickr_locale_data(),
+					'hotel_today'   => HotelTime::today(),
 				)
 			);
 		}
@@ -329,7 +329,7 @@ class Calendar {
 		$resolved_type_id = $type_id;
 		if ( $room_id > 0 && $resolved_type_id <= 0 ) {
 			$pdata = Pricing::get_room_pricing_data( $room_id );
-			if ( $pdata && isset( $pdata->type_id ) ) {
+			if ( $pdata instanceof \stdClass && isset( $pdata->type_id ) ) {
 				$resolved_type_id = (int) $pdata->type_id;
 			}
 		}
@@ -358,13 +358,12 @@ class Calendar {
 	}
 
 	/**
-	 * Parse an optional boolean shortcode attribute into true, false, or null (omitted).
-	 *
-	 * @param array<string, mixed> $atts Attribute map.
-	 * @param string               $key  Attribute key.
-	 * @return bool|null
-	 */
-	public static function parse_optional_bool_attr( array $atts, string $key ): ?bool {
+     * Parse an optional boolean shortcode attribute into true, false, or null (omitted).
+     *
+     * @param array<string, mixed> $atts Attribute map.
+     * @param string               $key  Attribute key.
+     */
+    public static function parse_optional_bool_attr( array $atts, string $key ): ?bool {
 		if ( ! array_key_exists( $key, $atts ) || '' === trim( (string) $atts[ $key ] ) ) {
 			return null;
 		}
@@ -493,31 +492,15 @@ class Calendar {
 	): string {
 		global $wpdb;
 
-		// 1. Check if ANY physical rooms exist in the system
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 2026 BP: Fast COUNT check for empty room inventory notice.
-		$total_rooms = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}mhbo_rooms" );
+		// 1. Check if ANY physical rooms exist in the system (cached via TABLE_ROOMS version).
+		$total_rooms = Cache::get_query( 'mhbo_total_rooms_count', Cache::TABLE_ROOMS );
+		if ( false === $total_rooms || ! is_int( $total_rooms ) ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached via Cache::set_query().
+			$total_rooms = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}mhbo_rooms" );
+			Cache::set_query( 'mhbo_total_rooms_count', $total_rooms, Cache::TABLE_ROOMS );
+		}
 		if ( 0 === $total_rooms ) {
-			if ( current_user_can( 'manage_options' ) ) {
-				return '<div class="mhbo-setup-notice" style="background:#f0f6fc; border-left:4px solid #2271b1; padding:24px; border-radius:8px; font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif; margin:24px 0; color:#1d2327; box-shadow:0 1px 3px rgba(0,0,0,0.05);">' .
-					'<div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">' .
-						'<span style="font-size:24px;">🏨</span>' .
-						'<h3 style="margin:0; font-size:18px; font-weight:700; color:#1d2327;">' . esc_html__( 'Modern Hotel Booking — Setup Required', 'modern-hotel-booking' ) . '</h3>' .
-					'</div>' .
-					'<p style="margin:0 0 14px 0; font-size:14px; line-height:1.5; color:#50575e;">' . esc_html__( 'Welcome! To display an availability calendar and accept reservations, you need to configure your room categories and physical rooms in WordPress.', 'modern-hotel-booking' ) . '</p>' .
-					'<div style="background:#ffffff; border:1px solid #dcdcde; border-radius:6px; padding:14px 18px; margin-bottom:16px;">' .
-						'<strong style="display:block; margin-bottom:6px; color:#1d2327; font-size:13px;">' . esc_html__( 'Quick Setup Checklist:', 'modern-hotel-booking' ) . '</strong>' .
-						'<ol style="margin:0 0 0 20px; padding:0; font-size:13px; line-height:1.6; color:#50575e;">' .
-							'<li>' . esc_html__( 'Create a Room Type (e.g. Deluxe Suite, Standard Double) with base pricing.', 'modern-hotel-booking' ) . '</li>' .
-							'<li>' . esc_html__( 'Add physical room units (e.g. Room 101, 102) assigned to that category.', 'modern-hotel-booking' ) . '</li>' .
-						'</ol>' .
-					'</div>' .
-					'<a href="' . esc_url( admin_url( 'admin.php?page=mhbo-rooms' ) ) . '" class="button button-primary" style="background:#2271b1; color:#ffffff; padding:8px 18px; text-decoration:none; border-radius:4px; font-weight:600; display:inline-block; font-size:14px;">' . esc_html__( 'Configure Rooms & Room Types →', 'modern-hotel-booking' ) . '</a>' .
-				'</div>';
-			} else {
-				return '<div class="mhbo-guest-notice" style="padding:28px 20px; text-align:center; background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px; color:#4b5563; font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif; margin:20px 0;">' .
-					'<p style="margin:0; font-size:15px; font-weight:500;">' . esc_html__( 'Online reservations are currently being prepared. Please contact the hotel directly for booking inquiries.', 'modern-hotel-booking' ) . '</p>' .
-				'</div>';
-			}
+			return \MHBO\Admin\SetupAssistant::render_frontend_empty_notice( 'calendar' );
 		}
 
 		// 2. Resolve header title & badge for specific room ($room_id > 0), category ($type_id > 0), or general booking calendar
@@ -526,7 +509,7 @@ class Calendar {
 		$resolved_type_id  = $type_id;
 		if ( $room_id > 0 ) {
 			$room_pricing_data = Pricing::get_room_pricing_data( $room_id );
-			if ( ! $room_pricing_data ) {
+			if ( ! $room_pricing_data instanceof \stdClass ) {
 				if ( current_user_can( 'manage_options' ) ) {
 					return '<div class="mhbo-setup-notice" style="background:#fff8e5; border-left:4px solid #dba617; padding:20px; border-radius:6px; font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif; margin:20px 0; color:#1d2327;">' .
 						'<h4 style="margin:0 0 8px 0; font-size:16px; color:#1d2327;">⚠️ ' . sprintf(
@@ -537,17 +520,16 @@ class Calendar {
 						'<p style="margin:0 0 12px 0; font-size:14px; color:#50575e;">' . esc_html__( 'This specific room ID does not exist in your database or was deleted. Please check your room inventory in the dashboard.', 'modern-hotel-booking' ) . '</p>' .
 						'<a href="' . esc_url( admin_url( 'admin.php?page=mhbo-rooms' ) ) . '" style="background:#2271b1; color:#fff; padding:6px 14px; text-decoration:none; border-radius:3px; font-size:13px; display:inline-block;">' . esc_html__( 'Manage Rooms in Admin →', 'modern-hotel-booking' ) . '</a>' .
 					'</div>';
-				} else {
-					return '<div class="mhbo-guest-notice" style="padding:24px 20px; text-align:center; background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px; color:#4b5563; font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif; margin:20px 0;">' .
+				}
+                return '<div class="mhbo-guest-notice" style="padding:24px 20px; text-align:center; background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px; color:#4b5563; font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif; margin:20px 0;">' .
 						'<p style="margin:0; font-size:15px;">' . esc_html__( 'The selected room is currently unavailable. Please check our other available room options.', 'modern-hotel-booking' ) . '</p>' .
 					'</div>';
-				}
 			}
 
 			if ( isset( $room_pricing_data->type_id ) && $resolved_type_id <= 0 ) {
 				$resolved_type_id = (int) $room_pricing_data->type_id;
 			}
-			$decoded_type_name = trim( (string) I18n::decode( (string) ( $room_pricing_data->type_name ?? '' ) ) );
+			$decoded_type_name = trim( I18n::translate_room_type_field( $resolved_type_id, 'name', (string) ( $room_pricing_data->type_name ?? '' ) ) );
 			$decoded_room_num  = trim( (string) I18n::decode( (string) ( $room_pricing_data->room_number ?? '' ) ) );
 			$lower_fn          = static fn( string $s ): string => function_exists( 'mb_strtolower' ) ? mb_strtolower( $s, 'UTF-8' ) : strtolower( $s );
 			$room_label        = I18n::get_label( 'label_room' );
@@ -565,15 +547,20 @@ class Calendar {
 				$room_header_title = $has_room_prefix ? $decoded_room_num : trim( $room_label . ' ' . $decoded_room_num );
 			}
 		} elseif ( $type_id > 0 ) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Primary key lookup for category header.
-			$type_row = $wpdb->get_row(
-				$wpdb->prepare(
-					"SELECT name, max_adults FROM {$wpdb->prefix}mhbo_room_types WHERE id = %d",
-					$type_id
-				)
-			);
-			if ( $type_row ) {
-				$room_header_title = trim( (string) I18n::decode( (string) ( $type_row->name ?? '' ) ) );
+			$type_cache_key = 'mhbo_room_type_hdr_' . $type_id;
+			$type_row       = Cache::get_query( $type_cache_key, Cache::TABLE_ROOM_TYPES );
+			if ( false === $type_row ) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached via Cache::set_query().
+				$type_row = $wpdb->get_row(
+					$wpdb->prepare(
+						"SELECT name, max_adults FROM {$wpdb->prefix}mhbo_room_types WHERE id = %d",
+						$type_id
+					)
+				);
+				Cache::set_query( $type_cache_key, $type_row ?? 'none', Cache::TABLE_ROOM_TYPES );
+			}
+			if ( is_object( $type_row ) ) {
+				$room_header_title = trim( I18n::translate_room_type_field( $type_id, 'name', (string) ( $type_row->name ?? '' ) ) );
 				$max_adults        = max( 1, (int) ( $type_row->max_adults ?? 2 ) );
 				$room_header_badge = sprintf( I18n::get_label( 'label_max_guests' ), $max_adults );
 			}
@@ -700,7 +687,7 @@ class Calendar {
 			<?php
 			// BP 2026: DOM Preloading for Zero-Latency Initialization.
 			// Fetch the payload natively for single-room and aggregated views to avoid the first AJAX roundtrip.
-			if ( $room_id >= 0 && class_exists( '\MHBO\Api\RestApi' ) ) {
+			if ( $room_id >= 0 && class_exists( \MHBO\Api\RestApi::class ) ) {
 				$hotel_now     = HotelTime::now();
 				$current_year  = (int) $hotel_now->format( 'Y' );
 				$current_month = (int) $hotel_now->format( 'm' );
@@ -719,7 +706,7 @@ class Calendar {
 
 					if ( ! is_wp_error( $payload ) && is_array( $payload ) && array() !== $payload ) {
 						if ( Cache::is_enabled() ) {
-							set_transient( $transient_key, $payload, 12 * HOUR_IN_SECONDS );
+							set_transient( $transient_key, $payload, Cache::get_calendar_payload_ttl() );
 						}
 						$cached_payload = $payload;
 					}
@@ -781,7 +768,7 @@ class Calendar {
 		}
 		if ( ! wp_script_is( 'mhbo-booking-modal-js', 'enqueued' ) ) {
 			wp_enqueue_script( 'mhbo-booking-modal-js' );
-			if ( class_exists( '\MHBO\Frontend\Shortcode' ) ) {
+			if ( class_exists( \MHBO\Frontend\Shortcode::class ) ) {
 				Shortcode::enqueue_for_modal();
 			}
 			wp_add_inline_script(

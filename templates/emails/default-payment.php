@@ -11,6 +11,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $mhbo_guests_details_row = '<tr><td style="color: #64748b">Guests:</td><td style="text-align: right">{guests}</td></tr>';
 
+$mhbo_access_pin_card = '';
+
 ?>
 <div style="background-color: #f4f7f9;padding: 20px 10px;font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif">
     <!-- Hidden Preheader Preview Text -->
@@ -65,7 +67,7 @@ $mhbo_guests_details_row = '<tr><td style="color: #64748b">Guests:</td><td style
 
             {reservation_breakdown}
 
-            {access_pin_card}
+            <?php echo $mhbo_access_pin_card; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static placeholder token resolved by EmailPlaceholderBuilder ?>
 
             {portal_card}
 

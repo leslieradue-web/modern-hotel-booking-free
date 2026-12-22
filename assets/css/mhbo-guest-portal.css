@@ -71,7 +71,7 @@
 	grid-column: 1 / -1;
 }
 
-.mhbo-portal-label {
+.mhbo-guest-portal-wrapper .mhbo-portal-label {
 	display: block;
 	font-size: 12px;
 	font-weight: 700;
@@ -81,7 +81,7 @@
 	letter-spacing: 0.5px;
 }
 
-.mhbo-portal-input {
+.mhbo-guest-portal-wrapper .mhbo-portal-input {
 	width: 100%;
 	max-width: 100%;
 	box-sizing: border-box;
@@ -97,7 +97,7 @@
 	color: #1e293b;
 }
 
-.mhbo-portal-input:focus {
+.mhbo-guest-portal-wrapper .mhbo-portal-input:focus {
 	border-color: var(--gp-primary);
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--gp-primary), transparent 85%);
 }
@@ -871,6 +871,10 @@
 @media print {
 	html, body {
 		width: 100% !important;
+		max-width: 100% !important;
+		height: auto !important;
+		min-height: 0 !important;
+		overflow: visible !important;
 		margin: 0 !important;
 		padding: 0 !important;
 		background: #ffffff !important;
@@ -879,25 +883,9 @@
 		print-color-adjust: exact !important;
 	}
 
-	/* Collapse all theme and non-portal elements from document flow */
-	header,
-	footer,
-	nav,
-	aside,
-	#wpadminbar,
-	.wp-block-template-part,
-	.wp-block-post-title,
-	.wp-block-spacer,
-	.entry-header,
-	.site-header,
-	.site-footer,
-	.site-branding,
-	.main-navigation,
-	.sidebar,
-	#masthead,
-	#colophon,
-	.screen-reader-text,
-	.skip-link {
+	/* Collapse every sibling branch outside #mhbo-guest-portal without ever hiding an ancestor */
+	body:has(#mhbo-guest-portal) > *:not(#mhbo-guest-portal):not(:has(#mhbo-guest-portal)),
+	body:has(#mhbo-guest-portal) *:has(#mhbo-guest-portal) > *:not(#mhbo-guest-portal):not(:has(#mhbo-guest-portal)) {
 		display: none !important;
 		height: 0 !important;
 		min-height: 0 !important;
@@ -908,51 +896,33 @@
 		overflow: hidden !important;
 	}
 
-	/* Zero-out parent block wrappers to remove top gaps */
-	.wp-site-blocks,
-	#page,
-	.site,
-	#content,
-	.site-content,
-	main,
-	article,
-	.page,
-	.type-page,
-	.wp-block-group,
-	.entry-content,
-	.wp-block-post-content {
+	/* Zero-out all ancestor wrappers around #mhbo-guest-portal to eliminate top whitespace */
+	body:has(#mhbo-guest-portal) *:has(#mhbo-guest-portal) {
 		margin: 0 !important;
 		padding: 0 !important;
 		margin-top: 0 !important;
 		padding-top: 0 !important;
 		border: none !important;
 		box-shadow: none !important;
+		background: transparent !important;
 		max-width: 100% !important;
 		width: 100% !important;
+		min-height: 0 !important;
 		display: block !important;
+		overflow: visible !important;
 		gap: 0 !important;
 		row-gap: 0 !important;
 		column-gap: 0 !important;
 	}
 
-	/* Suppress any sibling elements inside the content container */
-	.entry-content > *:not(#mhbo-guest-portal),
-	.wp-block-post-content > *:not(#mhbo-guest-portal),
-	main > *:not(.wp-block-group):not(.entry-content):not(.wp-block-post-content):not(#mhbo-guest-portal) {
-		display: none !important;
-		height: 0 !important;
-		margin: 0 !important;
-		padding: 0 !important;
-	}
-
-	body * {
+	body:where(:has(#mhbo-guest-portal)) * {
 		visibility: hidden !important;
 	}
 
-	#mhbo-guest-portal,
-	#mhbo-guest-portal *,
-	#mhbo-portal-details-view,
-	#mhbo-portal-details-view * {
+	body:has(#mhbo-guest-portal) #mhbo-guest-portal,
+	body:has(#mhbo-guest-portal) #mhbo-guest-portal *,
+	body:has(#mhbo-guest-portal) #mhbo-portal-details-view,
+	body:has(#mhbo-guest-portal) #mhbo-portal-details-view * {
 		visibility: visible !important;
 	}
 
@@ -970,6 +940,7 @@
 	#mhbo-portal-details-view {
 		position: static !important;
 		display: block !important;
+		overflow: visible !important;
 		width: 100% !important;
 		max-width: 100% !important;
 		margin: 0 !important;
@@ -988,11 +959,13 @@
 
 	.mhbo-portal-actions,
 	#mhbo-res-balance-cta,
+	#mhbo-res-revolut-card,
 	#mhbo-portal-alert,
 	.mhbo-portal-modal,
 	#mhbo-portal-lookup-view,
 	.mhbo-portal-btn,
 	.mhbo-copy-btn,
+	.mhbo-portal-copy-mini,
 	#mhbo-portal-ai-cta,
 	#mhbo-portal-ai-btn,
 	#mhbo-guest-hero,

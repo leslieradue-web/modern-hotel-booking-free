@@ -154,7 +154,7 @@ class Complianz {
 	 * @return array<int, array<string, string>>
 	 */
 	public static function get_cookie_catalog(): array {
-		$prefix = class_exists( '\MHBO\Core\Privacy' ) ? \MHBO\Core\Privacy::get_cookie_name( '' ) : 'mhbo_';
+		$prefix = class_exists( \MHBO\Core\Privacy::class ) ? \MHBO\Core\Privacy::get_cookie_name( '' ) : 'mhbo_';
 
 		return array(
 			array(

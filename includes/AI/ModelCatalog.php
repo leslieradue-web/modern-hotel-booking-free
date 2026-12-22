@@ -28,7 +28,7 @@ class ModelCatalog {
 	private const TRANSIENT_TTL    = 86400; // 24 hours
 
 	/**
-	 * Seed catalog of verified production models (November 2026) with capabilities.
+	 * Seed catalog of verified production models (December 2026) with capabilities.
 	 *
 	 * @var array<string, array<string, array{label:string,status:string,tools:bool,thinking:string,api?:string,recommended?:bool,eol?:string}>>
 	 */
@@ -41,6 +41,12 @@ class ModelCatalog {
 				'thinking'    => 'adaptive',
 				'recommended' => true,
 			),
+			'gemini-helium'          => array(
+				'label'    => 'Gemini Helium ⚡ (Ultra-Efficient Agentic & Reasoning - GA)',
+				'status'   => 'active',
+				'tools'    => true,
+				'thinking' => 'adaptive',
+			),
 			'gemini-4-hydrogen'      => array(
 				'label'    => 'Gemini 4 Hydrogen ⚡ (Ultra-Fast Frontier & Agentic - GA)',
 				'status'   => 'active',
@@ -48,10 +54,11 @@ class ModelCatalog {
 				'thinking' => 'adaptive',
 			),
 			'gemini-3.7-flash'       => array(
-				'label'    => 'Gemini 3.7 Flash — Auto-Routing Alias Workhorse (GA)',
-				'status'   => 'active',
+				'label'    => 'Gemini 3.7 Flash — Auto-Routing Alias to 3.8 Flash (Deprecated)',
+				'status'   => 'deprecated',
 				'tools'    => true,
 				'thinking' => 'adaptive',
+				'eol'      => '2026-09-02',
 			),
 			'gemini-3.6-flash'       => array(
 				'label'    => 'Gemini 3.6 Flash — Stable Production Workhorse (GA)',
@@ -66,10 +73,11 @@ class ModelCatalog {
 				'thinking' => 'adaptive',
 			),
 			'gemini-2.5-flash'       => array(
-				'label'    => 'Gemini 2.5 Flash — High-Availability Universal Workhorse (GA)',
-				'status'   => 'active',
+				'label'    => 'Gemini 2.5 Flash — Retired (EOL Dec 2026 — Use 3.5 Flash-Lite)',
+				'status'   => 'retired',
 				'tools'    => true,
 				'thinking' => 'none',
+				'eol'      => '2026-12-01',
 			),
 			'gemini-2.5-flash-lite'  => array(
 				'label'    => 'Gemini 2.5 Flash-Lite — Ultra-Fast High-Availability Lite (GA)',
@@ -77,8 +85,15 @@ class ModelCatalog {
 				'tools'    => true,
 				'thinking' => 'none',
 			),
+			// Gemini 3.5 Flash-Lite defaults to ultra-fast 'minimal' thinking on Google's side; omit thinkingLevel to preserve budget/latency.
 			'gemini-3.5-flash-lite'  => array(
 				'label'    => 'Gemini 3.5 Flash-Lite — Ultra Budget (GA)',
+				'status'   => 'active',
+				'tools'    => true,
+				'thinking' => 'none',
+			),
+			'gemini-3.1-flash-lite'  => array(
+				'label'    => 'Gemini 3.1 Flash-Lite — Fast Lightweight Budget (GA)',
 				'status'   => 'active',
 				'tools'    => true,
 				'thinking' => 'none',
@@ -96,10 +111,11 @@ class ModelCatalog {
 				'thinking' => 'adaptive',
 			),
 			'gemini-4-argon'         => array(
-				'label'    => 'Gemini 4 Argon (Supreme Deep Reasoning & Coding Flagship - Paid)',
-				'status'   => 'active',
+				'label'    => 'Gemini 4 Argon (Deprecated Dec 15, 2026 — Use Carbon/Neon)',
+				'status'   => 'deprecated',
 				'tools'    => true,
 				'thinking' => 'adaptive',
+				'eol'      => '2026-12-15',
 			),
 			'gemini-3.1-pro-preview' => array(
 				'label'    => 'Gemini 3.1 Pro Preview (Reasoning Preview - Paid)',
@@ -124,8 +140,15 @@ class ModelCatalog {
 				'api'         => 'responses',
 				'recommended' => true,
 			),
+			'gpt-6.3-astra' => array(
+				'label'    => 'GPT-6.3 Astra (Flagship Deep Reasoning & Coding - GA)',
+				'status'   => 'active',
+				'tools'    => true,
+				'thinking' => 'effort',
+				'api'      => 'responses',
+			),
 			'gpt-6.2-astra' => array(
-				'label'    => 'GPT-6.2 Astra (Flagship Deep Reasoning & Coding - GA)',
+				'label'    => 'GPT-6.2 Astra (Previous Flagship Reasoning - GA)',
 				'status'   => 'active',
 				'tools'    => true,
 				'thinking' => 'effort',
@@ -168,7 +191,7 @@ class ModelCatalog {
 			),
 			'gpt-5.6-luna'  => array(
 				'label'    => 'GPT-5.6 Luna (Legacy Budget - EOL Dec 2026)',
-				'status'   => 'deprecated',
+				'status'   => 'retired',
 				'tools'    => true,
 				'thinking' => 'effort',
 				'api'      => 'responses',
@@ -228,6 +251,7 @@ class ModelCatalog {
 				'status'   => 'deprecated',
 				'tools'    => true,
 				'thinking' => 'adaptive',
+				'eol'      => '2026-10-01',
 			),
 			'claude-3-7-sonnet' => array(
 				'label'    => 'Claude 3.7 Sonnet (Deprecated Legacy)',
@@ -269,6 +293,12 @@ class ModelCatalog {
 				'tools'    => true,
 				'thinking' => 'adaptive',
 			),
+			'google/gemini-helium'        => array(
+				'label'    => 'Gemini Helium via OpenRouter (Ultra-Efficient Agentic)',
+				'status'   => 'active',
+				'tools'    => true,
+				'thinking' => 'adaptive',
+			),
 			'google/gemini-4-hydrogen'    => array(
 				'label'    => 'Gemini 4 Hydrogen via OpenRouter (Ultra-Fast Agentic)',
 				'status'   => 'active',
@@ -282,16 +312,29 @@ class ModelCatalog {
 				'thinking' => 'adaptive',
 			),
 			'google/gemini-4-argon'       => array(
-				'label'    => 'Gemini 4 Argon via OpenRouter (Deep Reasoning Flagship)',
-				'status'   => 'active',
+				'label'    => 'Gemini 4 Argon via OpenRouter (Deprecated Dec 15, 2026)',
+				'status'   => 'deprecated',
 				'tools'    => true,
 				'thinking' => 'adaptive',
+				'eol'      => '2026-12-15',
 			),
 			'google/gemini-3.8-flash'     => array(
 				'label'    => 'Gemini 3.8 Flash via OpenRouter',
 				'status'   => 'active',
 				'tools'    => true,
 				'thinking' => 'adaptive',
+			),
+			'google/gemini-3.5-flash-lite' => array(
+				'label'    => 'Gemini 3.5 Flash-Lite via OpenRouter (Ultra Budget)',
+				'status'   => 'active',
+				'tools'    => true,
+				'thinking' => 'none',
+			),
+			'openai/gpt-6.3-astra'        => array(
+				'label'    => 'GPT-6.3 Astra via OpenRouter (Flagship Reasoning)',
+				'status'   => 'active',
+				'tools'    => true,
+				'thinking' => 'effort',
 			),
 			'openai/gpt-6.2-sol'          => array(
 				'label'    => 'GPT-6.2 Sol via OpenRouter (Balanced Frontier)',
@@ -311,6 +354,12 @@ class ModelCatalog {
 				'tools'    => true,
 				'thinking' => 'effort',
 			),
+			'openai/gpt-6.1-terra'        => array(
+				'label'    => 'GPT-6.1 Terra via OpenRouter (Visual & Agentic)',
+				'status'   => 'active',
+				'tools'    => true,
+				'thinking' => 'effort',
+			),
 			'openai/gpt-6-astra'          => array(
 				'label'    => 'GPT-6 Astra via OpenRouter (Frontier Reasoning)',
 				'status'   => 'active',
@@ -323,6 +372,12 @@ class ModelCatalog {
 				'tools'    => true,
 				'thinking' => 'none',
 			),
+			'deepseek/deepseek-v4.1-flash-1214' => array(
+				'label'    => 'DeepSeek V4.1 Flash 1214 via OpenRouter (Latest Fast Reasoning)',
+				'status'   => 'active',
+				'tools'    => true,
+				'thinking' => 'adaptive',
+			),
 			'deepseek/deepseek-v4.1-flash' => array(
 				'label'    => 'DeepSeek V4.1 Flash via OpenRouter (Fast Reasoning)',
 				'status'   => 'active',
@@ -331,6 +386,18 @@ class ModelCatalog {
 			),
 			'deepseek/deepseek-v4-pro'    => array(
 				'label'    => 'DeepSeek V4 Pro via OpenRouter (Deep Reasoning)',
+				'status'   => 'active',
+				'tools'    => true,
+				'thinking' => 'adaptive',
+			),
+			'qwen/qwen4-max'              => array(
+				'label'    => 'Qwen 4 Max via OpenRouter (Frontier Multilingual & Agentic)',
+				'status'   => 'active',
+				'tools'    => true,
+				'thinking' => 'adaptive',
+			),
+			'qwen/qwen4-35b-a3b'          => array(
+				'label'    => 'Qwen 4 35B A3B via OpenRouter (1M-Context MoE)',
 				'status'   => 'active',
 				'tools'    => true,
 				'thinking' => 'adaptive',
@@ -346,6 +413,12 @@ class ModelCatalog {
 				'status'   => 'active',
 				'tools'    => true,
 				'thinking' => 'none',
+			),
+			'x-ai/grok-4.7'               => array(
+				'label'    => 'xAI Grok 4.7 via OpenRouter (Frontier Reasoning)',
+				'status'   => 'active',
+				'tools'    => true,
+				'thinking' => 'adaptive',
 			),
 			'meta-llama/llama-4-maverick' => array(
 				'label'    => 'Meta Llama 4 Maverick via OpenRouter',
@@ -373,6 +446,12 @@ class ModelCatalog {
 				'tools'       => true,
 				'thinking'    => 'none',
 				'recommended' => true,
+			),
+			'qwen4:35b-a3b'     => array(
+				'label'    => 'Qwen 4 35B A3B (Local MoE 1M-Context Multimodal)',
+				'status'   => 'active',
+				'tools'    => true,
+				'thinking' => 'none',
 			),
 			'qwen3.8:27b'       => array(
 				'label'    => 'Qwen 3.8 27B (Local Frontier Agentic & Multilingual)',
@@ -410,6 +489,12 @@ class ModelCatalog {
 				'tools'    => true,
 				'thinking' => 'none',
 			),
+			'gemma4:26b'        => array(
+				'label'    => 'Google Gemma 4 26B A4B (Local MoE Balanced)',
+				'status'   => 'active',
+				'tools'    => true,
+				'thinking' => 'none',
+			),
 			'gemma4:31b'        => array(
 				'label'    => 'Google Gemma 4 31B (High-Intelligence Local)',
 				'status'   => 'active',
@@ -418,6 +503,12 @@ class ModelCatalog {
 			),
 			'gemma4:e4b'        => array(
 				'label'    => 'Google Gemma 4 E4B (Lightweight Edge)',
+				'status'   => 'active',
+				'tools'    => true,
+				'thinking' => 'none',
+			),
+			'gemma4:e2b'        => array(
+				'label'    => 'Google Gemma 4 E2B (Ultra-Light 8GB Edge)',
 				'status'   => 'active',
 				'tools'    => true,
 				'thinking' => 'none',
@@ -452,7 +543,7 @@ class ModelCatalog {
 				return $out;
 			}
 
-			$configured_native = class_exists( '\MHBO\AI\Client' ) ? Client::get_configured_native_provider_ids() : array();
+			$configured_native = class_exists( \MHBO\AI\Client::class ) ? Client::get_configured_native_provider_ids() : array();
 			$native_map        = array(
 				'google'    => Client::PROVIDER_GEMINI,
 				'openai'    => Client::PROVIDER_OPENAI,
@@ -499,7 +590,7 @@ class ModelCatalog {
 		$today = gmdate( 'Y-m-d' );
 		$out   = array();
 		foreach ( $models as $id => $meta ) {
-			if ( 'retired' === ( $meta['status'] ?? 'active' ) ) {
+			if ( 'active' !== ( $meta['status'] ?? 'active' ) ) {
 				continue;
 			}
 			if ( isset( $meta['eol'] ) && $meta['eol'] <= $today ) {
@@ -591,7 +682,7 @@ class ModelCatalog {
 			return 'effort';
 		}
 
-		if ( Client::PROVIDER_GEMINI === $provider && ( str_contains( $model, 'gemini-4' ) || str_contains( $model, 'neon' ) || str_contains( $model, 'argon' ) || str_contains( $model, 'carbon' ) || str_contains( $model, 'hydrogen' ) || str_contains( $model, '3.8' ) || str_contains( $model, '3.7' ) || str_contains( $model, '3.6' ) || ( str_contains( $model, '3.5-flash' ) && ! str_contains( $model, 'lite' ) ) || str_contains( $model, 'preview' ) ) ) {
+		if ( Client::PROVIDER_GEMINI === $provider && ( str_contains( $model, 'gemini-4' ) || str_contains( $model, 'neon' ) || str_contains( $model, 'argon' ) || str_contains( $model, 'carbon' ) || str_contains( $model, 'hydrogen' ) || str_contains( $model, 'helium' ) || str_contains( $model, '3.8' ) || str_contains( $model, '3.7' ) || str_contains( $model, '3.6' ) || ( str_contains( $model, '3.5-flash' ) && ! str_contains( $model, 'lite' ) ) || str_contains( $model, 'preview' ) ) ) {
 			return 'adaptive';
 		}
 
@@ -599,7 +690,7 @@ class ModelCatalog {
 			if ( str_contains( $model, 'openai/' ) && ( str_contains( $model, 'gpt-5' ) || ( str_contains( $model, 'gpt-6' ) && ! str_contains( $model, 'luna' ) ) || str_contains( $model, 'o1' ) || str_contains( $model, 'o3' ) || str_contains( $model, 'o4' ) ) ) {
 				return 'effort';
 			}
-			if ( str_contains( $model, 'gemini-4' ) || str_contains( $model, 'neon' ) || str_contains( $model, 'argon' ) || str_contains( $model, 'carbon' ) || str_contains( $model, 'hydrogen' ) || str_contains( $model, 'gemini-3.8' ) || str_contains( $model, 'gemini-3.6' ) || str_contains( $model, 'claude-sonnet-5' ) || str_contains( $model, 'claude-opus-5' ) || str_contains( $model, 'claude-haiku-5.5' ) || str_contains( $model, 'claude-haiku-5-5' ) || str_contains( $model, 'claude-fable' ) || str_contains( $model, 'deepseek-v4' ) || str_contains( $model, 'deepseek-r' ) || str_contains( $model, 'qwen3.8' ) ) {
+			if ( str_contains( $model, 'gemini-4' ) || str_contains( $model, 'neon' ) || str_contains( $model, 'argon' ) || str_contains( $model, 'carbon' ) || str_contains( $model, 'hydrogen' ) || str_contains( $model, 'helium' ) || str_contains( $model, 'gemini-3.8' ) || str_contains( $model, 'gemini-3.6' ) || str_contains( $model, 'claude-sonnet-5' ) || str_contains( $model, 'claude-opus-5' ) || str_contains( $model, 'claude-haiku-5.5' ) || str_contains( $model, 'claude-haiku-5-5' ) || str_contains( $model, 'claude-fable' ) || str_contains( $model, 'deepseek-v4' ) || str_contains( $model, 'deepseek-r' ) || str_contains( $model, 'qwen3.8' ) || str_contains( $model, 'qwen4' ) || str_contains( $model, 'grok-4' ) ) {
 				return 'adaptive';
 			}
 		}
@@ -710,6 +801,15 @@ class ModelCatalog {
 			'gpt-live',
 			'audio-preview',
 			'omni-moderation',
+			'gemini-omni',
+			'antigravity-preview',
+			'genie-4',
+			'-live',
+			'gemini-decision',
+			'-customtools',
+			'-healthcare',
+			'gpt-image',
+			'images-',
 		);
 		foreach ( $excluded_markers as $marker ) {
 			if ( str_contains( $lower, $marker ) ) {
@@ -737,6 +837,9 @@ class ModelCatalog {
 				if ( 'retired' === $meta['status'] ) {
 					return true;
 				}
+				if ( 'active' === $meta['status'] ) {
+					return false;
+				}
 				if ( array_key_exists( 'eol', $meta ) && $meta['eol'] <= $today ) {
 					return true;
 				}
@@ -748,16 +851,30 @@ class ModelCatalog {
 			'gemini-3.1-flash-lite-preview',
 			'gemini-2.5-flash-lite-preview',
 			'gemini-3-pro-preview',
+			'gemini-2.5-flash',
+			'gemini-3.7-flash',
+			'gemini-3.5-flash',
 			'claude-3-5-sonnet-20240620',
 			'claude-3-5-sonnet',
+			'claude-3-7-sonnet',
+			'claude-fable-5-1',
+			'claude-3-5-haiku',
+			'claude-3-opus',
+			'gpt-5',
+			'gpt-5-mini',
+			'gpt-5-nano',
 			'gpt-5.4',
 			'gpt-5.4-mini',
+			'gpt-5.6-luna',
+			'o3',
+			'o3-mini',
+			'o4-mini',
 		);
 		if ( in_array( $lower, $retired_exact, true ) ) {
 			return true;
 		}
 
-		foreach ( array( 'gemini-1.5-', 'gemini-2.0-', 'claude-3-5-sonnet', 'gpt-4o' ) as $prefix ) {
+		foreach ( array( 'gemini-1.5-', 'gemini-2.0-', 'claude-3-5-sonnet', 'claude-3-5-haiku-', 'claude-3-opus-', 'claude-sonnet-4', 'claude-opus-4', 'gpt-4o' ) as $prefix ) {
 			if ( str_starts_with( $lower, $prefix ) ) {
 				return true;
 			}
@@ -827,7 +944,7 @@ class ModelCatalog {
 						$raw_id = str_replace( 'models/', '', (string) ( $m['name'] ?? '' ) );
 						if ( '' !== $raw_id && ! self::is_non_chat_model_id( $raw_id ) && ! self::is_retired_model_id( $raw_id ) ) {
 							$found[ $raw_id ] = array(
-								'label'  => (string) ( $m['displayName'] ?? $raw_id ) . ' (' . $raw_id . ')',
+								'label'  => ( $m['displayName'] ?? $raw_id ) . ' (' . $raw_id . ')',
 								'status' => 'active',
 								'tools'  => true,
 							);
@@ -891,7 +1008,7 @@ class ModelCatalog {
 					'headers'     => array(
 						'Content-Type'      => 'application/json',
 						'x-api-key'         => $api_key,
-						'anthropic-version' => '2023-06-01',
+						'anthropic-version' => '2026-10-21',
 					),
 				)
 			);
@@ -920,7 +1037,7 @@ class ModelCatalog {
 					$raw_id = (string) ( $m['id'] ?? '' );
 					if ( '' !== $raw_id && ! self::is_non_chat_model_id( $raw_id ) && ! self::is_retired_model_id( $raw_id ) ) {
 						$found[ $raw_id ] = array(
-							'label'  => (string) ( $m['display_name'] ?? $raw_id ) . ' (' . $raw_id . ')',
+							'label'  => ( $m['display_name'] ?? $raw_id ) . ' (' . $raw_id . ')',
 							'status' => 'active',
 							'tools'  => true,
 						);

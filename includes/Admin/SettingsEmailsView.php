@@ -159,7 +159,7 @@ class SettingsEmailsView {
      */
     public static function render_email_templates_tab(): void {
         $is_pro = false;
-        if ( class_exists( '\MHBO\Core\Tier' ) ) {
+        if ( class_exists( \MHBO\Core\Tier::class ) ) {
             $is_pro = \MHBO\Core\Tier::is_effective_at_least( \MHBO\Core\Tier::TIER_PRO );
         }
 
@@ -293,10 +293,68 @@ $statuses = array(
             
         );
 
-$langs = I18n::get_available_languages();
-        $is_multilingual = count($langs) > 1;
+$wpml_active     = I18n::is_wpml_active();
+        $langs           = $wpml_active ? array( I18n::get_default_language() ) : I18n::get_available_languages();
+        $is_multilingual = ! $wpml_active && count($langs) > 1;
         ?>
         <?php self::render_email_health_inspector_card(); ?>
+        <?php
+        $send_on_confirmed = (int) get_option('mhbo_email_send_on_confirmed', 1);
+        $send_on_payment   = (int) get_option('mhbo_email_send_on_payment_collected', 1);
+        $send_on_pending   = (int) get_option('mhbo_email_send_on_pending', 1);
+        ?>
+        <div class="mhbo-settings-section-card" style="margin-bottom: 24px;">
+            <div class="mhbo-settings-section-header">
+                <div class="mhbo-settings-section-title-wrap">
+                    <div class="mhbo-settings-section-icon"><span class="dashicons dashicons-email-alt"></span></div>
+                    <div>
+                        <h3 class="mhbo-settings-section-title"><?php esc_html_e('Automated Email Triggers (Confirmation vs. Payment Receipt)', 'modern-hotel-booking'); ?></h3>
+                        <p class="mhbo-settings-section-desc"><?php esc_html_e('Control separately which guest emails are sent when reservations are confirmed, marked paid, or saved as pending in Admin Bookings and Tablet Mode.', 'modern-hotel-booking'); ?></p>
+                    </div>
+                </div>
+            </div>
+            <div class="mhbo-settings-grid">
+                <div class="mhbo-form-group mhbo-span-full">
+                    <div class="mhbo-switch-row">
+                        <div class="mhbo-switch-info">
+                            <span id="mhbo_email_send_on_confirmed_title" class="mhbo-switch-title"><?php esc_html_e('Send Booking Confirmation Email on Confirmed', 'modern-hotel-booking'); ?></span>
+                            <p class="mhbo-switch-desc"><?php esc_html_e('Automatically sends the Booking Confirmed template when a booking is marked Confirmed in Admin Bookings or Tablet Mode.', 'modern-hotel-booking'); ?></p>
+                        </div>
+                        <label class="mhbo-toggle-switch">
+                            <input type="hidden" name="mhbo_email_send_on_confirmed" value="0">
+                            <input type="checkbox" id="mhbo_email_send_on_confirmed" name="mhbo_email_send_on_confirmed" value="1" aria-labelledby="mhbo_email_send_on_confirmed_title" <?php checked(1, $send_on_confirmed); ?>>
+                            <span class="mhbo-toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+                <div class="mhbo-form-group mhbo-span-full">
+                    <div class="mhbo-switch-row">
+                        <div class="mhbo-switch-info">
+                            <span id="mhbo_email_send_on_payment_collected_title" class="mhbo-switch-title"><?php esc_html_e('Send Payment Receipt Email on Payment Collected', 'modern-hotel-booking'); ?></span>
+                            <p class="mhbo-switch-desc"><?php esc_html_e('Automatically sends the separate Payment Confirmation receipt template when payment is recorded as collected in Admin Bookings or Tablet Mode.', 'modern-hotel-booking'); ?></p>
+                        </div>
+                        <label class="mhbo-toggle-switch">
+                            <input type="hidden" name="mhbo_email_send_on_payment_collected" value="0">
+                            <input type="checkbox" id="mhbo_email_send_on_payment_collected" name="mhbo_email_send_on_payment_collected" value="1" aria-labelledby="mhbo_email_send_on_payment_collected_title" <?php checked(1, $send_on_payment); ?>>
+                            <span class="mhbo-toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+                <div class="mhbo-form-group mhbo-span-full">
+                    <div class="mhbo-switch-row">
+                        <div class="mhbo-switch-info">
+                            <span id="mhbo_email_send_on_pending_title" class="mhbo-switch-title"><?php esc_html_e('Send Pending Reservation Email when Unconfirmed', 'modern-hotel-booking'); ?></span>
+                            <p class="mhbo-switch-desc"><?php esc_html_e('Automatically sends the Pending Booking template when a reservation is saved as Pending without confirmation.', 'modern-hotel-booking'); ?></p>
+                        </div>
+                        <label class="mhbo-toggle-switch">
+                            <input type="hidden" name="mhbo_email_send_on_pending" value="0">
+                            <input type="checkbox" id="mhbo_email_send_on_pending" name="mhbo_email_send_on_pending" value="1" aria-labelledby="mhbo_email_send_on_pending_title" <?php checked(1, $send_on_pending); ?>>
+                            <span class="mhbo-toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
         <div class="mhbo-settings-section mhbo-email-templates-section">
             <div style="margin-bottom: 24px;">
                 <h3 style="font-size:18px; font-weight:700; color:#0f172a; margin:0 0 6px 0;"><?php esc_html_e('Custom Email Templates & Multilingual Overrides', 'modern-hotel-booking'); ?></h3>
@@ -311,6 +369,11 @@ $langs = I18n::get_available_languages();
                         💡 <?php esc_html_e('Theme Overrides: Default email template partials can also be customized via your theme in modern-hotel-booking/emails/ or mhbo/emails/.', 'modern-hotel-booking'); ?>
                     </span>
                 </p>
+                <?php if ($wpml_active) : ?>
+                    <div style="margin-top:12px;">
+                        <?php I18n::render_wpml_managed_notice('strings'); ?>
+                    </div>
+                <?php endif; ?>
             </div>
 
             <?php
@@ -347,8 +410,8 @@ $langs = I18n::get_available_languages();
                         $raw_subject = get_option("mhbo_email_{$id}_subject", '');
                         $raw_message = get_option("mhbo_email_{$id}_message", '');
                         
-                        $subject = (string) ( I18n::decode($raw_subject, $code, true) ?? '' );
-                        $message = (string) ( I18n::decode($raw_message, $code, true) ?? '' );
+                        $subject = I18n::decode($raw_subject, $code, true) ?? '';
+                        $message = I18n::decode($raw_message, $code, true) ?? '';
                         $lang_label = I18n::get_language_name($code);
 						?>
                         <div class="mhbo-lang-group" style="<?php echo $is_multilingual ? 'margin-bottom: 18px; padding: 16px 20px; background: #f8fafc; border-radius: 8px; border-left: 4px solid #2563eb;' : ''; ?>">
@@ -364,7 +427,7 @@ $langs = I18n::get_available_languages();
                                     <?php echo esc_html(I18n::get_label('email_label_subject')); ?>
                                 </label>
                                 <input type="text" 
-                                    name="mhbo_email_templates[<?php echo esc_attr($id); ?>][subject][<?php echo esc_attr($code); ?>]"
+                                    name="<?php echo $wpml_active ? esc_attr("mhbo_email_templates[{$id}][subject]") : esc_attr("mhbo_email_templates[{$id}][subject][{$code}]"); ?>"
                                     value="<?php echo esc_attr($subject); ?>" 
                                     class="widefat" 
                                     placeholder="<?php echo esc_attr($is_locked ? __('Available exclusively in Modern Hotel Booking Pro...', 'modern-hotel-booking') : __('Leave empty to use default subject...', 'modern-hotel-booking')); ?>"
@@ -377,7 +440,7 @@ $langs = I18n::get_available_languages();
                                     <?php echo esc_html(I18n::get_label('email_label_message')); ?>
                                 </label>
                                 <textarea 
-                                    name="mhbo_email_templates[<?php echo esc_attr($id); ?>][message][<?php echo esc_attr($code); ?>]" 
+                                    name="<?php echo $wpml_active ? esc_attr("mhbo_email_templates[{$id}][message]") : esc_attr("mhbo_email_templates[{$id}][message][{$code}]"); ?>" 
                                     rows="7"
                                     class="widefat" 
                                     placeholder="<?php echo esc_attr($is_locked ? __('Available exclusively in Modern Hotel Booking Pro...', 'modern-hotel-booking') : __('Leave empty to use built-in responsive HTML template...', 'modern-hotel-booking')); ?>"
@@ -406,8 +469,35 @@ $langs = I18n::get_available_languages();
 
                 <?php
                 $extras_fields_heading = __('Custom Checkout Fields', 'modern-hotel-booking');
+                $ci_time_desc          = __('Property check-in time', 'modern-hotel-booking');
+                $co_time_desc          = __('Property check-out time', 'modern-hotel-booking');
 
-$placeholder_categories = array(
+$guest_self_service_tags = array(
+                    '{cancellation_reason}' => __('Guest cancellation reason or explanatory note', 'modern-hotel-booking'),
+                    '{requested_dates}'     => __('Requested new stay dates from guest portal', 'modern-hotel-booking'),
+                    '{requested_guests}'    => __('Requested new guest composition from guest portal', 'modern-hotel-booking'),
+                    '{modification_notes}'  => __('Special requests or notes for stay modification', 'modern-hotel-booking'),
+                    '{old_check_in}'        => __('Previous check-in date (stay dates updated email)', 'modern-hotel-booking'),
+                    '{old_check_out}'       => __('Previous check-out date (stay dates updated email)', 'modern-hotel-booking'),
+                    '{old_total_price}'     => __('Previous total booking price (stay dates updated email)', 'modern-hotel-booking'),
+                    '{amount_paid}'         => __('Formatted amount paid (cancellation review & admin payment alerts)', 'modern-hotel-booking'),
+                    '{old_email}'           => __('Previous guest contact email address (security alert)', 'modern-hotel-booking'),
+                    '{new_email}'           => __('Updated guest contact email address (security alert)', 'modern-hotel-booking'),
+                    '{admin_booking_url}'   => __('Direct URL to open reservation in WordPress PMS', 'modern-hotel-booking'),
+                    '{verification_code}'   => __('6-digit security verification PIN code', 'modern-hotel-booking'),
+                    '{verification_expiry}' => __('Verification code validity window (e.g. 20 minutes)', 'modern-hotel-booking'),
+                );
+                
+                $guest_self_service_tags = array_merge(
+                    $guest_self_service_tags,
+                    array(
+                        '{portal_card}'         => __('Styled Guest Self-Service Portal login card with link & token', 'modern-hotel-booking'),
+                        '{security_token_row}'  => __('Table row displaying the security reference token', 'modern-hotel-booking'),
+                        '{cancellation_policy}' => __('Property cancellation & modification policy notice', 'modern-hotel-booking'),
+                    )
+                );
+
+                $placeholder_categories = array(
                     __('Guest Details', 'modern-hotel-booking') => array(
                         '{customer_name}'     => __('Guest full name', 'modern-hotel-booking'),
                         '{guest_name}'        => __('Guest full name (synonym)', 'modern-hotel-booking'),
@@ -429,8 +519,8 @@ $placeholder_categories = array(
                         '{room_number}'       => __('Assigned room unit number (e.g. 101, A2)', 'modern-hotel-booking'),
                         '{check_in}'          => __('Check-in date (formatted)', 'modern-hotel-booking'),
                         '{check_out}'         => __('Check-out date (formatted)', 'modern-hotel-booking'),
-                        '{check_in_time}'     => __('Check-in time (reflects Early Check-in when enabled in Pro)', 'modern-hotel-booking'),
-                        '{check_out_time}'    => __('Check-out time (reflects Late Check-out when enabled in Pro)', 'modern-hotel-booking'),
+                        '{check_in_time}'     => $ci_time_desc,
+                        '{check_out_time}'    => $co_time_desc,
                         '{nights}'            => __('Number of nights', 'modern-hotel-booking'),
                         '{guests}'            => __('Adult guest count', 'modern-hotel-booking'),
 
@@ -456,24 +546,7 @@ $placeholder_categories = array(
                         
                         '{custom_fields}'     => __('Formatted custom guest checkout fields', 'modern-hotel-booking'),
                     ),
-                    __('Guest Self-Service, Requests & Identity Verification', 'modern-hotel-booking') => array(
-                        '{cancellation_reason}' => __('Guest cancellation reason or explanatory note', 'modern-hotel-booking'),
-                        '{requested_dates}'     => __('Requested new stay dates from guest portal', 'modern-hotel-booking'),
-                        '{requested_guests}'    => __('Requested new guest composition from guest portal', 'modern-hotel-booking'),
-                        '{modification_notes}'  => __('Special requests or notes for stay modification', 'modern-hotel-booking'),
-                        '{old_check_in}'        => __('Previous check-in date (stay dates updated email)', 'modern-hotel-booking'),
-                        '{old_check_out}'       => __('Previous check-out date (stay dates updated email)', 'modern-hotel-booking'),
-                        '{amount_paid}'         => __('Formatted amount paid (cancellation review & admin payment alerts)', 'modern-hotel-booking'),
-                        '{old_email}'           => __('Previous guest contact email address (security alert)', 'modern-hotel-booking'),
-                        '{new_email}'           => __('Updated guest contact email address (security alert)', 'modern-hotel-booking'),
-                        '{admin_booking_url}'   => __('Direct URL to open reservation in WordPress PMS', 'modern-hotel-booking'),
-                        '{verification_code}'   => __('6-digit security verification PIN code', 'modern-hotel-booking'),
-                        '{verification_expiry}' => __('Verification code validity window (e.g. 20 minutes)', 'modern-hotel-booking'),
-                        
-                        '{portal_card}'         => __('Styled Guest Self-Service Portal login card with link & token', 'modern-hotel-booking'),
-                        '{security_token_row}'  => __('Table row displaying the security reference token', 'modern-hotel-booking'),
-                        '{cancellation_policy}' => __('Property cancellation & modification policy notice', 'modern-hotel-booking'),
-                    ),
+                    __('Guest Self-Service, Requests & Identity Verification', 'modern-hotel-booking') => $guest_self_service_tags,
                     
                     __('Property & Business Information', 'modern-hotel-booking') => array(
                         '{company_name}'         => __('Property / hotel registered name', 'modern-hotel-booking'),

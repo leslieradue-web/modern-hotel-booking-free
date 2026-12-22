@@ -6,6 +6,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use MHBO\Core\Cache;
+use MHBO\Core\Capabilities;
 use MHBO\Core\EmailVerificationService;
 use MHBO\Core\HotelTime;
 use MHBO\Core\I18n;
@@ -20,103 +22,243 @@ use MHBO\Core\Tier;
 class SettingsGeneralView {
 
     /**
-     * Render the shortcode setup guide info box at the bottom of the General tab.
+     * Render the shortcode and Gutenberg block reference card at the bottom of the General tab.
      */
     public static function render_shortcode_info(): void {
-        echo '<div id="mhbo-sec-shortcodes" class="mhbo-settings-section-card mhbo-shortcode-guide-card">';
-        echo '<div class="mhbo-settings-section-title-wrap" style="margin-bottom: 12px;">';
-        echo '<div class="mhbo-settings-section-icon" style="background:#eff6ff;color:#2563eb;"><span class="dashicons dashicons-shortcode"></span></div>';
-        echo '<div><h4 style="margin:0;font-size:15px;font-weight:700;color:#0f172a;">' . esc_html(I18n::get_label('setup_guide_title')) . '</h4>';
-        echo '<p style="margin:2px 0 0 0;font-size:12.5px;color:#64748b;">' . esc_html(__('Publishing calendars and booking flows across your WordPress pages using Gutenberg blocks or shortcodes.', 'modern-hotel-booking')) . '</p></div>';
-        echo '</div>';
-
-        echo '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px;margin-top:14px;">';
-
-        // 1. Full Multi-Room Booking Form
-        echo '<div style="background:#f8fafc;padding:12px 14px;border-radius:8px;border:1px solid #e2e8f0;">';
-        echo '<div style="font-weight:700;color:#0f172a;font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="color:#2563eb;">🔍</span> ' . esc_html(__('1. Full Accommodation Search Form', 'modern-hotel-booking')) . '</div>';
-        echo '<p style="margin:0 0 8px 0;font-size:12px;color:#64748b;line-height:1.5;">' . esc_html(__('Searches all available room categories by dates and party size. Best for your primary Booking / Reservations page.', 'modern-hotel-booking')) . '</p>';
-        echo '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;"><span style="font-size:11px;color:#475569;font-weight:600;min-width:68px;">' . esc_html(__('Shortcode:', 'modern-hotel-booking')) . '</span> <code style="user-select:all;background:#fff;padding:2px 6px;border-radius:4px;border:1px solid #cbd5e1;font-size:11.5px;font-weight:700;color:#0f172a;">[mhbo_booking_form]</code> <button type="button" class="button button-small" onclick="mhboCopyCode(this, \'[mhbo_booking_form]\');" title="' . esc_attr__('Copy shortcode', 'modern-hotel-booking') . '">' . esc_html__('Copy', 'modern-hotel-booking') . '</button></div>';
-        echo '<div style="display:flex;align-items:center;gap:6px;"><span style="font-size:11px;color:#475569;font-weight:600;min-width:68px;">' . esc_html(__('Block Code:', 'modern-hotel-booking')) . '</span> <code style="user-select:all;background:#fff;padding:2px 6px;border-radius:4px;border:1px solid #cbd5e1;font-size:11px;color:#0369a1;">&lt;!-- wp:modern-hotel-booking/booking-form /--&gt;</code> <button type="button" class="button button-small" onclick="mhboCopyCode(this, \'<!-- wp:modern-hotel-booking/booking-form /-->\');" title="' . esc_attr__('Copy block markup', 'modern-hotel-booking') . '">' . esc_html__('Copy', 'modern-hotel-booking') . '</button></div>';
-        echo '</div>';
-
-        // 2. Direct Single-Room Availability & Price Calendar
-        echo '<div style="background:#f8fafc;padding:12px 14px;border-radius:8px;border:1px solid #e2e8f0;">';
-        echo '<div style="font-weight:700;color:#0f172a;font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="color:#16a34a;">📅</span> ' . esc_html(__('2. Direct Room Availability Calendar', 'modern-hotel-booking')) . '</div>';
-        echo '<p style="margin:0 0 8px 0;font-size:12px;color:#64748b;line-height:1.5;">' . esc_html(__('Displays a direct visual calendar for a specific room with daily rates and open/booked dates. Replace X with numeric Room ID.', 'modern-hotel-booking')) . '</p>';
-        echo '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;"><span style="font-size:11px;color:#475569;font-weight:600;min-width:68px;">' . esc_html(__('Shortcode:', 'modern-hotel-booking')) . '</span> <code style="user-select:all;background:#fff;padding:2px 6px;border-radius:4px;border:1px solid #cbd5e1;font-size:11.5px;font-weight:700;color:#0f172a;">[mhbo_room_calendar room_id="1"]</code> <button type="button" class="button button-small" onclick="mhboCopyCode(this, \'[mhbo_room_calendar room_id=&quot;1&quot;]\');" title="' . esc_attr__('Copy sample shortcode', 'modern-hotel-booking') . '">' . esc_html__('Copy', 'modern-hotel-booking') . '</button></div>';
-        echo '<div style="display:flex;align-items:center;gap:6px;"><span style="font-size:11px;color:#475569;font-weight:600;min-width:68px;">' . esc_html(__('Block Code:', 'modern-hotel-booking')) . '</span> <code style="user-select:all;background:#fff;padding:2px 6px;border-radius:4px;border:1px solid #cbd5e1;font-size:11px;color:#0369a1;">&lt;!-- wp:modern-hotel-booking/room-calendar {&quot;roomId&quot;:1} /--&gt;</code> <button type="button" class="button button-small" onclick="mhboCopyCode(this, \'<!-- wp:modern-hotel-booking/room-calendar {&quot;roomId&quot;:1} /-->\');" title="' . esc_attr__('Copy sample block markup', 'modern-hotel-booking') . '">' . esc_html__('Copy', 'modern-hotel-booking') . '</button></div>';
-        echo '</div>';
-
-        // 3. Guest Self-Service Portal & Balances
-        $portal_guide_desc   = __('Guest portal for viewing reservations, arrival cards, Wi-Fi info, and modification requests.', 'modern-hotel-booking');
+        $portal_guide_desc   = __('Lets guests check their booking, arrival info, Wi-Fi details and change requests.', 'modern-hotel-booking');
         $shortcode_dir_count = 11;
         
         $shortcode_dir_label = sprintf(
             /* translators: %d: number of available shortcodes */
-            __('View Full %d-Shortcode Directory &rarr;', 'modern-hotel-booking'),
+            __('View all %d shortcodes →', 'modern-hotel-booking'),
             $shortcode_dir_count
         );
-        echo '<div style="background:#f8fafc;padding:12px 14px;border-radius:8px;border:1px solid #e2e8f0;">';
-        echo '<div style="font-weight:700;color:#0f172a;font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="color:#9333ea;">🔑</span> ' . esc_html(__('3. Guest Self-Service Workstation', 'modern-hotel-booking')) . '</div>';
-        echo '<p style="margin:0 0 8px 0;font-size:12px;color:#64748b;line-height:1.5;">' . esc_html($portal_guide_desc) . '</p>';
-        echo '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;"><span style="font-size:11px;color:#475569;font-weight:600;min-width:68px;">' . esc_html(__('Portal Code:', 'modern-hotel-booking')) . '</span> <code style="user-select:all;background:#fff;padding:2px 6px;border-radius:4px;border:1px solid #cbd5e1;font-size:11.5px;font-weight:700;color:#0f172a;">[mhbo_guest_portal]</code> <button type="button" class="button button-small" onclick="mhboCopyCode(this, \'[mhbo_guest_portal]\');" title="' . esc_attr__('Copy portal shortcode', 'modern-hotel-booking') . '">' . esc_html__('Copy', 'modern-hotel-booking') . '</button></div>';
-        echo '<div><a href="' . esc_url(admin_url('admin.php?page=mhbo-settings&tab=business&subtab=shortcodes')) . '" style="text-decoration:underline;color:#2563eb;font-size:11.5px;font-weight:600;">' . esc_html($shortcode_dir_label) . '</a></div>';
+
+        $cards = array(
+            array(
+                'badge'     => __('Essential', 'modern-hotel-booking'),
+                'title'     => __('Main Booking Form', 'modern-hotel-booking'),
+                'desc'      => __('Lets guests search dates, compare available rooms and book online. Put this on your Main Booking Page.', 'modern-hotel-booking'),
+                'block'     => __('Hotel: Booking Form', 'modern-hotel-booking'),
+                'shortcode' => '[mhbo_booking_form]',
+                'html'      => '<!-- wp:modern-hotel-booking/booking-form /-->',
+                'extra'     => '',
+                'link_url'  => '',
+                'link_text' => '',
+            ),
+            array(
+                'badge'     => __('Popular', 'modern-hotel-booking'),
+                'title'     => __('Rooms Showcase Grid', 'modern-hotel-booking'),
+                'desc'      => __('Shows all your room types in a photo grid with nightly prices, capacity badges and "Book Now" buttons.', 'modern-hotel-booking'),
+                'block'     => __('Hotel: Rooms Grid', 'modern-hotel-booking'),
+                'shortcode' => '[mhbo_rooms]',
+                'html'      => '<!-- wp:modern-hotel-booking/rooms-grid /-->',
+                'extra'     => 'columns="3" limit="6"',
+                'link_url'  => '',
+                'link_text' => '',
+            ),
+            array(
+                'badge'     => __('Optional', 'modern-hotel-booking'),
+                'title'     => __('Single-Room Calendar', 'modern-hotel-booking'),
+                'desc'      => __('Shows live dates and daily rates for one specific room. Pick the room from the block dropdown — no ID lookup needed.', 'modern-hotel-booking'),
+                'block'     => __('Hotel: Room Calendar', 'modern-hotel-booking'),
+                'shortcode' => '[mhbo_room_calendar room_id="1"]',
+                'html'      => '<!-- wp:modern-hotel-booking/room-calendar {"roomId":1} /-->',
+                'extra'     => '',
+                'link_url'  => '',
+                'link_text' => '',
+            ),
+            array(
+                'badge'     => __('Optional', 'modern-hotel-booking'),
+                'title'     => __('Guest Self-Service Portal', 'modern-hotel-booking'),
+                'desc'      => $portal_guide_desc,
+                'block'     => __('Hotel: Guest Portal', 'modern-hotel-booking'),
+                'shortcode' => '[mhbo_guest_portal]',
+                'html'      => '<!-- wp:modern-hotel-booking/guest-portal /-->',
+                'extra'     => '',
+                'link_url'  => admin_url('admin.php?page=mhbo-settings&tab=business&subtab=shortcodes'),
+                'link_text' => $shortcode_dir_label,
+            ),
+        );
+
+        $ref_view_mode = SetupAssistant::get_status()['is_complete'] ? 'all' : 'essentials';
+        echo '<div id="mhbo-sec-shortcodes" class="mhbo-settings-section-card mhbo-shortcode-guide-card" data-setting-tier="advanced" data-view-mode="' . esc_attr($ref_view_mode) . '">';
+        echo '<div class="mhbo-settings-section-header">';
+        echo '<div class="mhbo-settings-section-title-wrap">';
+        echo '<div class="mhbo-settings-section-icon"><span class="dashicons dashicons-shortcode" aria-hidden="true"></span></div>';
+        echo '<div>';
+        echo '<h3 class="mhbo-settings-section-title">' . esc_html(I18n::get_label('setup_guide_title')) . '</h3>';
+        echo '<p class="mhbo-settings-section-desc">' . esc_html(__('Use WordPress blocks (easiest) or paste a shortcode into Elementor, Divi or any page builder.', 'modern-hotel-booking')) . '</p>';
+        echo '</div>';
+        echo '</div>';
         echo '</div>';
 
+        echo '<div class="mhbo-shortcode-grid">';
+        foreach ( $cards as $card ) {
+            echo '<div class="mhbo-shortcode-item">';
+            echo '<div class="mhbo-shortcode-item-head">';
+            echo '<h4 class="mhbo-shortcode-item-title">' . esc_html($card['title']) . '</h4>';
+            echo '<span class="mhbo-shortcode-item-badge">' . esc_html($card['badge']) . '</span>';
+            echo '</div>';
+            echo '<p class="mhbo-shortcode-item-desc">' . esc_html($card['desc']) . '</p>';
+
+            echo '<div class="mhbo-shortcode-code-row">';
+            echo '<span class="mhbo-shortcode-label">' . esc_html__('Block Editor:', 'modern-hotel-booking') . '</span>';
+            echo '<span class="mhbo-shortcode-block-hint">' . esc_html__('Click + → search', 'modern-hotel-booking') . ' <strong>' . esc_html($card['block']) . '</strong></span>';
+            echo '</div>';
+
+            echo '<div class="mhbo-shortcode-code-row">';
+            echo '<span class="mhbo-shortcode-label">' . esc_html__('Shortcode:', 'modern-hotel-booking') . '</span>';
+            echo '<code class="mhbo-shortcode-code">' . esc_html($card['shortcode']) . '</code>';
+            echo '<button type="button" class="button button-small mhbo-copy-shortcode-btn" data-mhbo-copy="' . esc_attr($card['shortcode']) . '">' . esc_html__('Copy', 'modern-hotel-booking') . '</button>';
+            echo '</div>';
+
+            if ( '' !== $card['extra'] ) {
+                echo '<div class="mhbo-shortcode-code-row">';
+                echo '<span class="mhbo-shortcode-label">' . esc_html__('Options:', 'modern-hotel-booking') . '</span>';
+                echo '<code class="mhbo-shortcode-code">' . esc_html($card['extra']) . '</code>';
+                echo '</div>';
+            }
+
+            echo '<details class="mhbo-dev-code-disclosure">';
+            echo '<summary>' . esc_html__('Advanced: Raw block HTML', 'modern-hotel-booking') . '</summary>';
+            echo '<div class="mhbo-shortcode-code-row">';
+            echo '<code class="mhbo-shortcode-code mhbo-shortcode-code-raw">' . esc_html($card['html']) . '</code>';
+            echo '<button type="button" class="button button-small mhbo-copy-shortcode-btn" data-mhbo-copy="' . esc_attr($card['html']) . '">' . esc_html__('Copy', 'modern-hotel-booking') . '</button>';
+            echo '</div>';
+            echo '</details>';
+
+            if ( '' !== $card['link_url'] && '' !== $card['link_text'] ) {
+                echo '<div class="mhbo-shortcode-item-footer">';
+                echo '<a href="' . esc_url($card['link_url']) . '">' . esc_html($card['link_text']) . '</a>';
+                echo '</div>';
+            }
+
+            echo '</div>';
+        }
         echo '</div>';
         echo '</div>';
     }
 
     /**
-     * Render the configured rooms reference table (shown after Save Changes).
+     * Render published page <option> items while preserving a linked draft/pending/private page.
+     *
+     * Prevents saving unrelated settings on the General tab from silently resetting an
+     * unpublished linked page back to 0.
+     *
+     * @param mixed             $wp_pages             Result from get_pages().
+     * @param int               $selected_id          Currently stored option page ID.
+     * @param string            $selected_title       Page title from SetupAssistant::get_status().
+     * @param string            $selected_status      WordPress post_status from SetupAssistant::get_status().
+     * @param array<int,string> $unpublished_statuses Statuses preserved in the dropdown.
+     */
+    private static function render_page_select_options( mixed $wp_pages, int $selected_id, string $selected_title, string $selected_status, array $unpublished_statuses ): void {
+        $selected_in_list = false;
+        if ( is_array( $wp_pages ) ) {
+            foreach ( $wp_pages as $wp_p ) {
+                if ( ! $wp_p instanceof \WP_Post || 'publish' !== (string) $wp_p->post_status ) {
+                    continue;
+                }
+                if ( (int) $wp_p->ID === $selected_id ) {
+                    $selected_in_list = true;
+                }
+                printf(
+                    '<option value="%d" %s>%s</option>',
+                    esc_attr( (string) $wp_p->ID ),
+                    selected( absint( $selected_id ), (int) $wp_p->ID, false ),
+                    esc_html( (string) $wp_p->post_title )
+                );
+            }
+        }
+        if ( $selected_id > 0 && ! $selected_in_list && in_array( $selected_status, $unpublished_statuses, true ) ) {
+            $status_label = match ( $selected_status ) {
+                'draft'   => __( 'Draft', 'modern-hotel-booking' ),
+                'pending' => __( 'Pending', 'modern-hotel-booking' ),
+                'private' => __( 'Private', 'modern-hotel-booking' ),
+                default   => ucfirst( $selected_status ),
+            };
+            $display_title = '' !== $selected_title
+                ? sprintf(
+                    /* translators: 1: page title, 2: post status such as Draft */
+                    __( '%1$s (%2$s)', 'modern-hotel-booking' ),
+                    $selected_title,
+                    $status_label
+                )
+                : sprintf(
+                    /* translators: 1: WordPress page ID, 2: post status such as Draft */
+                    __( 'Page #%1$d (%2$s)', 'modern-hotel-booking' ),
+                    $selected_id,
+                    $status_label
+                );
+            printf(
+                '<option value="%d" selected="selected">%s</option>',
+                esc_attr( (string) $selected_id ),
+                esc_html( $display_title )
+            );
+        }
+    }
+
+    /**
+     * Render the configured rooms reference table (collapsed by default for simplicity).
      */
     public static function render_rooms_table(): void {
-        global $wpdb;
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        $rooms = $wpdb->get_results(
-            "SELECT r.id, r.room_number, t.name AS type_name
-             FROM {$wpdb->prefix}mhbo_rooms r
-             LEFT JOIN {$wpdb->prefix}mhbo_room_types t ON r.type_id = t.id
-             ORDER BY (r.room_number + 0) ASC, r.room_number ASC, r.id ASC
-             LIMIT 100"
-        );
-        if (is_array($rooms)) {
-            usort($rooms, function ( $a, $b ) {
-                $cmp = strnatcasecmp( (string) $a->room_number, (string) $b->room_number);
-                if (0 !== $cmp) {
-                    return $cmp;
-                }
-                return ( (int) $a->id ) <=> ( (int) $b->id );
-            });
+        $rooms = Cache::get_query( 'mhbo_settings_rooms_ref', Cache::TABLE_ROOMS );
+        if ( ! is_array( $rooms ) ) {
+            global $wpdb;
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached via Cache::set_query( ..., Cache::TABLE_ROOMS ).
+            $rooms = $wpdb->get_results(
+                $wpdb->prepare(
+                    'SELECT r.id, r.room_number, t.name AS type_name
+                     FROM %i r
+                     LEFT JOIN %i t ON r.type_id = t.id
+                     ORDER BY (r.room_number + 0) ASC, r.room_number ASC, r.id ASC
+                     LIMIT 100',
+                    $wpdb->prefix . 'mhbo_rooms',
+                    $wpdb->prefix . 'mhbo_room_types'
+                )
+            );
+            if ( is_array( $rooms ) ) {
+                usort(
+                    $rooms,
+                    static function ( $a, $b ): int {
+                        $cmp = strnatcasecmp( (string) $a->room_number, (string) $b->room_number );
+                        if ( 0 !== $cmp ) {
+                            return $cmp;
+                        }
+                        return ( (int) $a->id ) <=> ( (int) $b->id );
+                    }
+                );
+            } else {
+                $rooms = array();
+            }
+            Cache::set_query( 'mhbo_settings_rooms_ref', $rooms, Cache::TABLE_ROOMS, 300 );
         }
 
+        $ref_view_mode = SetupAssistant::get_status()['is_complete'] ? 'all' : 'essentials';
         if (is_array($rooms) && array() !== $rooms) {
-            echo '<div id="mhbo-sec-rooms-table" class="mhbo-settings-section-card mhbo-rooms-reference-card">';
-            echo '<details style="cursor:pointer;" open>';
-            echo '<summary style="font-weight:700;font-size:14.5px;color:#0f172a;display:flex;align-items:center;justify-content:space-between;">'
-               . '<div style="display:flex;align-items:center;gap:8px;"><span class="dashicons dashicons-list-view" style="color:#2563eb;"></span> '
-               . esc_html(I18n::get_label('setup_guide_your_rooms')) . ' (' . count($rooms) . ')</div>'
-               . '<span style="font-size:12px;color:#64748b;font-weight:normal;">' . esc_html(__('Click to expand / collapse numeric Room IDs & embed codes', 'modern-hotel-booking')) . '</span>'
-               . '</summary>';
-            echo '<p style="margin:10px 0 14px 0;font-size:12.5px;color:#64748b;line-height:1.5;">'
-               . esc_html(__('Each physical room below belongs to a parent Room Type and has a unique numeric Room ID. Use the 1-click copy buttons to embed a direct live calendar for any room into WordPress posts, pages, or block layouts.', 'modern-hotel-booking'))
+            echo '<div id="mhbo-sec-rooms-table" class="mhbo-settings-section-card mhbo-rooms-reference-card" data-setting-tier="advanced" data-view-mode="' . esc_attr($ref_view_mode) . '">';
+            echo '<details class="mhbo-rooms-ref-details">';
+            echo '<summary class="mhbo-rooms-ref-summary">';
+            echo '<span class="mhbo-rooms-ref-title"><span class="dashicons dashicons-list-view" aria-hidden="true"></span> '
+               . esc_html(I18n::get_label('setup_guide_your_rooms'))
+               . ' (' . count($rooms) . ')</span>';
+            echo '<span class="mhbo-rooms-ref-hint">' . esc_html__('Optional — expand to copy a direct calendar shortcode for any individual room', 'modern-hotel-booking') . '</span>';
+            echo '</summary>';
+            echo '<p class="mhbo-rooms-ref-intro">'
+               . esc_html__('Only needed if you use a page builder shortcode on an individual room\'s page. Using the WordPress Block Editor? Just add the "Hotel: Room Calendar" block and pick the room from its dropdown instead.', 'modern-hotel-booking')
                . '</p>';
             echo '<div class="mhbo-table-responsive">';
-            echo '<table class="widefat striped mhbo-setup-guide-table" style="border-radius:6px;border:1px solid #e2e8f0;margin:0;">';
+            echo '<table class="widefat striped mhbo-setup-guide-table">';
             echo '<thead><tr>';
-            echo '<th scope="col" style="width:80px;">' . esc_html(I18n::get_label('setup_guide_col_id')) . '</th>';
-            echo '<th scope="col" style="width:140px;">' . esc_html(I18n::get_label('setup_guide_col_name')) . '</th>';
-            echo '<th scope="col" style="width:160px;">' . esc_html(I18n::get_label('setup_guide_col_type')) . '</th>';
-            echo '<th scope="col">' . esc_html(__('Direct Calendar Shortcode', 'modern-hotel-booking')) . '</th>';
-            echo '<th scope="col">' . esc_html(__('Gutenberg Block Code', 'modern-hotel-booking')) . '</th>';
-            echo '<th scope="col" style="width:100px;text-align:right;">' . esc_html(__('Action', 'modern-hotel-booking')) . '</th>';
+            echo '<th scope="col">' . esc_html(I18n::get_label('setup_guide_col_id')) . '</th>';
+            echo '<th scope="col">' . esc_html(I18n::get_label('setup_guide_col_name')) . '</th>';
+            echo '<th scope="col">' . esc_html(I18n::get_label('setup_guide_col_type')) . '</th>';
+            echo '<th scope="col">' . esc_html__('Calendar Shortcode', 'modern-hotel-booking') . '</th>';
+            echo '<th scope="col" class="mhbo-col-action-right">' . esc_html__('Action', 'modern-hotel-booking') . '</th>';
             echo '</tr></thead><tbody>';
             foreach ($rooms as $room) {
                 $room_id   = (int) $room->id;
                 $shortcode = '[mhbo_room_calendar room_id="' . $room_id . '"]';
-                $blockcode = '<!-- wp:modern-hotel-booking/room-calendar {"roomId":' . $room_id . '} /-->';
                 $edit_url  = wp_nonce_url(
                     add_query_arg(
                         array(
@@ -129,18 +271,14 @@ class SettingsGeneralView {
                     'mhbo_edit_room_' . $room_id
                 );
                 echo '<tr>';
-                echo '<td><span class="mhbo-badge" style="background:#f1f5f9;color:#0f172a;font-weight:700;padding:3px 8px;border-radius:4px;border:1px solid #cbd5e1;font-size:12px;">#' . esc_html( (string) $room_id) . '</span></td>';
+                echo '<td><span class="mhbo-room-id-pill">#' . esc_html( (string) $room_id) . '</span></td>';
                 echo '<td><strong>' . esc_html( (string) ( $room->room_number ?? '—' )) . '</strong></td>';
-                echo '<td><span style="color:#475569;font-weight:500;">' . esc_html( (string) ( I18n::decode($room->type_name ?? '') ?: '—' )) . '</span></td>';
-                echo '<td><div style="display:flex;align-items:center;gap:6px;">';
-                echo '<code style="background:#f8fafc;padding:3px 7px;border-radius:4px;border:1px solid #e2e8f0;font-size:12px;user-select:all;color:#0f172a;font-weight:600;">' . esc_html($shortcode) . '</code>';
-                echo '<button type="button" class="button button-small" onclick="mhboCopyCode(this, \'' . esc_js($shortcode) . '\');" title="' . esc_attr__('Copy shortcode to clipboard', 'modern-hotel-booking') . '">' . esc_html__('Copy', 'modern-hotel-booking') . '</button>';
+                echo '<td>' . esc_html( I18n::decode($room->type_name ?? '') ?: '—') . '</td>';
+                echo '<td><div class="mhbo-shortcode-code-row">';
+                echo '<code class="mhbo-shortcode-code">' . esc_html($shortcode) . '</code>';
+                echo '<button type="button" class="button button-small mhbo-copy-shortcode-btn" data-mhbo-copy="' . esc_attr($shortcode) . '">' . esc_html__('Copy', 'modern-hotel-booking') . '</button>';
                 echo '</div></td>';
-                echo '<td><div style="display:flex;align-items:center;gap:6px;">';
-                echo '<code style="background:#f8fafc;padding:3px 7px;border-radius:4px;border:1px solid #e2e8f0;font-size:11.5px;user-select:all;color:#0369a1;">' . esc_html($blockcode) . '</code>';
-                echo '<button type="button" class="button button-small" onclick="mhboCopyCode(this, \'' . esc_js($blockcode) . '\');" title="' . esc_attr__('Copy block markup to clipboard', 'modern-hotel-booking') . '">' . esc_html__('Copy', 'modern-hotel-booking') . '</button>';
-                echo '</div></td>';
-                echo '<td style="text-align:right;"><a href="' . esc_url($edit_url) . '" class="button button-small" style="text-decoration:none;">' . esc_html__('Edit Room', 'modern-hotel-booking') . '</a></td>';
+                echo '<td class="mhbo-col-action-right"><a href="' . esc_url($edit_url) . '" class="button button-small">' . esc_html__('Edit Room', 'modern-hotel-booking') . '</a></td>';
                 echo '</tr>';
             }
             echo '</tbody></table>';
@@ -148,52 +286,19 @@ class SettingsGeneralView {
             echo '</details>';
             echo '</div>';
         } else {
-            echo '<div class="mhbo-settings-section-card" style="margin-top: 24px;">';
-            echo '<div style="padding: 24px; text-align: center; background: #f8fafc; border-radius: 8px; border: 1.5px dashed #cbd5e1;">';
-            echo '<div style="font-size: 32px; line-height: 1; margin-bottom: 8px;">🛏️</div>';
-            echo '<h4 style="margin: 0 0 6px 0; font-size: 15px; font-weight: 700; color: #0f172a;">' . esc_html(__('No Physical Rooms Configured Yet', 'modern-hotel-booking')) . '</h4>';
-            echo '<p style="margin: 0 0 14px 0; font-size: 12.5px; color: #64748b; max-width: 520px; margin-inline: auto; line-height: 1.5;">' . esc_html(__('To generate direct room booking calendar shortcodes and block embed codes, first define your Room Types (Step 1 above), then create your physical rooms and keys (Step 2).', 'modern-hotel-booking')) . '</p>';
-            echo '<a href="' . esc_url(admin_url('admin.php?page=mhbo-rooms&action=add')) . '" class="button button-primary" style="font-weight: 600;">' . esc_html__('+ Add Your First Physical Room', 'modern-hotel-booking') . '</a>';
+            $setup_counts = SetupAssistant::get_status();
+            $needs_types  = ( 0 === $setup_counts['type_count'] );
+            $empty_url    = $needs_types ? admin_url('admin.php?page=mhbo-room-types') : admin_url('admin.php?page=mhbo-rooms');
+            $empty_cta    = $needs_types ? __('+ Add Your First Room Type', 'modern-hotel-booking') : __('+ Add Your First Room', 'modern-hotel-booking');
+            echo '<div id="mhbo-sec-rooms-table" class="mhbo-settings-section-card" data-setting-tier="advanced" data-view-mode="' . esc_attr($ref_view_mode) . '">';
+            echo '<div class="mhbo-rooms-empty-box">';
+            echo '<span class="dashicons dashicons-admin-home mhbo-rooms-empty-icon" aria-hidden="true"></span>';
+            echo '<h4 class="mhbo-rooms-empty-title">' . esc_html__('No Rooms Added Yet', 'modern-hotel-booking') . '</h4>';
+            echo '<p class="mhbo-rooms-empty-desc">' . esc_html__('Once you create your Room Types (Step 1) and add your rooms (Step 2), their ready-to-copy calendar shortcodes will appear here.', 'modern-hotel-booking') . '</p>';
+            echo '<a href="' . esc_url($empty_url) . '" class="button button-primary">' . esc_html($empty_cta) . '</a>';
             echo '</div>';
             echo '</div>';
         }
-
-        echo '<script>
-        function mhboCopyCode(btn, code) {
-            if (!btn || !code) return;
-            var orig = btn.getAttribute("data-orig") || btn.innerText;
-            btn.setAttribute("data-orig", orig);
-            function done() {
-                btn.innerText = "✓ ' . \esc_js(__('Copied!', 'modern-hotel-booking')) . '";
-                btn.style.color = "#15803d";
-                btn.style.borderColor = "#86efac";
-                setTimeout(function() {
-                    btn.innerText = orig;
-                    btn.style.color = "";
-                    btn.style.borderColor = "";
-                }, 1500);
-            }
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(code).then(done).catch(fallback);
-            } else {
-                fallback();
-            }
-            function fallback() {
-                var ta = document.createElement("textarea");
-                ta.value = code;
-                ta.setAttribute("readonly", "");
-                ta.style.position = "fixed";
-                ta.style.top = "-9999px";
-                document.body.appendChild(ta);
-                ta.select();
-                try {
-                    document.execCommand("copy");
-                    done();
-                } catch (e) {}
-                document.body.removeChild(ta);
-            }
-        }
-        </script>';
     }
 
     /**
@@ -292,233 +397,423 @@ class SettingsGeneralView {
         ?>
 
         <?php
-        global $wpdb;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        $type_count = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}mhbo_room_types");
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        $room_count = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}mhbo_rooms");
-        $company_info = class_exists('\MHBO\Business\Info') ? \MHBO\Business\Info::get_company() : array();
-        $is_company_set = ! empty($company_info['company_name']);
-        $company_display_name = $is_company_set ? (string) $company_info['company_name'] : (string) get_option('mhbo_hotel_name', '');
-        $is_booking_page_linked = $b_page > 0;
+        $setup                  = SetupAssistant::get_status();
+        $guide_dismissed        = SetupAssistant::is_guide_dismissed();
+        $wp_pages               = get_pages( array( 'post_status' => 'publish' ) );
+        $type_count             = $setup['type_count'];
+        $room_count             = $setup['room_count'];
+        $company_display_name   = $setup['company_name'];
+        $has_booking_shortcode  = $setup['booking_page_has_code'];
+        $has_custom_booking_url = '' !== $setup['booking_page_url'];
+        $is_booking_page_ready  = $setup['booking_page_ready'];
+        $can_manage_rooms       = Capabilities::current_user_can(Capabilities::MANAGE_ROOMS) || Capabilities::current_user_can(Capabilities::MANAGE_SETTINGS);
+        $can_publish_pages      = Capabilities::current_user_can(Capabilities::MANAGE_SETTINGS) && current_user_can('publish_pages');
+
+        $setup_pct             = (int) round( ( $setup['completed_steps'] / max( 1, $setup['total_steps'] ) ) * 100 );
+        $unpublished_statuses  = array( 'draft', 'pending', 'private' );
+        $booking_is_draft      = ! $is_booking_page_ready && $b_page > 0 && $has_booking_shortcode && in_array( $setup['booking_page_status'], $unpublished_statuses, true );
+        $booking_is_missing    = $b_page > 0 && ! $setup['booking_page_published'] && ! in_array( $setup['booking_page_status'], $unpublished_statuses, true );
+        $portal_is_draft       = ! $setup['portal_page_ready'] && $portal_page > 0 && $setup['portal_page_has_code'] && in_array( $setup['portal_page_status'], $unpublished_statuses, true );
+        $portal_is_missing     = $portal_page > 0 && ! $setup['portal_page_published'] && ! in_array( $setup['portal_page_status'], $unpublished_statuses, true );
+        $found_next_step       = false;
+        
+        $pill_badge_text = $setup['is_complete']
+            ? __('Setup Complete', 'modern-hotel-booking')
+            : sprintf(
+                /* translators: 1: completed setup steps, 2: total setup steps */
+                __('%1$d/%2$d done', 'modern-hotel-booking'),
+                $setup['completed_steps'],
+                $setup['total_steps']
+            );
+        $banner_progress_text = $setup['is_complete']
+            ? __('All 4 steps done ✓', 'modern-hotel-booking')
+            : sprintf(
+                /* translators: 1: completed setup steps, 2: total setup steps */
+                __('%1$d of %2$d done', 'modern-hotel-booking'),
+                $setup['completed_steps'],
+                $setup['total_steps']
+            );
+        $banner_title = $setup['is_complete']
+            ? __('Your Property Is Ready for Direct Bookings', 'modern-hotel-booking')
+            : __('Quick Start: Get Live in 4 Simple Steps', 'modern-hotel-booking');
+        $banner_subtitle = $setup['is_complete']
+            ? __('All 4 setup basics are complete. Hide this guide anytime or explore optional extras below.', 'modern-hotel-booking')
+            : __('Complete these 4 basics to start taking direct bookings on your site. Everything else is optional and can wait until later.', 'modern-hotel-booking');
         ?>
 
-        <!-- Pro Lean Mode: Reopen Pill Wrapper (visible when guide is dismissed) -->
-        <div id="mhbo-guide-pill-wrapper" class="mhbo-guide-pill-wrapper" style="display: none;">
-            <button type="button" class="button button-secondary mhbo-guide-reopen-btn" onclick="mhboShowOnboardingGuide();">
+        <!-- Reopen Pill Wrapper (visible when guide is hidden) -->
+        <div id="mhbo-guide-pill-wrapper" class="mhbo-guide-pill-wrapper<?php echo $guide_dismissed ? '' : ' is-hidden'; ?>">
+            <button type="button" class="button button-secondary mhbo-guide-reopen-btn" data-mhbo-guide-scope="general">
                 <span class="dashicons dashicons-welcome-learn-more" aria-hidden="true"></span>
-                <span><?php esc_html_e('Property Setup & Shortcode Guide', 'modern-hotel-booking'); ?></span>
-                <span class="mhbo-badge mhbo-guide-reopen-badge"><?php esc_html_e('Quick Reference', 'modern-hotel-booking'); ?></span>
+                <span><?php esc_html_e('Show Setup Guide', 'modern-hotel-booking'); ?></span>
+                <span class="mhbo-badge mhbo-guide-reopen-badge"><?php echo esc_html($pill_badge_text); ?></span>
             </button>
         </div>
 
-        <!-- Onboarding & Property Setup Guidance Banner -->
-        <div class="mhbo-onboarding-welcome-banner" id="mhbo-general-onboarding-banner">
-            <!-- Top Action Row -->
+        <!-- Unified 4-Step Quick Start Banner -->
+        <section class="mhbo-onboarding-welcome-banner<?php echo $guide_dismissed ? ' is-hidden' : ''; ?>" id="mhbo-general-onboarding-banner" aria-label="<?php esc_attr_e('Quick Start Setup Guide', 'modern-hotel-booking'); ?>">
+            <div id="mhbo-setup-live-region" class="screen-reader-text" aria-live="polite" aria-atomic="true"></div>
+
             <div class="mhbo-onboarding-top-row">
                 <div class="mhbo-onboarding-brand">
                     <span class="mhbo-onboarding-hero-icon" aria-hidden="true"><span class="dashicons dashicons-building"></span></span>
                     <div>
-                        <h3 class="mhbo-onboarding-title">
-                            <?php esc_html_e('Modern Hotel Booking — Quick Start & Operational Setup Guide', 'modern-hotel-booking'); ?>
-                        </h3>
-                        <p class="mhbo-onboarding-subtitle">
-                            <?php esc_html_e('Follow this 4-step roadmap to configure accommodation categories, keys, public calendars, and front desk cashiering.', 'modern-hotel-booking'); ?>
-                        </p>
+                        <div class="mhbo-onboarding-title-row">
+                            <span id="mhbo-general-setup-progress-label" class="mhbo-dash-setup-badge"><?php echo esc_html($banner_progress_text); ?></span>
+                            <h2 class="mhbo-onboarding-title"><?php echo esc_html($banner_title); ?></h2>
+                        </div>
+                        <p class="mhbo-onboarding-subtitle"><?php echo esc_html($banner_subtitle); ?></p>
                     </div>
                 </div>
-                <button type="button" class="button mhbo-onboarding-dismiss-btn" onclick="mhboDismissOnboardingGuide();" title="<?php esc_attr_e('Dismiss this guide (Pro Lean Mode)', 'modern-hotel-booking'); ?>">
-                    <span aria-hidden="true">&times;</span> <?php esc_html_e('Dismiss Guide (Lean Mode)', 'modern-hotel-booking'); ?>
-                </button>
+                <div class="mhbo-onboarding-header-actions">
+                    <?php if ( $can_manage_rooms && ( 0 === $room_count || $setup['has_sample_data'] ) ) : ?>
+                        <?php if ( $setup['has_sample_data'] ) : ?>
+                            <button type="button" class="button button-secondary mhbo-sample-data-btn" data-sample-action="remove">
+                                <?php esc_html_e('Remove Sample Rooms', 'modern-hotel-booking'); ?>
+                            </button>
+                        <?php else : ?>
+                            <?php if ( $can_publish_pages && ! $is_booking_page_ready ) : ?>
+                                <button type="button" class="button button-primary mhbo-sample-data-btn" data-sample-action="demo" title="<?php esc_attr_e('Loads 2 sample room types, 4 rooms, and publishes your Book Now page in 1 click', 'modern-hotel-booking'); ?>">
+                                    <?php esc_html_e('Try Demo in 1 Click', 'modern-hotel-booking'); ?>
+                                </button>
+                            <?php endif; ?>
+                            <button type="button" class="button button-secondary mhbo-sample-data-btn" data-sample-action="seed" title="<?php esc_attr_e('Adds 2 sample room types and 4 rooms you can remove in 1 click', 'modern-hotel-booking'); ?>">
+                                <?php esc_html_e('Load Sample Rooms', 'modern-hotel-booking'); ?>
+                            </button>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                    <button type="button" class="button mhbo-onboarding-dismiss-btn" data-mhbo-guide-scope="general" title="<?php esc_attr_e('Hide this setup guide for your account (you can reopen it anytime)', 'modern-hotel-booking'); ?>">
+                        <span aria-hidden="true">&times;</span> <?php esc_html_e('Hide Guide', 'modern-hotel-booking'); ?>
+                    </button>
+                </div>
             </div>
 
-            <!-- Live Readiness Meter Bar -->
-            <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px 14px; margin-bottom: 20px;">
-                <span style="font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-right: 4px;">
-                    <?php esc_html_e('Live Setup Status:', 'modern-hotel-booking'); ?>
-                </span>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=mhbo-room-types')); ?>" style="text-decoration: none; display: inline-flex; align-items: center; gap: 5px; background: <?php echo $type_count > 0 ? 'rgba(34,197,94,0.15)' : 'rgba(234,179,8,0.15)'; ?>; color: <?php echo $type_count > 0 ? '#4ade80' : '#facc15'; ?>; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; border: 1px solid <?php echo $type_count > 0 ? 'rgba(34,197,94,0.3)' : 'rgba(234,179,8,0.3)'; ?>;">
-                    📋 1. Room Types: <?php echo $type_count > 0 ? esc_html($type_count . ' Active') : esc_html__('0 Set (Action Needed)', 'modern-hotel-booking'); ?>
-                </a>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=mhbo-rooms')); ?>" style="text-decoration: none; display: inline-flex; align-items: center; gap: 5px; background: <?php echo $room_count > 0 ? 'rgba(34,197,94,0.15)' : 'rgba(234,179,8,0.15)'; ?>; color: <?php echo $room_count > 0 ? '#4ade80' : '#facc15'; ?>; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; border: 1px solid <?php echo $room_count > 0 ? 'rgba(34,197,94,0.3)' : 'rgba(234,179,8,0.3)'; ?>;">
-                    🛏️ 2. Physical Rooms: <?php echo $room_count > 0 ? esc_html($room_count . ' Active') : esc_html__('0 Set (Action Needed)', 'modern-hotel-booking'); ?>
-                </a>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=mhbo-settings&tab=business')); ?>" style="text-decoration: none; display: inline-flex; align-items: center; gap: 5px; background: <?php echo ! empty($company_display_name) ? 'rgba(34,197,94,0.15)' : 'rgba(234,179,8,0.15)'; ?>; color: <?php echo ! empty($company_display_name) ? '#4ade80' : '#facc15'; ?>; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; border: 1px solid <?php echo ! empty($company_display_name) ? 'rgba(34,197,94,0.3)' : 'rgba(234,179,8,0.3)'; ?>;">
-                    🏢 3. Business Info: <?php echo ! empty($company_display_name) ? esc_html($company_display_name) : esc_html__('Incomplete', 'modern-hotel-booking'); ?>
-                </a>
-                <a href="#mhbo_booking_page" style="text-decoration: none; display: inline-flex; align-items: center; gap: 5px; background: <?php echo $is_booking_page_linked ? 'rgba(56,189,248,0.15)' : 'rgba(234,179,8,0.15)'; ?>; color: <?php echo $is_booking_page_linked ? '#38bdf8' : '#facc15'; ?>; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; border: 1px solid <?php echo $is_booking_page_linked ? 'rgba(56,189,248,0.3)' : 'rgba(234,179,8,0.3)'; ?>;">
-                    🚀 4. Booking Page: <?php echo $is_booking_page_linked ? esc_html__('Page Linked', 'modern-hotel-booking') : esc_html__('Select in Card 4', 'modern-hotel-booking'); ?>
-                </a>
+            <div class="mhbo-dash-setup-progress" role="progressbar" aria-labelledby="mhbo-general-setup-progress-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?php echo esc_attr( (string) $setup_pct ); ?>">
+                <div class="mhbo-dash-setup-progress-fill" style="width: <?php echo esc_attr( (string) $setup_pct ); ?>%;"></div>
             </div>
 
-            <!-- 4-Step Action Grid -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;">
-                <!-- Step 1: Room Types First -->
-                <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-size: 12px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.05em;">
-                            <?php esc_html_e('Step 1 (First)', 'modern-hotel-booking'); ?>
-                        </span>
-                        <span class="mhbo-badge" style="background: rgba(56,189,248,0.15); color: #38bdf8; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 4px;">
-                            <?php echo esc_html($type_count . ' Types'); ?>
-                        </span>
+            <?php if ( $setup['is_complete'] ) : ?>
+                <?php
+                $live_booking_url = '' !== $setup['booking_page_permalink']
+                    ? $setup['booking_page_permalink']
+                    : $setup['booking_page_url'];
+                $menu_editor_url  = ( function_exists('wp_is_block_theme') && wp_is_block_theme() )
+                    ? admin_url('site-editor.php?path=/navigation')
+                    : admin_url('nav-menus.php');
+                ?>
+                <div class="mhbo-setup-completed-bar">
+                    <div class="mhbo-setup-completed-chips">
+                        <span class="mhbo-completed-chip">✓ <?php echo esc_html(sprintf(/* translators: %d: number of room types */ _n('%d Room Type', '%d Room Types', $type_count, 'modern-hotel-booking'), $type_count)); ?></span>
+                        <span class="mhbo-completed-chip">✓ <?php echo esc_html(sprintf(/* translators: %d: number of rooms */ _n('%d Room', '%d Rooms', $room_count, 'modern-hotel-booking'), $room_count)); ?></span>
+                        <span class="mhbo-completed-chip">✓ <?php esc_html_e('Property Details', 'modern-hotel-booking'); ?></span>
+                        <span class="mhbo-completed-chip">✓ <?php esc_html_e('Book Now Live', 'modern-hotel-booking'); ?></span>
                     </div>
-                    <h4 style="margin: 0 0 6px 0; color: #f8fafc; font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 6px;">
-                        <span>📋</span> <?php esc_html_e('Define Room Types', 'modern-hotel-booking'); ?>
-                    </h4>
-                    <p style="margin: 0 0 12px 0; font-size: 12px; color: #cbd5e1; line-height: 1.55; flex: 1;">
-                        <?php esc_html_e('Always create your Room Types first (e.g. Deluxe Suite, Double Room, Villa). Room Types define base prices, guest capacity (standard & max adults/children), extra guest charges, bed setups, photos, and amenities.', 'modern-hotel-booking'); ?>
-                    </p>
-                    <a href="<?php echo esc_url(admin_url('admin.php?page=mhbo-room-types')); ?>" class="button button-small" style="text-align: center; font-weight: 600; text-decoration: none; border-radius: 6px; padding: 4px 10px; background: #0369a1; color: #fff; border-color: #0369a1;">
-                        <?php esc_html_e('Manage Room Types &rarr;', 'modern-hotel-booking'); ?>
-                    </a>
-                </div>
-
-                <!-- Step 2: Physical Rooms Second -->
-                <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-size: 12px; font-weight: 700; color: #c084fc; text-transform: uppercase; letter-spacing: 0.05em;">
-                            <?php esc_html_e('Step 2 (Second)', 'modern-hotel-booking'); ?>
-                        </span>
-                        <span class="mhbo-badge" style="background: rgba(168,85,247,0.15); color: #c084fc; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 4px;">
-                            <?php echo esc_html($room_count . ' Rooms'); ?>
-                        </span>
-                    </div>
-                    <h4 style="margin: 0 0 6px 0; color: #f8fafc; font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 6px;">
-                        <span>🛏️</span> <?php esc_html_e('Add Physical Rooms', 'modern-hotel-booking'); ?>
-                    </h4>
-                    <p style="margin: 0 0 12px 0; font-size: 12px; color: #cbd5e1; line-height: 1.55; flex: 1;">
-                        <?php esc_html_e('Create physical units/keys (e.g. Room 101, Villa 4) and assign each to its parent Room Type. Every room receives a unique numeric Room ID (e.g. #1, #2), visible in the expandable "Your Configured Rooms" section below.', 'modern-hotel-booking'); ?>
-                    </p>
-                    <a href="<?php echo esc_url(admin_url('admin.php?page=mhbo-rooms')); ?>" class="button button-small" style="text-align: center; font-weight: 600; text-decoration: none; border-radius: 6px; padding: 4px 10px; background: #7c3aed; color: #fff; border-color: #7c3aed;">
-                        <?php esc_html_e('Manage Physical Rooms &rarr;', 'modern-hotel-booking'); ?>
-                    </a>
-                </div>
-
-                <!-- Step 3: Publish Your Booking Flow -->
-                <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-size: 12px; font-weight: 700; color: #4ade80; text-transform: uppercase; letter-spacing: 0.05em;">
-                            <?php esc_html_e('Step 3 (Publishing)', 'modern-hotel-booking'); ?>
-                        </span>
-                        <span class="mhbo-badge" style="background: rgba(34,197,94,0.15); color: #4ade80; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 4px;">
-                            <?php esc_html_e('Blocks & Codes', 'modern-hotel-booking'); ?>
-                        </span>
-                    </div>
-                    <h4 style="margin: 0 0 6px 0; color: #f8fafc; font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 6px;">
-                        <span>🚀</span> <?php esc_html_e('Publish Booking Calendars', 'modern-hotel-booking'); ?>
-                    </h4>
-                    <div style="margin: 0 0 12px 0; font-size: 12px; color: #cbd5e1; line-height: 1.55; flex: 1;">
-                        <div style="margin-bottom: 6px;">
-                            <strong style="color: #38bdf8;">• Full Search Form:</strong> <code>[mhbo_booking_form]</code> or block <code>booking-form</code> searches all room types. Place on your main Booking Page.
-                        </div>
-                        <div style="margin-bottom: 6px;">
-                            <strong style="color: #4ade80;">• Direct Room Calendar:</strong> <code>[mhbo_room_calendar room_id="X"]</code> or block <code>room-calendar</code> embeds daily rates & dates for a single room.
-                        </div>
-                        <div>
-                            <strong style="color: #fbbf24;">• Modal vs Page:</strong> In Card 4 below, choose slide-in drawer (zero reload) or redirecting to your Booking Page.
-                        </div>
-                    </div>
-                    <a href="#mhbo_booking_page" class="button button-small" style="text-align: center; font-weight: 600; text-decoration: none; border-radius: 6px; padding: 4px 10px; background: #15803d; color: #fff; border-color: #15803d;">
-                        <?php esc_html_e('Configure Booking Flow &darr;', 'modern-hotel-booking'); ?>
-                    </a>
-                </div>
-
-                <!-- Step 4: Front Desk & Manual Bookings -->
-                <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-size: 12px; font-weight: 700; color: #fbbf24; text-transform: uppercase; letter-spacing: 0.05em;">
-                            <?php esc_html_e('Step 4 (Operations)', 'modern-hotel-booking'); ?>
-                        </span>
-                        <span class="mhbo-badge" style="background: rgba(251,191,36,0.15); color: #fbbf24; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 4px;">
-                            <?php esc_html_e('PMS Workstation', 'modern-hotel-booking'); ?>
-                        </span>
-                    </div>
-                    <h4 style="margin: 0 0 6px 0; color: #f8fafc; font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 6px;">
-                        <span>🛎️</span> <?php esc_html_e('Front Desk & Cashiering', 'modern-hotel-booking'); ?>
-                    </h4>
-                    <p style="margin: 0 0 12px 0; font-size: 12px; color: #cbd5e1; line-height: 1.55; flex: 1;">
-                        <?php esc_html_e('For walk-ins or phone reservations, go to Bookings > Add New Booking. CRM Guest Quick-Fill auto-completes repeat guests with VIP/caution notes. Price breakdowns calculate live, and 1-click tender shortcuts record Cash, Card Terminal, or Bank payments instantly.', 'modern-hotel-booking'); ?>
-                    </p>
-                    <div style="display: flex; gap: 8px;">
-                        <a href="<?php echo esc_url(admin_url('admin.php?page=mhbo-bookings&action=add')); ?>" class="button button-small" style="flex: 1; text-align: center; font-weight: 600; text-decoration: none; border-radius: 6px; padding: 4px 6px; background: #b45309; color: #fff; border-color: #b45309;">
-                            <?php esc_html_e('Add Booking &rarr;', 'modern-hotel-booking'); ?>
-                        </a>
-                        <a href="<?php echo esc_url(admin_url('admin.php?page=mhbo-bookings')); ?>" class="button button-small" style="text-align: center; font-weight: 600; text-decoration: none; border-radius: 6px; padding: 4px 8px; background: rgba(255,255,255,0.1); color: #cbd5e1; border-color: rgba(255,255,255,0.2);">
-                            <?php esc_html_e('All Bookings', 'modern-hotel-booking'); ?>
+                    <div class="mhbo-setup-completed-actions">
+                        <?php if ( '' !== $live_booking_url ) : ?>
+                            <a href="<?php echo esc_url($live_booking_url); ?>" target="_blank" rel="noopener noreferrer" class="button button-primary button-small">
+                                <?php esc_html_e('Test Booking Page', 'modern-hotel-booking'); ?>
+                                <span class="dashicons dashicons-external" aria-hidden="true"></span>
+                                <span class="screen-reader-text"><?php esc_html_e('(opens in a new tab)', 'modern-hotel-booking'); ?></span>
+                            </a>
+                            <button type="button" class="button button-secondary button-small mhbo-copy-shortcode-btn" data-mhbo-copy="<?php echo esc_attr($live_booking_url); ?>">
+                                <?php esc_html_e('Copy Link', 'modern-hotel-booking'); ?>
+                            </button>
+                        <?php endif; ?>
+                        <a href="<?php echo esc_url($menu_editor_url); ?>" class="button button-secondary button-small">
+                            <?php esc_html_e('Add to Site Menu', 'modern-hotel-booking'); ?>
                         </a>
                     </div>
                 </div>
-            </div>
-        </div>
+                <details class="mhbo-completed-steps-disclosure">
+                    <summary class="mhbo-completed-steps-summary"><?php esc_html_e('Review all 4 setup steps', 'modern-hotel-booking'); ?></summary>
+            <?php endif; ?>
 
-        <script>
-        function mhboSafeStorage() {
-            try {
-                if (typeof window !== 'undefined' && 'localStorage' in window && window.localStorage !== null) {
-                    return window.localStorage;
-                }
-            } catch (e) {}
-            return null;
-        }
-        function mhboDismissOnboardingGuide() {
-            var banner = document.getElementById('mhbo-general-onboarding-banner');
-            var pill   = document.getElementById('mhbo-guide-pill-wrapper');
-            if (banner) banner.style.display = 'none';
-            if (pill) pill.style.display = 'flex';
-            var storage = mhboSafeStorage();
-            if (storage) {
-                try {
-                    storage.setItem('mhbo_general_onboarding_dismissed', '1');
-                } catch (e) {}
-            }
-        }
-        function mhboShowOnboardingGuide() {
-            var banner = document.getElementById('mhbo-general-onboarding-banner');
-            var pill   = document.getElementById('mhbo-guide-pill-wrapper');
-            if (banner) banner.style.display = 'block';
-            if (pill) pill.style.display = 'none';
-            var storage = mhboSafeStorage();
-            if (storage) {
-                try {
-                    storage.removeItem('mhbo_general_onboarding_dismissed');
-                } catch (e) {}
-            }
-        }
-        (function() {
-            var storage = mhboSafeStorage();
-            if (storage) {
-                try {
-                    if (storage.getItem('mhbo_general_onboarding_dismissed') === '1') {
-                        var banner = document.getElementById('mhbo-general-onboarding-banner');
-                        var pill   = document.getElementById('mhbo-guide-pill-wrapper');
-                        if (banner) banner.style.display = 'none';
-                        if (pill) pill.style.display = 'flex';
+            <!-- Unified 4-Step Action Grid -->
+            <div class="mhbo-setup-steps-grid">
+                <?php
+                $banner_step_defs = array(
+                    'room_types'    => array(
+                        'num'   => 1,
+                        'done'  => $type_count > 0,
+                        'title' => __('Create Room Types', 'modern-hotel-booking'),
+                        'desc'  => __('Set up each room category (like Standard Double or Suite) with its nightly rate and max guests. Tip: You can auto-create numbered rooms right inside the form.', 'modern-hotel-booking'),
+                        'tag'   => $type_count > 0
+                            ? sprintf(
+                                /* translators: %d: number of room types */
+                                _n('%d Type', '%d Types', $type_count, 'modern-hotel-booking'),
+                                $type_count
+                            )
+                            : __('Step 1', 'modern-hotel-booking'),
+                        'cta'   => $type_count > 0 ? __('Manage Room Types', 'modern-hotel-booking') : __('Add Room Types →', 'modern-hotel-booking'),
+                        'url'   => admin_url('admin.php?page=mhbo-room-types'),
+                    ),
+                    'rooms'         => array(
+                        'num'   => 2,
+                        'done'  => $room_count > 0,
+                        'title' => __('Add Your Rooms', 'modern-hotel-booking'),
+                        'desc'  => __('Add the individual rooms or units guests stay in (like Room 101 or Cabin A) and pick their Room Type. Each room inherits its nightly price automatically.', 'modern-hotel-booking'),
+                        'tag'   => $room_count > 0
+                            ? sprintf(
+                                /* translators: %d: number of rooms */
+                                _n('%d Room', '%d Rooms', $room_count, 'modern-hotel-booking'),
+                                $room_count
+                            )
+                            : __('Step 2', 'modern-hotel-booking'),
+                        'cta'   => $room_count > 0 ? __('Manage Rooms', 'modern-hotel-booking') : __('Add Rooms →', 'modern-hotel-booking'),
+                        'url'   => admin_url('admin.php?page=mhbo-rooms'),
+                    ),
+                    'business_info' => array(
+                        'num'   => 3,
+                        'done'  => '' !== $company_display_name,
+                        'title' => __('Add Property Details', 'modern-hotel-booking'),
+                        'desc'  => __('Save your property name, contact email and address so guest booking emails look right. Check your local timezone and check-in times below on this page.', 'modern-hotel-booking'),
+                        'tag'   => '' !== $company_display_name ? __('Done ✓', 'modern-hotel-booking') : __('Required', 'modern-hotel-booking'),
+                        'cta'   => '' !== $company_display_name ? __('Edit Property Details', 'modern-hotel-booking') : __('Add Property Details →', 'modern-hotel-booking'),
+                        'url'   => admin_url('admin.php?page=mhbo-settings&tab=business'),
+                    ),
+                    'booking_page'  => array(
+                        'num'   => 4,
+                        'done'  => $is_booking_page_ready,
+                        'title' => __('Publish Booking Page', 'modern-hotel-booking'),
+                        'desc'  => __('Create a ready-to-use "Book Now" page and link it automatically in one click. Guests can search dates and book straight from your site — no shortcodes needed.', 'modern-hotel-booking'),
+                        'tag'   => $is_booking_page_ready
+                            ? __('Live ✓', 'modern-hotel-booking')
+                            : ( $booking_is_draft ? __('Draft', 'modern-hotel-booking') : __('1-Click', 'modern-hotel-booking') ),
+                        'cta'   => __('Choose Booking Page ↓', 'modern-hotel-booking'),
+                        'url'   => '#mhbo-sec-booking-flow',
+                    ),
+                );
+                ?>
+                <?php foreach ( $banner_step_defs as $s_key => $s_def ) : ?>
+                    <?php
+                    $is_done    = $s_def['done'];
+                    $is_current = ! $is_done && ! $found_next_step;
+                    if ( $is_current ) {
+                        $found_next_step = true;
                     }
-                } catch (e) {}
-            }
-        })();
-        </script>
+                    $card_state_class = $is_done ? 'is-done' : ( $is_current ? 'is-current' : 'is-upcoming' );
+                    $tag_text         = ( ! $is_done && $is_current && 'booking_page' !== $s_key )
+                        ? __('Next Step', 'modern-hotel-booking')
+                        : $s_def['tag'];
+                    ?>
+                    <div class="mhbo-setup-step-card <?php echo esc_attr($card_state_class); ?>" data-setup-step="<?php echo esc_attr($s_key); ?>">
+                        <div class="mhbo-setup-step-head">
+                            <span class="mhbo-setup-step-num" aria-hidden="true"><?php echo $is_done ? '✓' : esc_html( (string) $s_def['num'] ); ?></span>
+                            <span class="mhbo-setup-step-tag"><?php echo esc_html($tag_text); ?></span>
+                        </div>
+                        <h3 class="mhbo-setup-step-title"><?php echo esc_html($s_def['title']); ?></h3>
+                        <p class="mhbo-setup-step-desc"><?php echo esc_html($s_def['desc']); ?></p>
+                        <div class="mhbo-setup-step-footer">
+                            <?php if ( 'booking_page' === $s_key ) : ?>
+                                <div class="mhbo-page-slot<?php echo $is_booking_page_ready ? ' is-ready' : ''; ?>" data-page-type="booking" data-select-id="mhbo_booking_page" data-status-id="mhbo-booking-page-status">
+                                    <?php if ( $is_booking_page_ready ) : ?>
+                                        <div class="mhbo-page-ready-chip" tabindex="-1">
+                                            <span class="mhbo-page-ready-label">
+                                                <span class="mhbo-page-ready-check" aria-hidden="true">✓</span>
+                                                <span><?php esc_html_e('Book Now Ready', 'modern-hotel-booking'); ?></span>
+                                            </span>
+                                            <span class="mhbo-page-ready-links">
+                                                <?php if ( '' !== $setup['booking_page_permalink'] ) : ?>
+                                                    <a href="<?php echo esc_url($setup['booking_page_permalink']); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('View ↗', 'modern-hotel-booking'); ?></a>
+                                                <?php elseif ( $has_custom_booking_url ) : ?>
+                                                    <a href="<?php echo esc_url($setup['booking_page_url']); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('View ↗', 'modern-hotel-booking'); ?></a>
+                                                <?php endif; ?>
+                                                <?php if ( '' !== $setup['booking_page_edit_url'] ) : ?>
+                                                    <span class="mhbo-page-ready-sep" aria-hidden="true">&middot;</span>
+                                                    <a href="<?php echo esc_url($setup['booking_page_edit_url']); ?>"><?php esc_html_e('Edit', 'modern-hotel-booking'); ?></a>
+                                                <?php endif; ?>
+                                            </span>
+                                        </div>
+                                        <a href="#mhbo-sec-booking-flow" class="mhbo-setup-secondary-link"><?php esc_html_e('Booking Flow ↓', 'modern-hotel-booking'); ?></a>
+                                    <?php elseif ( $booking_is_draft && '' !== $setup['booking_page_edit_url'] ) : ?>
+                                        <div class="mhbo-page-draft-chip">
+                                            <span><?php esc_html_e('Draft — Publish to go live', 'modern-hotel-booking'); ?></span>
+                                            <a href="<?php echo esc_url($setup['booking_page_edit_url']); ?>"><?php esc_html_e('Edit & Publish →', 'modern-hotel-booking'); ?></a>
+                                        </div>
+                                        <a href="#mhbo-sec-booking-flow" class="mhbo-setup-secondary-link"><?php esc_html_e('Booking Flow ↓', 'modern-hotel-booking'); ?></a>
+                                    <?php elseif ( $can_publish_pages ) : ?>
+                                        <button type="button" class="button <?php echo $is_current ? 'button-primary' : 'button-secondary'; ?> mhbo-create-page-btn" data-page-type="booking" data-select-id="mhbo_booking_page" data-status-id="mhbo-booking-page-status">
+                                            <?php esc_html_e('Create Booking Page', 'modern-hotel-booking'); ?>
+                                        </button>
+                                        <a href="#mhbo-sec-booking-flow" class="mhbo-setup-secondary-link"><?php esc_html_e('Or pick an existing page ↓', 'modern-hotel-booking'); ?></a>
+                                    <?php else : ?>
+                                        <a href="#mhbo-sec-booking-flow" class="button <?php echo $is_current ? 'button-primary' : 'button-secondary'; ?> mhbo-setup-step-cta">
+                                            <?php esc_html_e('Choose Booking Page ↓', 'modern-hotel-booking'); ?>
+                                        </a>
+                                    <?php endif; ?>
+                                </div>
+                            <?php else : ?>
+                                <a href="<?php echo esc_url($s_def['url']); ?>" class="button <?php echo $is_current ? 'button-primary' : 'button-secondary'; ?> mhbo-setup-step-cta">
+                                    <?php echo esc_html($s_def['cta']); ?>
+                                </a>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <?php if ( $setup['is_complete'] ) : ?>
+                </details>
+            <?php endif; ?>
 
-        <nav class="mhbo-general-jump-nav" aria-label="<?php esc_attr_e('General settings sections', 'modern-hotel-booking'); ?>">
+            <?php if ( ! $setup['timezone_ready'] || ! $setup['payment_summary']['configured'] ) : ?>
+                <div class="mhbo-dash-setup-cues">
+                    <?php if ( ! $setup['timezone_ready'] ) : ?>
+                        <a href="#mhbo-sec-stay-timing" class="mhbo-dash-setup-cue is-warn">
+                            <span class="dashicons dashicons-clock" aria-hidden="true"></span>
+                            <span>
+                                <?php
+                                echo esc_html(
+                                    sprintf(
+                                        /* translators: %s: active timezone fallback such as UTC */
+                                        __('Your timezone is set to %s — pick your local property timezone so check-in dates match your location.', 'modern-hotel-booking'),
+                                        $setup['active_timezone']
+                                    )
+                                );
+                                ?>
+                            </span>
+                        </a>
+                    <?php endif; ?>
+                    <?php if ( ! $setup['payment_summary']['configured'] ) : ?>
+                        <a href="<?php echo esc_url($setup['payment_summary']['url']); ?>" class="mhbo-dash-setup-cue is-warn">
+                            <span class="dashicons dashicons-money-alt" aria-hidden="true"></span>
+                            <span><?php esc_html_e('No payment option is turned on yet — enable Pay on Arrival, Bank Transfer, Stripe, PayPal or Braintree.', 'modern-hotel-booking'); ?></span>
+                        </a>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+
+            <?php
+            $next_steps_guides = SetupAssistant::get_next_steps_guides($setup);
+            $default_view_mode = $setup['is_complete'] ? 'all' : 'essentials';
+            ?>
+            <!-- Next Steps & Help Guides Hub -->
+            <div id="mhbo-next-steps-guides" class="mhbo-setup-extras mhbo-next-steps-section">
+                <div class="mhbo-next-steps-head">
+                    <div>
+                        <span class="mhbo-setup-extras-label"><?php esc_html_e('Next Steps & Help Guides', 'modern-hotel-booking'); ?></span>
+                        <span class="mhbo-next-steps-sub"><?php esc_html_e('Optional ways to polish your setup — each includes an in-plugin link and step-by-step guide.', 'modern-hotel-booking'); ?></span>
+                    </div>
+                    <div class="mhbo-next-steps-head-links">
+                        <a href="<?php echo esc_url(admin_url('admin.php?page=mhbo-bookings&action=add')); ?>" class="mhbo-setup-extra-link"><?php esc_html_e('Add Walk-in Booking', 'modern-hotel-booking'); ?></a>
+                        <a href="#mhbo-sec-shortcodes" class="mhbo-setup-extra-link"><?php esc_html_e('Blocks & Shortcodes', 'modern-hotel-booking'); ?></a>
+                        <a href="<?php echo esc_url(admin_url('admin.php?page=mhbo-ai-concierge')); ?>" class="mhbo-setup-extra-link"><?php esc_html_e('AI Concierge', 'modern-hotel-booking'); ?></a>
+                        <a href="<?php echo esc_url(SetupAssistant::get_docs_url()); ?>" target="_blank" rel="noopener noreferrer" class="mhbo-next-step-doc">
+                            <?php esc_html_e('All Documentation', 'modern-hotel-booking'); ?>
+                            <span class="dashicons dashicons-external" aria-hidden="true"></span>
+                            <span class="screen-reader-text"><?php esc_html_e('(opens in a new tab)', 'modern-hotel-booking'); ?></span>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="mhbo-next-steps-grid">
+                    <?php foreach ( $next_steps_guides as $guide ) : ?>
+                        <div class="mhbo-next-step-card" data-next-step="<?php echo esc_attr($guide['key']); ?>">
+                            <div class="mhbo-next-step-card-head">
+                                <span class="dashicons <?php echo esc_attr($guide['icon']); ?> mhbo-next-step-icon" aria-hidden="true"></span>
+                                <h3 class="mhbo-next-step-title"><?php echo esc_html($guide['title']); ?></h3>
+                                <span class="mhbo-next-step-status<?php echo $guide['status_done'] ? ' is-done' : ''; ?>"><?php echo esc_html($guide['status_label']); ?></span>
+                            </div>
+                            <p class="mhbo-next-step-desc"><?php echo esc_html($guide['desc']); ?></p>
+                            <div class="mhbo-next-step-actions">
+                                <?php if ( 'rooms_portal' === $guide['key'] ) : ?>
+                                    <div class="mhbo-page-slot mhbo-page-slot-compact<?php echo $setup['rooms_page_ready'] ? ' is-ready' : ''; ?>" data-page-type="rooms">
+                                        <?php if ( $setup['rooms_page_ready'] ) : ?>
+                                            <div class="mhbo-page-ready-chip mhbo-page-ready-chip-compact" tabindex="-1">
+                                                <span class="mhbo-page-ready-label">
+                                                    <span class="mhbo-page-ready-check" aria-hidden="true">✓</span>
+                                                    <span><?php esc_html_e('Our Rooms', 'modern-hotel-booking'); ?></span>
+                                                </span>
+                                                <span class="mhbo-page-ready-links">
+                                                    <?php if ( '' !== $setup['rooms_page_permalink'] ) : ?>
+                                                        <a href="<?php echo esc_url($setup['rooms_page_permalink']); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('View ↗', 'modern-hotel-booking'); ?></a>
+                                                    <?php endif; ?>
+                                                    <?php if ( '' !== $setup['rooms_page_edit_url'] ) : ?>
+                                                        <span class="mhbo-page-ready-sep" aria-hidden="true">&middot;</span>
+                                                        <a href="<?php echo esc_url($setup['rooms_page_edit_url']); ?>"><?php esc_html_e('Edit', 'modern-hotel-booking'); ?></a>
+                                                    <?php endif; ?>
+                                                </span>
+                                            </div>
+                                        <?php elseif ( $can_publish_pages ) : ?>
+                                            <button type="button" class="button button-secondary button-small mhbo-create-page-btn" data-page-type="rooms" title="<?php esc_attr_e('Creates a photo showcase grid of all your room types', 'modern-hotel-booking'); ?>">
+                                                <?php esc_html_e('+ Create "Our Rooms" Page', 'modern-hotel-booking'); ?>
+                                            </button>
+                                        <?php endif; ?>
+                                    </div>
+                                    <a href="<?php echo esc_url($guide['action_url']); ?>" class="button button-secondary button-small mhbo-next-step-primary"><?php echo esc_html($guide['action_label']); ?></a>
+                                <?php else : ?>
+                                    <a href="<?php echo esc_url($guide['action_url']); ?>" class="button button-secondary button-small mhbo-next-step-primary"><?php echo esc_html($guide['action_label']); ?></a>
+                                <?php endif; ?>
+                                <a href="<?php echo esc_url($guide['doc_url']); ?>" target="_blank" rel="noopener noreferrer" class="mhbo-next-step-doc">
+                                    <?php echo esc_html($guide['doc_label']); ?>
+                                    <span class="dashicons dashicons-external" aria-hidden="true"></span>
+                                    <span class="screen-reader-text"><?php esc_html_e('(opens in a new tab)', 'modern-hotel-booking'); ?></span>
+                                </a>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+<div class="mhbo-grow-strip">
+                    <div class="mhbo-grow-strip-head">
+                        <span class="mhbo-grow-strip-label"><?php esc_html_e('Grow Your Property (Optional Upgrades)', 'modern-hotel-booking'); ?></span>
+                        <a href="<?php echo esc_url(Tier::get_upgrade_url()); ?>" target="_blank" rel="noopener noreferrer" class="mhbo-next-step-doc">
+                            <?php esc_html_e('Compare Editions', 'modern-hotel-booking'); ?>
+                            <span class="dashicons dashicons-external" aria-hidden="true"></span>
+                            <span class="screen-reader-text"><?php esc_html_e('(opens in a new tab)', 'modern-hotel-booking'); ?></span>
+                        </a>
+                    </div>
+                    <div class="mhbo-grow-strip-grid">
+                        <div class="mhbo-grow-card">
+                            <div class="mhbo-grow-card-head">
+                                <strong><?php esc_html_e('Starter Edition', 'modern-hotel-booking'); ?></strong>
+                                <span class="mhbo-grow-tier-badge mhbo-grow-tier-badge--starter"><?php esc_html_e('Online Payments', 'modern-hotel-booking'); ?></span>
+                            </div>
+                            <p><?php esc_html_e('Native Stripe (Cards, Apple Pay, Google Pay), PayPal & Braintree without WooCommerce, PDF tax invoices, split taxes & child age rates.', 'modern-hotel-booking'); ?></p>
+                            <a href="<?php echo esc_url(SetupAssistant::get_docs_url('online-payments')); ?>" target="_blank" rel="noopener noreferrer" class="mhbo-next-step-doc">
+                                <?php esc_html_e('Guide', 'modern-hotel-booking'); ?>
+                                <span class="dashicons dashicons-external" aria-hidden="true"></span>
+                                <span class="screen-reader-text"><?php esc_html_e('(opens in a new tab)', 'modern-hotel-booking'); ?></span>
+                            </a>
+                        </div>
+                        <div class="mhbo-grow-card">
+                            <div class="mhbo-grow-card-head">
+                                <strong><?php esc_html_e('Pro Edition', 'modern-hotel-booking'); ?></strong>
+                                <span class="mhbo-grow-tier-badge mhbo-grow-tier-badge--pro"><?php esc_html_e('Full PMS & Sync', 'modern-hotel-booking'); ?></span>
+                            </div>
+                            <p><?php esc_html_e('2-way Airbnb/Booking.com iCal sync, Live Tablet Desk, deposits & balance links, key lockbox PINs, yield pricing & analytics.', 'modern-hotel-booking'); ?></p>
+                            <a href="<?php echo esc_url(SetupAssistant::get_docs_url('pro-features')); ?>" target="_blank" rel="noopener noreferrer" class="mhbo-next-step-doc">
+                                <?php esc_html_e('Guide', 'modern-hotel-booking'); ?>
+                                <span class="dashicons dashicons-external" aria-hidden="true"></span>
+                                <span class="screen-reader-text"><?php esc_html_e('(opens in a new tab)', 'modern-hotel-booking'); ?></span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+</div>
+        </section>
+
+        <nav class="mhbo-general-jump-nav" data-view-mode="<?php echo esc_attr($default_view_mode); ?>" aria-label="<?php esc_attr_e('General settings sections', 'modern-hotel-booking'); ?>">
+            <div class="mhbo-settings-view-toggle" role="group" aria-label="<?php esc_attr_e('Settings view mode', 'modern-hotel-booking'); ?>">
+                <button type="button" class="mhbo-view-mode-btn<?php echo 'essentials' === $default_view_mode ? ' is-active' : ''; ?>" data-settings-mode="essentials" aria-pressed="<?php echo 'essentials' === $default_view_mode ? 'true' : 'false'; ?>"><?php esc_html_e('Essentials', 'modern-hotel-booking'); ?></button>
+                <button type="button" class="mhbo-view-mode-btn<?php echo 'all' === $default_view_mode ? ' is-active' : ''; ?>" data-settings-mode="all" aria-pressed="<?php echo 'all' === $default_view_mode ? 'true' : 'false'; ?>"><?php esc_html_e('All Settings', 'modern-hotel-booking'); ?></button>
+            </div>
             <span class="mhbo-jump-nav-label"><?php esc_html_e('Jump to:', 'modern-hotel-booking'); ?></span>
-            <a href="#mhbo-sec-stay-timing" class="mhbo-jump-pill is-active"><?php esc_html_e('Stay Times', 'modern-hotel-booking'); ?></a>
+            <a href="#mhbo-sec-stay-timing" class="mhbo-jump-pill is-active" data-setting-tier="essential"><?php esc_html_e('Stay Times', 'modern-hotel-booking'); ?></a>
             
-            <a href="#mhbo-sec-booking-flow" class="mhbo-jump-pill"><?php esc_html_e('Booking Flow', 'modern-hotel-booking'); ?></a>
-            <a href="#mhbo-sec-notifications" class="mhbo-jump-pill"><?php esc_html_e('Notifications', 'modern-hotel-booking'); ?></a>
-            <a href="#mhbo-sec-guest-crm" class="mhbo-jump-pill"><?php esc_html_e('Guest CRM', 'modern-hotel-booking'); ?></a>
-            <a href="#mhbo-sec-custom-fields" class="mhbo-jump-pill"><?php esc_html_e('Custom Fields', 'modern-hotel-booking'); ?></a>
-            <a href="#mhbo-sec-currency" class="mhbo-jump-pill"><?php esc_html_e('Currency', 'modern-hotel-booking'); ?></a>
-            <a href="#mhbo-guest-portal-section" class="mhbo-jump-pill"><?php esc_html_e('Guest Portal', 'modern-hotel-booking'); ?></a>
-            <a href="#mhbo-sec-security" class="mhbo-jump-pill"><?php esc_html_e('Security', 'modern-hotel-booking'); ?></a>
-            <a href="#mhbo-sec-shortcodes" class="mhbo-jump-pill"><?php esc_html_e('Shortcodes', 'modern-hotel-booking'); ?></a>
-            <a href="#mhbo-sec-rooms-table" class="mhbo-jump-pill"><?php esc_html_e('Rooms List', 'modern-hotel-booking'); ?></a>
+            <a href="#mhbo-sec-booking-flow" class="mhbo-jump-pill" data-setting-tier="essential"><?php esc_html_e('Booking Flow', 'modern-hotel-booking'); ?></a>
+            <a href="#mhbo-sec-notifications" class="mhbo-jump-pill" data-setting-tier="essential"><?php esc_html_e('Notifications', 'modern-hotel-booking'); ?></a>
+            <a href="#mhbo-sec-guest-crm" class="mhbo-jump-pill" data-setting-tier="advanced"><?php esc_html_e('Guest CRM', 'modern-hotel-booking'); ?></a>
+            <a href="#mhbo-sec-custom-fields" class="mhbo-jump-pill" data-setting-tier="advanced"><?php esc_html_e('Custom Fields', 'modern-hotel-booking'); ?></a>
+            <a href="#mhbo-sec-currency" class="mhbo-jump-pill" data-setting-tier="essential"><?php esc_html_e('Currency', 'modern-hotel-booking'); ?></a>
+            <a href="#mhbo-guest-portal-section" class="mhbo-jump-pill" data-setting-tier="advanced"><?php esc_html_e('Guest Portal', 'modern-hotel-booking'); ?></a>
+            <a href="#mhbo-sec-security" class="mhbo-jump-pill" data-setting-tier="advanced"><?php esc_html_e('Security', 'modern-hotel-booking'); ?></a>
+            <a href="#mhbo-sec-shortcodes" class="mhbo-jump-pill" data-setting-tier="advanced"><?php esc_html_e('Shortcodes', 'modern-hotel-booking'); ?></a>
+            <a href="#mhbo-sec-rooms-table" class="mhbo-jump-pill" data-setting-tier="advanced"><?php esc_html_e('Rooms List', 'modern-hotel-booking'); ?></a>
         </nav>
 
-        <div class="mhbo-settings-card-container">
+        <div class="mhbo-settings-card-container" id="mhbo-general-settings-cards" data-view-mode="<?php echo esc_attr($default_view_mode); ?>" data-default-view-mode="<?php echo esc_attr($default_view_mode); ?>">
 
             <!-- Card 1: Property & Stay Timing -->
-            <div class="mhbo-settings-section-card" id="mhbo-sec-stay-timing">
+            <div class="mhbo-settings-section-card" id="mhbo-sec-stay-timing" data-setting-tier="essential">
                 <div class="mhbo-settings-section-header">
                     <div class="mhbo-settings-section-title-wrap">
                         <div class="mhbo-settings-section-icon"><span class="dashicons dashicons-building"></span></div>
@@ -538,10 +833,21 @@ class SettingsGeneralView {
                             <option value="" <?php selected($tz_current, '', true); ?>>
                                 <?php
                                 /* translators: %s: WordPress site timezone string (e.g. UTC, Europe/London) */
-                                echo esc_html(sprintf(__('— Same as WordPress site (%s) —', 'modern-hotel-booking'), (string) $wp_tz ?: 'UTC'));
+                                echo esc_html(sprintf(__('— Same as WordPress site (%s) —', 'modern-hotel-booking'), $wp_tz ?: 'UTC'));
                                 ?>
                             </option>
-                            <?php echo wp_timezone_choice($tz_current ?: $wp_tz, get_user_locale()); ?>
+                            <?php
+                            echo wp_kses(
+                                wp_timezone_choice($tz_current ?: $wp_tz, get_user_locale()),
+                                array(
+                                    'optgroup' => array( 'label' => true ),
+                                    'option'   => array(
+                                        'value'    => true,
+                                        'selected' => true,
+                                    ),
+                                )
+                            );
+                            ?>
                         </select>
                         <div class="mhbo-tz-live-badge">
                             <span class="mhbo-tz-live-pulse"></span>
@@ -577,14 +883,14 @@ class SettingsGeneralView {
 </div>
             </div>
 
-<!-- Card 4: Booking Flow & Frontend Experience -->
-            <div class="mhbo-settings-section-card" id="mhbo-sec-booking-flow">
+<!-- Booking Page & Checkout Flow -->
+            <div class="mhbo-settings-section-card" id="mhbo-sec-booking-flow" data-setting-tier="essential">
                 <div class="mhbo-settings-section-header">
                     <div class="mhbo-settings-section-title-wrap">
-                        <div class="mhbo-settings-section-icon"><span class="dashicons dashicons-desktop"></span></div>
+                        <div class="mhbo-settings-section-icon"><span class="dashicons dashicons-desktop" aria-hidden="true"></span></div>
                         <div>
-                            <h3 class="mhbo-settings-section-title"><?php echo esc_html(__('Booking Flow & Frontend Experience', 'modern-hotel-booking')); ?></h3>
-                            <p class="mhbo-settings-section-desc"><?php echo esc_html(__('Manage public booking page routing, drawer modal presentation, and post-booking actions.', 'modern-hotel-booking')); ?></p>
+                            <h3 class="mhbo-settings-section-title"><?php echo esc_html(__('Booking Page & Checkout Flow', 'modern-hotel-booking')); ?></h3>
+                            <p class="mhbo-settings-section-desc"><?php echo esc_html(__('Choose your main "Book Now" page and decide whether guests book in a slide-in drawer or on a separate page.', 'modern-hotel-booking')); ?></p>
                         </div>
                     </div>
                 </div>
@@ -592,64 +898,72 @@ class SettingsGeneralView {
                 <div class="mhbo-settings-grid mhbo-grid-2col">
                     <div class="mhbo-form-group">
                         <label class="mhbo-form-label" for="mhbo_booking_page"><?php echo esc_html(I18n::get_label('settings_label_booking_page')); ?></label>
-                        <?php
-                        $b_page_dropdown = wp_dropdown_pages(array(
-                            'name'             => 'mhbo_booking_page',
-                            'id'               => 'mhbo_booking_page',
-                            'selected'         => absint($b_page),
-                            'show_option_none' => esc_html(I18n::get_label('settings_opt_none_page')),
-                            'class'            => 'mhbo-form-input',
-                            'echo'             => 0,
-                        ));
-                        echo wp_kses(
-                            (string) $b_page_dropdown,
-                            array(
-                                'select' => array(
-                                    'name'  => true,
-                                    'id'    => true,
-                                    'class' => true,
-                                ),
-                                'option' => array(
-                                    'value'    => true,
-                                    'selected' => true,
-                                    'class'    => true,
-                                ),
-                            )
-                        );
-                        ?>
+                        <div class="mhbo-create-page-row">
+                            <select name="mhbo_booking_page" id="mhbo_booking_page" class="mhbo-form-input">
+                                <option value="0"><?php echo esc_html(I18n::get_label('settings_opt_none_page')); ?></option>
+                                <?php
+                                self::render_page_select_options(
+                                    $wp_pages,
+                                    absint( $b_page ),
+                                    $setup['booking_page_title'],
+                                    $setup['booking_page_status'],
+                                    $unpublished_statuses
+                                );
+                                ?>
+                            </select>
+                            <?php if ( ! $is_booking_page_ready && ! $booking_is_draft && $can_publish_pages ) : ?>
+                                <button type="button" class="button button-secondary mhbo-create-page-btn" data-page-type="booking" data-select-id="mhbo_booking_page" data-status-id="mhbo-booking-page-status">
+                                    <?php esc_html_e('Create Booking Page', 'modern-hotel-booking'); ?>
+                                </button>
+                            <?php endif; ?>
+                        </div>
                         <p class="mhbo-form-help"><?php echo esc_html(I18n::get_label('settings_desc_booking_shortcode')); ?></p>
-                        <?php
-                        $booking_page_post = $b_page > 0 ? get_post($b_page) : null;
-                        $has_booking_shortcode = false;
-                        if ($booking_page_post instanceof \WP_Post) {
-                            $b_content = (string) $booking_page_post->post_content;
-                            $has_booking_shortcode = has_shortcode($b_content, 'mhbo_booking_form') || has_shortcode($b_content, 'modern_hotel_booking') || has_block('modern-hotel-booking/booking-form', $b_content);
-                        }
-                        ?>
-                        <?php if ($b_page > 0) : ?>
-                            <?php if ($has_booking_shortcode) : ?>
-                                <div style="margin-top: 6px; font-size: 11.5px; color: #15803d; font-weight: 600; display: flex; align-items: center; gap: 4px;">
-                                    <span>✓</span> <?php esc_html_e('Booking search shortcode [mhbo_booking_form] or Modern Hotel Booking block detected on this page.', 'modern-hotel-booking'); ?>
+                        <div id="mhbo-booking-page-status" class="mhbo-page-status-region" aria-live="polite" aria-atomic="true">
+                        <?php if ( $b_page > 0 && ! $booking_is_missing ) : ?>
+                            <?php if ( $setup['booking_page_published'] && $has_booking_shortcode ) : ?>
+                                <div class="mhbo-page-status-inline is-ready">
+                                    <span class="mhbo-page-status-badge is-ready">✓ <?php esc_html_e('Ready — booking form detected on this page.', 'modern-hotel-booking'); ?></span>
+                                    <?php if ( '' !== $setup['booking_page_permalink'] ) : ?>
+                                        <a href="<?php echo esc_url($setup['booking_page_permalink']); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('View ↗', 'modern-hotel-booking'); ?></a>
+                                    <?php endif; ?>
+                                    <?php if ( '' !== $setup['booking_page_edit_url'] ) : ?>
+                                        <a href="<?php echo esc_url($setup['booking_page_edit_url']); ?>"><?php esc_html_e('Edit', 'modern-hotel-booking'); ?></a>
+                                    <?php endif; ?>
+                                </div>
+                            <?php elseif ( $booking_is_draft ) : ?>
+                                <div class="mhbo-page-status-inline is-warn">
+                                    <span class="mhbo-page-status-badge is-warn">⚠ <?php esc_html_e('This page is saved as a Draft — publish it so guests can book.', 'modern-hotel-booking'); ?></span>
+                                    <?php if ( '' !== $setup['booking_page_edit_url'] ) : ?>
+                                        <a href="<?php echo esc_url($setup['booking_page_edit_url']); ?>"><?php esc_html_e('Edit & Publish →', 'modern-hotel-booking'); ?></a>
+                                    <?php endif; ?>
                                 </div>
                             <?php else : ?>
-                                <div style="margin-top: 6px; font-size: 11.5px; color: #b45309; font-weight: 500; display: flex; align-items: center; gap: 4px;">
-                                    <span>⚠️</span> <?php esc_html_e('Notice: Selected page does not contain [mhbo_booking_form] or the Modern Hotel Booking block yet.', 'modern-hotel-booking'); ?>
+                                <div class="mhbo-page-status-inline is-warn">
+                                    <span class="mhbo-page-status-badge is-warn">⚠ <?php esc_html_e('This page doesn\'t have the booking form yet. Open it and add the "Hotel: Booking Form" block (or [mhbo_booking_form]).', 'modern-hotel-booking'); ?></span>
+                                    <?php if ( '' !== $setup['booking_page_edit_url'] ) : ?>
+                                        <a href="<?php echo esc_url($setup['booking_page_edit_url']); ?>"><?php esc_html_e('Edit Page →', 'modern-hotel-booking'); ?></a>
+                                    <?php endif; ?>
                                 </div>
                             <?php endif; ?>
+                        <?php elseif ( ! $has_custom_booking_url ) : ?>
+                            <div class="mhbo-page-status-inline is-info">
+                                <span class="mhbo-page-status-badge is-info">ℹ️ <?php esc_html_e('No booking page linked yet. Click "Create Booking Page" above to publish one in 1 click, or pick an existing page.', 'modern-hotel-booking'); ?></span>
+                            </div>
                         <?php endif; ?>
+                        </div>
                     </div>
 
                     <div class="mhbo-form-group">
                         <label class="mhbo-form-label" for="mhbo_booking_page_url"><?php echo esc_html(I18n::get_label('settings_label_booking_override')); ?></label>
-                        <input type="text" id="mhbo_booking_page_url" name="mhbo_booking_page_url" value="<?php echo esc_attr($b_url); ?>" class="mhbo-form-input" placeholder="e.g. /reservations or https://yoursite.com/book">
-                        <p class="mhbo-form-help"><?php echo esc_html(__('Optional. Overrides the standard booking page selection with a custom relative path or full URL.', 'modern-hotel-booking')); ?></p>
+                        <input type="text" id="mhbo_booking_page_url" name="mhbo_booking_page_url" value="<?php echo esc_attr($b_url); ?>" class="mhbo-form-input" placeholder="e.g. /book-now or https://yoursite.com/book">
+                        <p class="mhbo-form-help"><?php echo esc_html(__('Most sites can leave this blank. Only enter a URL here if your booking page isn\'t in the WordPress page list above (leave Main Booking Page on "— Choose a page —").', 'modern-hotel-booking')); ?></p>
                     </div>
 
                     <div class="mhbo-form-group mhbo-span-full">
                         <div class="mhbo-switch-row">
                             <div class="mhbo-switch-info">
-                                <span id="mhbo_modal_enabled_title" class="mhbo-switch-title"><?php echo esc_html(__('Enable Inline Booking Modal Drawer', 'modern-hotel-booking')); ?></span>
-                                <p class="mhbo-switch-desc"><?php echo esc_html(__('Open the booking flow in an interactive slide-in drawer instead of navigating away.', 'modern-hotel-booking')); ?></p>
+                                <span id="mhbo_modal_enabled_title" class="mhbo-switch-title"><?php echo esc_html(__('Slide-in Booking Drawer (Recommended)', 'modern-hotel-booking')); ?></span>
+                                <p class="mhbo-switch-desc"><?php echo esc_html(__('Let guests finish booking in a smooth side drawer without leaving the page they\'re viewing.', 'modern-hotel-booking')); ?></p>
                             </div>
                             <label class="mhbo-toggle-switch">
                                 <input type="hidden" name="mhbo_modal_enabled" value="0">
@@ -657,25 +971,28 @@ class SettingsGeneralView {
                                 <span class="mhbo-toggle-slider"></span>
                             </label>
                         </div>
-                        <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-top: 10px; font-size: 12px; color: #475569; line-height: 1.5;">
-                            <div style="font-weight: 700; color: #0f172a; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-                                <span>💡</span> <?php esc_html_e('How Booking Presentation Works (Modal Drawer vs. Page Redirect)', 'modern-hotel-booking'); ?>
+                        <div class="mhbo-flow-mode-callout" id="mhbo-flow-mode-callout">
+                            <div class="mhbo-flow-mode-callout-head">
+                                <span class="dashicons dashicons-info-outline" aria-hidden="true"></span>
+                                <span><?php esc_html_e('Which Booking Style Should I Choose?', 'modern-hotel-booking'); ?></span>
                             </div>
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px;">
-                                <div style="background: #ffffff; padding: 10px 12px; border-radius: 6px; border: 1px solid <?php echo $modal_en ? '#93c5fd' : '#e2e8f0'; ?>;">
-                                    <div style="font-weight: 700; color: #2563eb; margin-bottom: 3px;">
-                                        <?php esc_html_e('1. Inline Modal Drawer (Active when toggled ON)', 'modern-hotel-booking'); ?>
+                            <div class="mhbo-flow-mode-grid">
+                                <div class="mhbo-flow-mode-card <?php echo $modal_en ? 'is-active' : 'is-inactive'; ?>" data-flow-mode="modal" role="button" tabindex="0" aria-current="<?php echo $modal_en ? 'true' : 'false'; ?>">
+                                    <div class="mhbo-flow-mode-card-head">
+                                        <span class="mhbo-flow-mode-card-title"><?php esc_html_e('Slide-in Drawer — Recommended (ON)', 'modern-hotel-booking'); ?></span>
+                                        <span class="mhbo-flow-mode-pill"<?php echo $modal_en ? '' : ' hidden'; ?>><?php esc_html_e('Active', 'modern-hotel-booking'); ?></span>
                                     </div>
-                                    <p style="margin: 0; font-size: 11.5px; color: #64748b; line-height: 1.5;">
-                                        <?php esc_html_e('When guests select dates on a direct room calendar ([mhbo_room_calendar]) or click "Book Now", a slide-out drawer opens smoothly on the current screen. Guests complete reservations without ever leaving the page. Ideal for modern conversion rates.', 'modern-hotel-booking'); ?>
+                                    <p class="mhbo-flow-mode-card-desc">
+                                        <?php esc_html_e('When guests pick dates on a room calendar or click "Book Now", checkout slides open right on the same screen. Fewer clicks, no page reloads and guests never lose their place.', 'modern-hotel-booking'); ?>
                                     </p>
                                 </div>
-                                <div style="background: #ffffff; padding: 10px 12px; border-radius: 6px; border: 1px solid <?php echo ! $modal_en ? '#93c5fd' : '#e2e8f0'; ?>;">
-                                    <div style="font-weight: 700; color: #475569; margin-bottom: 3px;">
-                                        <?php esc_html_e('2. Dedicated Page Redirect (Active when toggled OFF)', 'modern-hotel-booking'); ?>
+                                <div class="mhbo-flow-mode-card <?php echo ! $modal_en ? 'is-active' : 'is-inactive'; ?>" data-flow-mode="redirect" role="button" tabindex="0" aria-current="<?php echo ! $modal_en ? 'true' : 'false'; ?>">
+                                    <div class="mhbo-flow-mode-card-head">
+                                        <span class="mhbo-flow-mode-card-title"><?php esc_html_e('Dedicated Booking Page (OFF)', 'modern-hotel-booking'); ?></span>
+                                        <span class="mhbo-flow-mode-pill"<?php echo ! $modal_en ? '' : ' hidden'; ?>><?php esc_html_e('Active', 'modern-hotel-booking'); ?></span>
                                     </div>
-                                    <p style="margin: 0; font-size: 11.5px; color: #64748b; line-height: 1.5;">
-                                        <?php esc_html_e('When dates are chosen on a room calendar, guests are redirected to your primary Booking Page (set above) with dates pre-filled into the full accommodation search form ([mhbo_booking_form]). Ideal for traditional multi-step checkout funnels.', 'modern-hotel-booking'); ?>
+                                    <p class="mhbo-flow-mode-card-desc">
+                                        <?php esc_html_e('When guests pick dates on a room calendar, they go straight to your Main Booking Page above with their dates already filled in. Best if you prefer a full-page checkout layout.', 'modern-hotel-booking'); ?>
                                     </p>
                                 </div>
                             </div>
@@ -683,139 +1000,141 @@ class SettingsGeneralView {
                     </div>
 
                     <!-- Frontend Titles & Badges Visibility Matrix -->
-                    <div class="mhbo-form-group mhbo-span-full" style="margin-top: 8px; padding-top: 16px; border-top: 1px dashed #e2e8f0;">
-                        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
-                            <div>
-                                <span class="mhbo-switch-title" style="display: flex; align-items: center; gap: 6px;">
-                                    <span class="dashicons dashicons-visibility" style="color: #2563eb; font-size: 18px; width: 18px; height: 18px;"></span>
-                                    <?php esc_html_e('Frontend Titles & Badges Visibility (Global Visual Controls)', 'modern-hotel-booking'); ?>
-                                </span>
-                                <p class="mhbo-switch-desc" style="margin-top: 2px;">
-                                    <?php esc_html_e('Enable or disable header titles and pill badges across all frontend shortcodes and Gutenberg blocks. Individual room categories and physical rooms also have their own override checkboxes.', 'modern-hotel-booking'); ?>
-                                </p>
-                            </div>
-                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                                <a href="<?php echo esc_url(admin_url('admin.php?page=mhbo-room-types')); ?>" class="button button-small" style="font-weight: 600;">
-                                    <?php esc_html_e('Per-Category Checkboxes &rarr;', 'modern-hotel-booking'); ?>
-                                </a>
-                                <a href="<?php echo esc_url(admin_url('admin.php?page=mhbo-rooms')); ?>" class="button button-small" style="font-weight: 600;">
-                                    <?php esc_html_e('Per-Room Checkboxes &rarr;', 'modern-hotel-booking'); ?>
-                                </a>
-                            </div>
-                        </div>
+                    <div class="mhbo-form-group mhbo-span-full">
+                        <details class="mhbo-inline-disclosure">
+                            <summary class="mhbo-inline-disclosure-summary">
+                                <span class="dashicons dashicons-visibility" aria-hidden="true"></span>
+                                <span><?php esc_html_e('Frontend Titles & Badges Visibility (Optional)', 'modern-hotel-booking'); ?></span>
+                            </summary>
+                            <div class="mhbo-inline-disclosure-body">
+                                <div class="mhbo-visibility-head">
+                                    <p class="mhbo-switch-desc">
+                                        <?php esc_html_e('Enable or disable header titles and pill badges across all frontend shortcodes and Gutenberg blocks. Individual room categories and physical rooms also have their own override checkboxes.', 'modern-hotel-booking'); ?>
+                                    </p>
+                                    <div class="mhbo-visibility-links">
+                                        <a href="<?php echo esc_url(admin_url('admin.php?page=mhbo-room-types')); ?>" class="button button-small">
+                                            <?php esc_html_e('Per-Category Checkboxes &rarr;', 'modern-hotel-booking'); ?>
+                                        </a>
+                                        <a href="<?php echo esc_url(admin_url('admin.php?page=mhbo-rooms')); ?>" class="button button-small">
+                                            <?php esc_html_e('Per-Room Checkboxes &rarr;', 'modern-hotel-booking'); ?>
+                                        </a>
+                                    </div>
+                                </div>
 
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px;">
-                            <!-- 1. Single Room Calendars -->
-                            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px;">
-                                <div style="font-weight: 700; color: #0f172a; font-size: 13px; margin-bottom: 4px;">
-                                    📅 <?php esc_html_e('Room Calendars ([mhbo_room_calendar])', 'modern-hotel-booking'); ?>
-                                </div>
-                                <p style="margin: 0 0 10px 0; font-size: 11.5px; color: #64748b;">
-                                    <?php esc_html_e('Controls the room type title and room number badge on single-room calendar pages (e.g. /room-1/).', 'modern-hotel-booking'); ?>
-                                </p>
-                                <div style="display: flex; flex-direction: column; gap: 8px;">
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #1e293b; cursor: pointer;">
-                                        <input type="hidden" name="mhbo_calendar_show_title" value="0">
-                                        <input type="checkbox" id="mhbo_calendar_show_title" name="mhbo_calendar_show_title" value="1" <?php checked(1, $cal_title_en); ?>>
-                                        <span><?php esc_html_e('Show Room Title Heading', 'modern-hotel-booking'); ?></span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #1e293b; cursor: pointer;">
-                                        <input type="hidden" name="mhbo_calendar_show_badge" value="0">
-                                        <input type="checkbox" id="mhbo_calendar_show_badge" name="mhbo_calendar_show_badge" value="1" <?php checked(1, $cal_badge_en); ?>>
-                                        <span><?php esc_html_e('Show Room Number Badge', 'modern-hotel-booking'); ?></span>
-                                    </label>
-                                </div>
-                            </div>
+                                <div class="mhbo-visibility-matrix">
+                                    <!-- 1. Single Room Calendars -->
+                                    <div class="mhbo-visibility-card">
+                                        <div class="mhbo-visibility-card-title">
+                                            <?php esc_html_e('Room Calendars ([mhbo_room_calendar])', 'modern-hotel-booking'); ?>
+                                        </div>
+                                        <p class="mhbo-visibility-card-desc">
+                                            <?php esc_html_e('Controls the room type title and room number badge on single-room calendar pages (e.g. /room-1/).', 'modern-hotel-booking'); ?>
+                                        </p>
+                                        <div class="mhbo-visibility-checks">
+                                            <label class="mhbo-visibility-check">
+                                                <input type="hidden" name="mhbo_calendar_show_title" value="0">
+                                                <input type="checkbox" id="mhbo_calendar_show_title" name="mhbo_calendar_show_title" value="1" <?php checked(1, $cal_title_en); ?>>
+                                                <span><?php esc_html_e('Show Room Title Heading', 'modern-hotel-booking'); ?></span>
+                                            </label>
+                                            <label class="mhbo-visibility-check">
+                                                <input type="hidden" name="mhbo_calendar_show_badge" value="0">
+                                                <input type="checkbox" id="mhbo_calendar_show_badge" name="mhbo_calendar_show_badge" value="1" <?php checked(1, $cal_badge_en); ?>>
+                                                <span><?php esc_html_e('Show Room Number Badge', 'modern-hotel-booking'); ?></span>
+                                            </label>
+                                        </div>
+                                    </div>
 
-                            <!-- 2. Main Booking Page -->
-                            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px;">
-                                <div style="font-weight: 700; color: #0f172a; font-size: 13px; margin-bottom: 4px;">
-                                    🔍 <?php esc_html_e('Booking Page ([mhbo_booking_form])', 'modern-hotel-booking'); ?>
-                                </div>
-                                <p style="margin: 0 0 10px 0; font-size: 11.5px; color: #64748b;">
-                                    <?php esc_html_e('Controls the header title and badge above the main multi-room booking search calendar (e.g. /booking/).', 'modern-hotel-booking'); ?>
-                                </p>
-                                <div style="display: flex; flex-direction: column; gap: 8px;">
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #1e293b; cursor: pointer;">
-                                        <input type="hidden" name="mhbo_booking_show_title" value="0">
-                                        <input type="checkbox" id="mhbo_booking_show_title" name="mhbo_booking_show_title" value="1" <?php checked(1, $book_title_en); ?>>
-                                        <span><?php esc_html_e('Show Booking Page Title', 'modern-hotel-booking'); ?></span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #1e293b; cursor: pointer;">
-                                        <input type="hidden" name="mhbo_booking_show_badge" value="0">
-                                        <input type="checkbox" id="mhbo_booking_show_badge" name="mhbo_booking_show_badge" value="1" <?php checked(1, $book_badge_en); ?>>
-                                        <span><?php esc_html_e('Show Booking Page Badge', 'modern-hotel-booking'); ?></span>
-                                    </label>
-                                </div>
-                            </div>
+                                    <!-- 2. Main Booking Page -->
+                                    <div class="mhbo-visibility-card">
+                                        <div class="mhbo-visibility-card-title">
+                                            <?php esc_html_e('Booking Page ([mhbo_booking_form])', 'modern-hotel-booking'); ?>
+                                        </div>
+                                        <p class="mhbo-visibility-card-desc">
+                                            <?php esc_html_e('Controls the header title and badge above the main multi-room booking search calendar (e.g. /booking/).', 'modern-hotel-booking'); ?>
+                                        </p>
+                                        <div class="mhbo-visibility-checks">
+                                            <label class="mhbo-visibility-check">
+                                                <input type="hidden" name="mhbo_booking_show_title" value="0">
+                                                <input type="checkbox" id="mhbo_booking_show_title" name="mhbo_booking_show_title" value="1" <?php checked(1, $book_title_en); ?>>
+                                                <span><?php esc_html_e('Show Booking Page Title', 'modern-hotel-booking'); ?></span>
+                                            </label>
+                                            <label class="mhbo-visibility-check">
+                                                <input type="hidden" name="mhbo_booking_show_badge" value="0">
+                                                <input type="checkbox" id="mhbo_booking_show_badge" name="mhbo_booking_show_badge" value="1" <?php checked(1, $book_badge_en); ?>>
+                                                <span><?php esc_html_e('Show Booking Page Badge', 'modern-hotel-booking'); ?></span>
+                                            </label>
+                                        </div>
+                                    </div>
 
-                            <!-- 3. Rooms Showcase Grid -->
-                            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px;">
-                                <div style="font-weight: 700; color: #0f172a; font-size: 13px; margin-bottom: 4px;">
-                                    🛏️ <?php esc_html_e('Rooms Grid ([mhbo_rooms])', 'modern-hotel-booking'); ?>
-                                </div>
-                                <p style="margin: 0 0 10px 0; font-size: 11.5px; color: #64748b;">
-                                    <?php esc_html_e('Controls section header and individual room card titles & capacity badges (e.g. /rooms/).', 'modern-hotel-booking'); ?>
-                                </p>
-                                <div style="display: flex; flex-direction: column; gap: 8px;">
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #1e293b; cursor: pointer;">
-                                        <input type="hidden" name="mhbo_rooms_show_title" value="0">
-                                        <input type="checkbox" id="mhbo_rooms_show_title" name="mhbo_rooms_show_title" value="1" <?php checked(1, $rooms_title_en); ?>>
-                                        <span><?php esc_html_e('Show Grid Section Title', 'modern-hotel-booking'); ?></span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #1e293b; cursor: pointer;">
-                                        <input type="hidden" name="mhbo_rooms_show_badge" value="0">
-                                        <input type="checkbox" id="mhbo_rooms_show_badge" name="mhbo_rooms_show_badge" value="1" <?php checked(1, $rooms_badge_en); ?>>
-                                        <span><?php esc_html_e('Show Grid Section Badge', 'modern-hotel-booking'); ?></span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #1e293b; cursor: pointer;">
-                                        <input type="hidden" name="mhbo_room_cards_show_title" value="0">
-                                        <input type="checkbox" id="mhbo_room_cards_show_title" name="mhbo_room_cards_show_title" value="1" <?php checked(1, $room_cards_title_en); ?>>
-                                        <span><?php esc_html_e('Show Individual Card Titles', 'modern-hotel-booking'); ?></span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #1e293b; cursor: pointer;">
-                                        <input type="hidden" name="mhbo_room_cards_show_badge" value="0">
-                                        <input type="checkbox" id="mhbo_room_cards_show_badge" name="mhbo_room_cards_show_badge" value="1" <?php checked(1, $room_cards_badge_en); ?>>
-                                        <span><?php esc_html_e('Show Card Capacity Badges', 'modern-hotel-booking'); ?></span>
-                                    </label>
-                                </div>
-                            </div>
+                                    <!-- 3. Rooms Showcase Grid -->
+                                    <div class="mhbo-visibility-card">
+                                        <div class="mhbo-visibility-card-title">
+                                            <?php esc_html_e('Rooms Grid ([mhbo_rooms])', 'modern-hotel-booking'); ?>
+                                        </div>
+                                        <p class="mhbo-visibility-card-desc">
+                                            <?php esc_html_e('Controls section header and individual room card titles & capacity badges (e.g. /rooms/).', 'modern-hotel-booking'); ?>
+                                        </p>
+                                        <div class="mhbo-visibility-checks">
+                                            <label class="mhbo-visibility-check">
+                                                <input type="hidden" name="mhbo_rooms_show_title" value="0">
+                                                <input type="checkbox" id="mhbo_rooms_show_title" name="mhbo_rooms_show_title" value="1" <?php checked(1, $rooms_title_en); ?>>
+                                                <span><?php esc_html_e('Show Grid Section Title', 'modern-hotel-booking'); ?></span>
+                                            </label>
+                                            <label class="mhbo-visibility-check">
+                                                <input type="hidden" name="mhbo_rooms_show_badge" value="0">
+                                                <input type="checkbox" id="mhbo_rooms_show_badge" name="mhbo_rooms_show_badge" value="1" <?php checked(1, $rooms_badge_en); ?>>
+                                                <span><?php esc_html_e('Show Grid Section Badge', 'modern-hotel-booking'); ?></span>
+                                            </label>
+                                            <label class="mhbo-visibility-check">
+                                                <input type="hidden" name="mhbo_room_cards_show_title" value="0">
+                                                <input type="checkbox" id="mhbo_room_cards_show_title" name="mhbo_room_cards_show_title" value="1" <?php checked(1, $room_cards_title_en); ?>>
+                                                <span><?php esc_html_e('Show Individual Card Titles', 'modern-hotel-booking'); ?></span>
+                                            </label>
+                                            <label class="mhbo-visibility-check">
+                                                <input type="hidden" name="mhbo_room_cards_show_badge" value="0">
+                                                <input type="checkbox" id="mhbo_room_cards_show_badge" name="mhbo_room_cards_show_badge" value="1" <?php checked(1, $room_cards_badge_en); ?>>
+                                                <span><?php esc_html_e('Show Card Capacity Badges', 'modern-hotel-booking'); ?></span>
+                                            </label>
+                                        </div>
+                                    </div>
 
-                            <!-- 4. Guest Portal & Balance Payment Pages -->
-                            <?php
-                            $portal_pay_card_title = __('Guest Portal Page', 'modern-hotel-booking');
-                            $portal_pay_card_desc  = __('Controls header titles and badges on [mhbo_guest_portal].', 'modern-hotel-booking');
-                            
-                            ?>
-                            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px;">
-                                <div style="font-weight: 700; color: #0f172a; font-size: 13px; margin-bottom: 4px;">
-                                    🔑 <?php echo esc_html($portal_pay_card_title); ?>
-                                </div>
-                                <p style="margin: 0 0 10px 0; font-size: 11.5px; color: #64748b;">
-                                    <?php echo esc_html($portal_pay_card_desc); ?>
-                                </p>
-                                <div style="display: flex; flex-direction: column; gap: 8px;">
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #1e293b; cursor: pointer;">
-                                        <input type="hidden" name="mhbo_portal_show_title" value="0">
-                                        <input type="checkbox" id="mhbo_portal_show_title" name="mhbo_portal_show_title" value="1" <?php checked(1, $portal_title_en); ?>>
-                                        <span><?php esc_html_e('Show Guest Portal Title', 'modern-hotel-booking'); ?></span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #1e293b; cursor: pointer;">
-                                        <input type="hidden" name="mhbo_portal_show_badge" value="0">
-                                        <input type="checkbox" id="mhbo_portal_show_badge" name="mhbo_portal_show_badge" value="1" <?php checked(1, $portal_badge_en); ?>>
-                                        <span><?php esc_html_e('Show Guest Portal Badge', 'modern-hotel-booking'); ?></span>
-                                    </label>
+                                    <!-- 4. Guest Portal & Balance Payment Pages -->
+                                    <?php
+                                    $portal_pay_card_title = __('Guest Portal Page', 'modern-hotel-booking');
+                                    $portal_pay_card_desc  = __('Controls header titles and badges on [mhbo_guest_portal].', 'modern-hotel-booking');
                                     
+                                    ?>
+                                    <div class="mhbo-visibility-card">
+                                        <div class="mhbo-visibility-card-title">
+                                            <?php echo esc_html($portal_pay_card_title); ?>
+                                        </div>
+                                        <p class="mhbo-visibility-card-desc">
+                                            <?php echo esc_html($portal_pay_card_desc); ?>
+                                        </p>
+                                        <div class="mhbo-visibility-checks">
+                                            <label class="mhbo-visibility-check">
+                                                <input type="hidden" name="mhbo_portal_show_title" value="0">
+                                                <input type="checkbox" id="mhbo_portal_show_title" name="mhbo_portal_show_title" value="1" <?php checked(1, $portal_title_en); ?>>
+                                                <span><?php esc_html_e('Show Guest Portal Title', 'modern-hotel-booking'); ?></span>
+                                            </label>
+                                            <label class="mhbo-visibility-check">
+                                                <input type="hidden" name="mhbo_portal_show_badge" value="0">
+                                                <input type="checkbox" id="mhbo_portal_show_badge" name="mhbo_portal_show_badge" value="1" <?php checked(1, $portal_badge_en); ?>>
+                                                <span><?php esc_html_e('Show Guest Portal Badge', 'modern-hotel-booking'); ?></span>
+                                            </label>
+                                            
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        </details>
                     </div>
 
 </div>
             </div>
 
             <!-- Card 5: Operational Notifications & Housekeeping -->
-            <div class="mhbo-settings-section-card" id="mhbo-sec-notifications">
+            <div class="mhbo-settings-section-card" id="mhbo-sec-notifications" data-setting-tier="essential">
                 <div class="mhbo-settings-section-header">
                     <div class="mhbo-settings-section-title-wrap">
                         <div class="mhbo-settings-section-icon"><span class="dashicons dashicons-email-alt"></span></div>
@@ -850,7 +1169,7 @@ class SettingsGeneralView {
             </div>
 
             <!-- Card 6: Guest CRM & Intelligence -->
-            <div class="mhbo-settings-section-card" id="mhbo-sec-guest-crm">
+            <div class="mhbo-settings-section-card" id="mhbo-sec-guest-crm" data-setting-tier="advanced">
                 <div class="mhbo-settings-section-header">
                     <div class="mhbo-settings-section-title-wrap">
                         <div class="mhbo-settings-section-icon"><span class="dashicons dashicons-admin-users"></span></div>
@@ -881,7 +1200,7 @@ class SettingsGeneralView {
             </div>
 
             <!-- Card 7: Custom Guest Checkout Fields -->
-            <div class="mhbo-settings-section-card" id="mhbo-sec-custom-fields">
+            <div class="mhbo-settings-section-card" id="mhbo-sec-custom-fields" data-setting-tier="advanced">
                 <div class="mhbo-settings-section-header">
                     <div class="mhbo-settings-section-title-wrap">
                         <div class="mhbo-settings-section-icon"><span class="dashicons dashicons-forms"></span></div>
@@ -898,7 +1217,7 @@ class SettingsGeneralView {
             </div>
 
             <!-- Card 8: Currency & Display Formatting -->
-            <div class="mhbo-settings-section-card" id="mhbo-sec-currency">
+            <div class="mhbo-settings-section-card" id="mhbo-sec-currency" data-setting-tier="essential">
                 <div class="mhbo-settings-section-header">
                     <div class="mhbo-settings-section-title-wrap">
                         <div class="mhbo-settings-section-icon"><span class="dashicons dashicons-money-alt"></span></div>
@@ -973,14 +1292,14 @@ class SettingsGeneralView {
                 </div>
             </div>
 
-            <!-- Card 9: Guest Portal & Digital Compendium -->
-            <div class="mhbo-settings-section-card" id="mhbo-guest-portal-section">
+            <!-- Guest Self-Service Portal (Optional) -->
+            <div class="mhbo-settings-section-card" id="mhbo-guest-portal-section" data-setting-tier="advanced">
                 <div class="mhbo-settings-section-header">
                     <div class="mhbo-settings-section-title-wrap">
-                        <div class="mhbo-settings-section-icon"><span class="dashicons dashicons-welcome-learn-more"></span></div>
+                        <div class="mhbo-settings-section-icon"><span class="dashicons dashicons-welcome-learn-more" aria-hidden="true"></span></div>
                         <div>
-                            <h3 class="mhbo-settings-section-title"><?php echo esc_html(__('Guest Portal & Digital Compendium', 'modern-hotel-booking')); ?></h3>
-                            <p class="mhbo-settings-section-desc"><?php echo esc_html(__('Configure your Guest Portal page, digital arrival compendium (Wi-Fi and house rules), and optional self-service change or cancellation rules.', 'modern-hotel-booking')); ?></p>
+                            <h3 class="mhbo-settings-section-title"><?php echo esc_html(__('Guest Self-Service Portal (Optional)', 'modern-hotel-booking')); ?></h3>
+                            <p class="mhbo-settings-section-desc"><?php echo esc_html(__('Give guests a private link to view their stay, check Wi-Fi and arrival instructions, or request changes.', 'modern-hotel-booking')); ?></p>
                         </div>
                     </div>
                 </div>
@@ -990,44 +1309,61 @@ class SettingsGeneralView {
                         <label class="mhbo-form-label" for="mhbo_guest_portal_page">
                             <?php echo esc_html(__('Guest Self-Service Portal Page', 'modern-hotel-booking')); ?>
                         </label>
-                        <select name="mhbo_guest_portal_page" id="mhbo_guest_portal_page" class="mhbo-form-input">
-                            <option value="0"><?php echo esc_html__('— Select WordPress Page hosting [mhbo_guest_portal] —', 'modern-hotel-booking'); ?></option>
-                            <?php
-                            $wp_pages            = get_pages();
-                            $selected_portal_obj = null;
-                            if ( is_array( $wp_pages ) ) {
-                                foreach ( $wp_pages as $p ) {
-                                    if ( (int) $p->ID === $portal_page ) {
-                                        $selected_portal_obj = $p;
-                                    }
-                                    printf(
-                                        '<option value="%d" %s>%s</option>',
-                                        esc_attr( (string) $p->ID ),
-                                        selected( $portal_page, $p->ID, false ),
-                                        esc_html( $p->post_title )
-                                    );
-                                }
-                            }
-                            ?>
-                        </select>
-                        <p class="mhbo-form-help">
-                            <?php esc_html_e('Select the page hosting the [mhbo_guest_portal] shortcode. All booking confirmation emails automatically generate verified 1-click access links for guests to manage their reservation.', 'modern-hotel-booking'); ?>
-                            <?php if ( $selected_portal_obj ) : ?>
-                                <?php $has_portal_sc = str_contains( (string) $selected_portal_obj->post_content, '[mhbo_guest_portal]' ); ?>
-                                <span style="display: block; margin-top: 6px;">
-                                    <?php if ( $has_portal_sc ) : ?>
-                                        <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #166534; background: #dcfce7; padding: 2px 8px; border-radius: 9999px;">✓ <?php esc_html_e( 'Shortcode [mhbo_guest_portal] active', 'modern-hotel-booking' ); ?></span>
-                                        <a href="<?php echo esc_url( (string) get_permalink( $selected_portal_obj->ID ) ); ?>" target="_blank" rel="noopener noreferrer" style="font-size: 12px; margin-left: 6px; text-decoration: underline; color: #2563eb;"><?php esc_html_e( 'View Portal Page &rarr;', 'modern-hotel-booking' ); ?></a>
-                                    <?php else : ?>
-                                        <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #b45309; background: #fef3c7; padding: 2px 8px; border-radius: 9999px;">⚠️ <?php esc_html_e( '[mhbo_guest_portal] shortcode not detected on this page', 'modern-hotel-booking' ); ?></span>
-                                    <?php endif; ?>
-                                </span>
-                            <?php else : ?>
-                                <span style="display: block; margin-top: 6px; color: #b45309; font-size: 12px; font-weight: 500;">
-                                    ℹ️ <?php esc_html_e('To enable guest self-service, create a page (e.g. "My Booking" or "Guest Portal"), insert the [mhbo_guest_portal] shortcode, and select it above.', 'modern-hotel-booking'); ?>
-                                </span>
+                        <div class="mhbo-create-page-row">
+                            <select name="mhbo_guest_portal_page" id="mhbo_guest_portal_page" class="mhbo-form-input">
+                                <option value="0"><?php echo esc_html__('— Not enabled (optional) —', 'modern-hotel-booking'); ?></option>
+                                <?php
+                                self::render_page_select_options(
+                                    $wp_pages,
+                                    absint( $portal_page ),
+                                    $setup['portal_page_title'],
+                                    $setup['portal_page_status'],
+                                    $unpublished_statuses
+                                );
+                                ?>
+                            </select>
+                            <?php if ( ! $setup['portal_page_ready'] && ! $portal_is_draft && $can_publish_pages ) : ?>
+                                <button type="button" class="button button-secondary mhbo-create-page-btn" data-page-type="guest_portal" data-select-id="mhbo_guest_portal_page" data-status-id="mhbo-portal-page-status">
+                                    <?php esc_html_e('Create Portal Page', 'modern-hotel-booking'); ?>
+                                </button>
                             <?php endif; ?>
+                        </div>
+                        <p class="mhbo-form-help">
+                            <?php esc_html_e('Select the page hosting the [mhbo_guest_portal] shortcode or "Hotel: Guest Portal" block. Confirmation emails automatically generate verified 1-click access links for guests.', 'modern-hotel-booking'); ?>
                         </p>
+                        <div id="mhbo-portal-page-status" class="mhbo-page-status-region" aria-live="polite" aria-atomic="true">
+                        <?php if ( $portal_page > 0 && ! $portal_is_missing ) : ?>
+                            <?php if ( $setup['portal_page_ready'] ) : ?>
+                                <div class="mhbo-page-status-inline is-ready">
+                                    <span class="mhbo-page-status-badge is-ready">✓ <?php esc_html_e( 'Guest Portal shortcode or block active', 'modern-hotel-booking' ); ?></span>
+                                    <?php if ( '' !== $setup['portal_page_permalink'] ) : ?>
+                                        <a href="<?php echo esc_url( $setup['portal_page_permalink'] ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View ↗', 'modern-hotel-booking' ); ?></a>
+                                    <?php endif; ?>
+                                    <?php if ( '' !== $setup['portal_page_edit_url'] ) : ?>
+                                        <a href="<?php echo esc_url( $setup['portal_page_edit_url'] ); ?>"><?php esc_html_e( 'Edit', 'modern-hotel-booking' ); ?></a>
+                                    <?php endif; ?>
+                                </div>
+                            <?php elseif ( $portal_is_draft ) : ?>
+                                <div class="mhbo-page-status-inline is-warn">
+                                    <span class="mhbo-page-status-badge is-warn">⚠ <?php esc_html_e( 'This portal page is saved as a Draft — publish it so guests can open their stay.', 'modern-hotel-booking' ); ?></span>
+                                    <?php if ( '' !== $setup['portal_page_edit_url'] ) : ?>
+                                        <a href="<?php echo esc_url( $setup['portal_page_edit_url'] ); ?>"><?php esc_html_e( 'Edit & Publish →', 'modern-hotel-booking' ); ?></a>
+                                    <?php endif; ?>
+                                </div>
+                            <?php else : ?>
+                                <div class="mhbo-page-status-inline is-warn">
+                                    <span class="mhbo-page-status-badge is-warn">⚠ <?php esc_html_e( '[mhbo_guest_portal] shortcode or "Hotel: Guest Portal" block not detected on this page', 'modern-hotel-booking' ); ?></span>
+                                    <?php if ( '' !== $setup['portal_page_edit_url'] ) : ?>
+                                        <a href="<?php echo esc_url( $setup['portal_page_edit_url'] ); ?>"><?php esc_html_e( 'Edit Page →', 'modern-hotel-booking' ); ?></a>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endif; ?>
+                        <?php else : ?>
+                            <div class="mhbo-page-status-inline is-info">
+                                <span class="mhbo-page-status-badge is-info">ℹ️ <?php esc_html_e('Optional: Click "Create Portal Page" above to publish a ready-made guest portal page in 1 click.', 'modern-hotel-booking'); ?></span>
+                            </div>
+                        <?php endif; ?>
+                        </div>
                     </div>
 
 <!-- Self-Service Modification & Cancellation Policies -->
@@ -1133,20 +1469,31 @@ class SettingsGeneralView {
                             <div class="mhbo-settings-grid mhbo-grid-2col">
                                 <div class="mhbo-form-group mhbo-span-full">
                                     <label class="mhbo-form-label"><?php esc_html_e('Terms Acceptance Checkbox Text', 'modern-hotel-booking'); ?></label>
-                                    <?php
-                                    foreach ($langs_general as $code) :
-                                        $terms_str  = (string) ( I18n::decode($raw_terms_text, $code, true) ?? '' );
-                                        $lang_label = I18n::get_language_name($code);
+                                    <?php if (I18n::is_wpml_active()) : ?>
+                                        <?php
+                                        $default_lang_terms = I18n::get_default_language();
+                                        $terms_str          = I18n::decode($raw_terms_text, $default_lang_terms, true) ?? '';
+                                        I18n::render_wpml_managed_notice('strings');
                                         ?>
                                         <div style="margin-bottom: 10px;">
-                                            <?php if ($is_multilingual_general) : ?>
-                                                <span class="mhbo-badge" style="background:#eff6ff; color:#1e40af; border:1px solid #dbeafe; font-size:11px; font-weight:700; padding:2px 8px; border-radius:4px; margin-bottom:4px; display:inline-block;">
-                                                    <?php echo esc_html(strtoupper($code)); ?> — <?php echo esc_html($lang_label); ?>
-                                                </span>
-                                            <?php endif; ?>
-                                            <textarea name="mhbo_label_templates[booking_terms_checkbox_text][<?php echo esc_attr($code); ?>]" rows="2" class="large-text" style="width:100%; border-radius:6px; font-size:13px;"><?php echo esc_textarea($terms_str); ?></textarea>
+                                            <textarea name="mhbo_label_templates[booking_terms_checkbox_text]" rows="2" class="large-text" style="width:100%; border-radius:6px; font-size:13px;"><?php echo esc_textarea($terms_str); ?></textarea>
                                         </div>
-                                    <?php endforeach; ?>
+                                    <?php else : ?>
+                                        <?php
+                                        foreach ($langs_general as $code) :
+                                            $terms_str  = I18n::decode($raw_terms_text, $code, true) ?? '';
+                                            $lang_label = I18n::get_language_name($code);
+                                            ?>
+                                            <div style="margin-bottom: 10px;">
+                                                <?php if ($is_multilingual_general) : ?>
+                                                    <span class="mhbo-badge" style="background:#eff6ff; color:#1e40af; border:1px solid #dbeafe; font-size:11px; font-weight:700; padding:2px 8px; border-radius:4px; margin-bottom:4px; display:inline-block;">
+                                                        <?php echo esc_html(strtoupper($code)); ?> — <?php echo esc_html($lang_label); ?>
+                                                    </span>
+                                                <?php endif; ?>
+                                                <textarea name="mhbo_label_templates[booking_terms_checkbox_text][<?php echo esc_attr($code); ?>]" rows="2" class="large-text" style="width:100%; border-radius:6px; font-size:13px;"><?php echo esc_textarea($terms_str); ?></textarea>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
                                     <p class="mhbo-form-help"><?php esc_html_e('Displayed next to the required booking terms checkbox. Use [terms_and_conditions] to insert a link to the selected Terms & Conditions page.', 'modern-hotel-booking'); ?></p>
                                 </div>
 
@@ -1155,9 +1502,8 @@ class SettingsGeneralView {
                                     <select name="mhbo_terms_page" id="mhbo_terms_page" class="mhbo-form-input">
                                         <option value="0"><?php esc_html_e('— Select a Page —', 'modern-hotel-booking'); ?></option>
                                         <?php
-                                        $general_pages = get_pages();
-                                        if ( is_array( $general_pages ) ) {
-                                            foreach ($general_pages as $g_page) {
+                                        if ( is_array( $wp_pages ) ) {
+                                            foreach ($wp_pages as $g_page) {
                                                 printf(
                                                     '<option value="%d" %s>%s</option>',
                                                     (int) $g_page->ID,
@@ -1193,9 +1539,9 @@ class SettingsGeneralView {
                                 <?php esc_html_e('The Guest Self-Service Portal dynamically synthesizes essential details configured across your settings to create a seamless digital arrival card. When guests access their portal or read confirmation emails, these fields are automatically displayed:', 'modern-hotel-booking'); ?>
                             </p>
                             <?php
-                            $company_data = class_exists('\MHBO\Business\Info') ? \MHBO\Business\Info::get_company() : array();
-                            $banking_data = class_exists('\MHBO\Business\Info') ? \MHBO\Business\Info::get_banking() : array();
-                            $revolut_data = class_exists('\MHBO\Business\Info') ? \MHBO\Business\Info::get_revolut() : array();
+                            $company_data = class_exists(\MHBO\Business\Info::class) ? \MHBO\Business\Info::get_company() : array();
+                            $banking_data = class_exists(\MHBO\Business\Info::class) ? \MHBO\Business\Info::get_banking() : array();
+                            $revolut_data = class_exists(\MHBO\Business\Info::class) ? \MHBO\Business\Info::get_revolut() : array();
 
                             $hotel_name  = ! empty( $company_data['company_name'] ) ? (string) $company_data['company_name'] : (string) get_option('mhbo_hotel_name', '');
                             $hotel_email = ! empty( $company_data['email'] ) ? (string) $company_data['email'] : (string) get_option('admin_email', '');
@@ -1316,7 +1662,7 @@ class SettingsGeneralView {
             </div>
 
             <!-- Card 10: System & Security -->
-            <div class="mhbo-settings-section-card" id="mhbo-sec-security">
+            <div class="mhbo-settings-section-card" id="mhbo-sec-security" data-setting-tier="advanced">
                 <div class="mhbo-settings-section-header">
                     <div class="mhbo-settings-section-title-wrap">
                         <div class="mhbo-settings-section-icon"><span class="dashicons dashicons-shield"></span></div>
@@ -1428,23 +1774,31 @@ class SettingsGeneralView {
                 </div>
             </div>
 
+            <div class="mhbo-advanced-settings-banner">
+                <p><?php esc_html_e('Showing 4 essential settings sections. Optional & advanced sections (Guest Portal, Custom Fields, Guest CRM, Security, Shortcodes) are hidden to keep setup simple.', 'modern-hotel-booking'); ?></p>
+                <button type="button" class="button button-secondary mhbo-show-all-settings-btn" data-settings-mode="all">
+                    <?php esc_html_e('Show All Settings', 'modern-hotel-booking'); ?>
+                </button>
+            </div>
+
         </div>
         <?php
     }
 
     public static function render_labels_tab(): void {
-        $langs   = I18n::get_available_languages();
-        $catalog = I18n::get_labels_catalog();
+        $wpml_active = I18n::is_wpml_active();
+        $langs       = $wpml_active ? array( I18n::get_default_language() ) : I18n::get_available_languages();
+        $catalog     = I18n::get_labels_catalog();
 
         // Add dynamic amenities to labels if configured.
         $amenities = get_option( 'mhbo_amenities_list' );
         if ( false === $amenities ) {
             $amenities = array(
-                'wifi'      => I18n::__( 'amenity_free_wifi' ),
-                'ac'        => I18n::__( 'amenity_air_conditioning' ),
-                'tv'        => I18n::__( 'amenity_smart_tv' ),
-                'breakfast' => I18n::__( 'amenity_breakfast_included' ),
-                'pool'      => I18n::__( 'amenity_pool_view' ),
+                'wifi'      => I18n::get_label( 'label_free_wifi' ),
+                'ac'        => I18n::get_label( 'label_air_conditioning' ),
+                'tv'        => I18n::get_label( 'label_smart_tv' ),
+                'breakfast' => I18n::get_label( 'label_breakfast_included' ),
+                'pool'      => I18n::get_label( 'label_pool_view' ),
             );
         }
         $amenities = is_array( $amenities ) ? $amenities : array();
@@ -1473,6 +1827,31 @@ class SettingsGeneralView {
             }
         }
 
+        global $wpdb;
+        $saved_overrides = array();
+        if ( $wpdb instanceof \wpdb && '' !== $wpdb->options ) {
+            $like_pattern = $wpdb->esc_like( 'mhbo_label_' ) . '%';
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Single bulk admin read avoids up to 2,308 per-option SELECTs on uncached hosts.
+            $override_rows = $wpdb->get_results(
+                $wpdb->prepare(
+                    'SELECT option_name, option_value FROM %i WHERE option_name LIKE %s AND option_value != %s',
+                    $wpdb->options,
+                    $like_pattern,
+                    ''
+                )
+            );
+            if ( is_array( $override_rows ) ) {
+                $prefix_len = strlen( 'mhbo_label_' );
+                foreach ( $override_rows as $ov_row ) {
+                    $opt_name = (string) ( $ov_row->option_name ?? '' );
+                    if ( str_starts_with( $opt_name, 'mhbo_label_' ) ) {
+                        $saved_overrides[ substr( $opt_name, $prefix_len ) ] = (string) ( $ov_row->option_value ?? '' );
+                    }
+                }
+            }
+        }
+        $all_defaults = I18n::get_all_default_labels();
+
         $total_labels        = 0;
         $customized_count    = 0;
         $free_label_count    = 0;
@@ -1495,7 +1874,7 @@ class SettingsGeneralView {
             }
 
             foreach ( $cat_data['labels'] as $k => $desc ) {
-                $existing_val = get_option( "mhbo_label_{$k}" );
+                $existing_val = $saved_overrides[ $k ] ?? false;
                 if ( false !== $existing_val && '' !== trim( (string) $existing_val ) ) {
                     ++$customized_count;
                     ++$cat_custom_counts[ $cat_id ];
@@ -1510,6 +1889,9 @@ class SettingsGeneralView {
 
             <!-- Search, Filter & Metrics Ribbon -->
             <div class="mhbo-settings-section-card" style="padding: 18px 24px; margin-bottom: 0;">
+                <?php if ( $wpml_active ) : ?>
+                    <?php I18n::render_wpml_managed_notice( 'strings' ); ?>
+                <?php endif; ?>
                 <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
                     <div>
                         <h3 class="mhbo-settings-section-title" style="margin-bottom: 2px !important;"><?php echo esc_html( I18n::get_label( 'tab_labels' ) ); ?></h3>
@@ -1523,26 +1905,26 @@ class SettingsGeneralView {
                             <span class="mhbo-badge" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;">
                                 <?php
                                 /* translators: %d: Total count of translatable labels. */
-                                printf( esc_html__( '%d Total Labels', 'modern-hotel-booking' ), (int) $total_labels );
+                                echo esc_html( sprintf( __( '%d Total Labels', 'modern-hotel-booking' ), $total_labels ) );
                                 ?>
                             </span>
                             <span class="mhbo-badge" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;">
                                 <?php
                                 /* translators: %d: Total count of label categories. */
-                                printf( esc_html__( '%d Categories', 'modern-hotel-booking' ), (int) $total_categories );
+                                echo esc_html( sprintf( __( '%d Categories', 'modern-hotel-booking' ), $total_categories ) );
                                 ?>
                             </span>
                             <span class="mhbo-badge" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;">
                                 <?php
                                 /* translators: %d: Count of active languages. */
-                                printf( esc_html__( '%d Active Languages', 'modern-hotel-booking' ), (int) $active_langs_count );
+                                echo esc_html( sprintf( __( '%d Active Languages', 'modern-hotel-booking' ), $active_langs_count ) );
                                 ?>
                             </span>
                             <?php if ( $customized_count > 0 ) : ?>
                                 <span class="mhbo-badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;">
                                     <?php
                                     /* translators: %d: Count of customized labels. */
-                                    printf( esc_html__( '%d Customized', 'modern-hotel-booking' ), (int) $customized_count );
+                                    echo esc_html( sprintf( __( '%d Customized', 'modern-hotel-booking' ), $customized_count ) );
                                     ?>
                                 </span>
                             <?php endif; ?>
@@ -1562,12 +1944,12 @@ class SettingsGeneralView {
                         </div>
                     </div>
                     <div style="display: flex; align-items: center; gap: 8px; min-width: 340px; flex: 1; max-width: 720px; justify-content: flex-end; flex-wrap: wrap;">
-                        <button type="button" id="mhbo_toggle_all_cats" class="button button-secondary" onclick="mhboToggleAllCategories();" style="height: 36px; line-height: 34px; padding: 0 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px;" aria-expanded="false">
+                        <button type="button" id="mhbo_toggle_all_cats" class="button button-secondary" data-label-expand="<?php esc_attr_e( 'Expand All', 'modern-hotel-booking' ); ?>" data-label-collapse="<?php esc_attr_e( 'Collapse All', 'modern-hotel-booking' ); ?>" style="height: 36px; line-height: 34px; padding: 0 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px;" aria-expanded="false">
                             <span class="dashicons dashicons-arrow-down-alt2" id="mhbo_toggle_icon" style="font-size: 14px; width: 14px; height: 14px; line-height: 14px;" aria-hidden="true"></span>
                             <span id="mhbo_toggle_label"><?php esc_html_e( 'Expand All', 'modern-hotel-booking' ); ?></span>
                         </button>
                         <?php if ( 'free' !== $package_tier ) : ?>
-                        <select id="mhbo_label_tier_select" class="mhbo-form-input" style="height: 36px; font-size: 13px; max-width: 135px;" onchange="mhboFilterLabels();" aria-label="<?php esc_attr_e( 'Filter by edition tier', 'modern-hotel-booking' ); ?>">
+                        <select id="mhbo_label_tier_select" class="mhbo-form-input" style="height: 36px; font-size: 13px; max-width: 135px;" aria-label="<?php esc_attr_e( 'Filter by edition tier', 'modern-hotel-booking' ); ?>">
                             <option value="all"><?php esc_html_e( 'All Tiers', 'modern-hotel-booking' ); ?></option>
                             <option value="free"><?php esc_html_e( 'Core / Free', 'modern-hotel-booking' ); ?> (<?php echo (int) $free_label_count; ?>)</option>
                             <option value="starter"><?php esc_html_e( 'Starter Tier', 'modern-hotel-booking' ); ?> (<?php echo (int) $starter_label_count; ?>)</option>
@@ -1576,7 +1958,7 @@ class SettingsGeneralView {
                             <?php endif; ?>
                         </select>
                         <?php endif; ?>
-                        <select id="mhbo_label_category_select" class="mhbo-form-input" style="height: 36px; font-size: 13px; max-width: 220px;" onchange="mhboFilterLabels();" aria-label="<?php esc_attr_e( 'Filter by label category', 'modern-hotel-booking' ); ?>">
+                        <select id="mhbo_label_category_select" class="mhbo-form-input" style="height: 36px; font-size: 13px; max-width: 220px;" aria-label="<?php esc_attr_e( 'Filter by label category', 'modern-hotel-booking' ); ?>">
                             <option value="all"><?php esc_html_e( 'All Categories', 'modern-hotel-booking' ); ?> (<?php echo (int) $total_categories; ?>)</option>
                             <?php foreach ( $catalog as $cat_id => $cat_data ) : ?>
                                 <option value="<?php echo esc_attr( $cat_id ); ?>" data-tier="<?php echo esc_attr( $cat_data['tier'] ); ?>">
@@ -1586,7 +1968,7 @@ class SettingsGeneralView {
                         </select>
                         <div style="display: flex; align-items: center; gap: 6px; flex: 1; min-width: 170px;">
                             <span class="dashicons dashicons-search" style="color: #64748b;"></span>
-                            <input type="search" id="mhbo_label_search_input" class="mhbo-form-input" placeholder="<?php esc_attr_e( 'Filter labels by key or text...', 'modern-hotel-booking' ); ?>" style="height: 36px; font-size: 13px;" oninput="mhboFilterLabels();" aria-label="<?php esc_attr_e( 'Search labels', 'modern-hotel-booking' ); ?>">
+                            <input type="search" id="mhbo_label_search_input" class="mhbo-form-input" placeholder="<?php esc_attr_e( 'Filter labels by key or text...', 'modern-hotel-booking' ); ?>" style="height: 36px; font-size: 13px;" aria-label="<?php esc_attr_e( 'Search labels', 'modern-hotel-booking' ); ?>">
                         </div>
                     </div>
                 </div>
@@ -1599,7 +1981,7 @@ class SettingsGeneralView {
                 $cat_custom = $cat_custom_counts[ $cat_id ] ?? 0;
                 ?>
                 <div class="mhbo-settings-section-card mhbo-label-group-card is-collapsed" data-group="<?php echo esc_attr( $cat_id ); ?>" data-tier="<?php echo esc_attr( $cat_tier ); ?>">
-                    <div class="mhbo-settings-section-header" onclick="mhboToggleCategory(this.closest('.mhbo-label-group-card'));" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault(); mhboToggleCategory(this.closest('.mhbo-label-group-card'));}" style="cursor: pointer; user-select: none;" role="button" tabindex="0" aria-expanded="false">
+                    <div class="mhbo-settings-section-header" style="cursor: pointer; user-select: none;" role="button" tabindex="0" aria-expanded="false">
                         <div class="mhbo-settings-section-title-wrap" style="flex: 1;">
                             <div class="mhbo-settings-section-icon"><span class="dashicons <?php echo esc_attr( $card_icon ); ?>" aria-hidden="true"></span></div>
                             <div style="flex: 1;">
@@ -1622,7 +2004,7 @@ class SettingsGeneralView {
                                         <span class="mhbo-badge mhbo-label-status-custom">
                                             <?php
                                             /* translators: %d: count of customized labels in category */
-                                            printf( esc_html__( '%d customized', 'modern-hotel-booking' ), (int) $cat_custom );
+                                            echo esc_html( sprintf( __( '%d customized', 'modern-hotel-booking' ), $cat_custom ) );
                                             ?>
                                         </span>
                                     <?php endif; ?>
@@ -1641,11 +2023,11 @@ class SettingsGeneralView {
                     <div class="mhbo-settings-grid mhbo-cat-grid" style="gap: 16px;">
                         <?php
                         foreach ( $cat_data['labels'] as $key => $label_desc ) :
-                            $val             = get_option( "mhbo_label_{$key}" );
+                            $val             = $saved_overrides[ $key ] ?? false;
                             $has_custom      = ( false !== $val && '' !== trim( (string) $val ) );
-                            $search_haystack = strtolower( $key . ' ' . $label_desc . ' ' . $cat_tier );
-                            $default_label   = I18n::get_label( $key );
+                            $default_label   = (string) ( $all_defaults[ $key ] ?? '' );
                             $placeholder_txt = ( '' !== $default_label && $default_label !== $key ) ? $default_label : $label_desc;
+                            $search_haystack = strtolower( $key . ' ' . $label_desc . ' ' . $default_label . ' ' . $cat_tier );
                             ?>
                             <div class="mhbo-form-group mhbo-span-full mhbo-label-row" data-search="<?php echo esc_attr( $search_haystack ); ?>" data-tier="<?php echo esc_attr( $cat_tier ); ?>">
                                 <div class="mhbo-label-row-head">
@@ -1669,7 +2051,7 @@ class SettingsGeneralView {
                                             <span class="mhbo-badge mhbo-status-badge mhbo-label-status-custom">
                                                 <?php esc_html_e( 'Customized', 'modern-hotel-booking' ); ?>
                                             </span>
-                                            <button type="button" class="button button-small mhbo-label-revert-btn" onclick="var p = this.closest('.mhbo-label-row'); p.querySelectorAll('input.mhbo-form-input').forEach(function(i){i.value=''; i.dataset.modified='1';}); this.style.display='none'; var n = p.querySelector('.mhbo-revert-badge'); if(n) n.style.display=''; var b = p.querySelector('.mhbo-status-badge'); if(b) b.style.display='none'; mhboShowFloatingSave();" title="<?php esc_attr_e( 'Clear overrides and revert to default translation', 'modern-hotel-booking' ); ?>">
+                                            <button type="button" class="button button-small mhbo-label-revert-btn" title="<?php esc_attr_e( 'Clear overrides and revert to default translation', 'modern-hotel-booking' ); ?>">
                                                 <?php esc_html_e( 'Revert', 'modern-hotel-booking' ); ?>
                                             </button>
                                         <?php else : ?>
@@ -1684,17 +2066,30 @@ class SettingsGeneralView {
                                     </div>
                                 </div>
                                 <div class="mhbo-label-row-inputs">
-                                    <?php
-                                    foreach ( $langs as $lang ) :
-                                        $lang_val = (string) ( I18n::decode( $val, $lang ) ?? '' );
+                                    <?php if ( $wpml_active ) : ?>
+                                        <?php
+                                        $default_lang = $langs[0];
+                                        $lang_val     = I18n::decode( false !== $val ? $val : '', $default_lang ) ?? '';
                                         ?>
                                         <div class="mhbo-label-lang-row">
                                             <span class="mhbo-badge mhbo-label-lang-badge">
-                                                <?php echo esc_html( strtoupper( $lang ) ); ?>
+                                                <?php echo esc_html( strtoupper( $default_lang ) ); ?>
                                             </span>
-                                            <input type="text" name="mhbo_label_templates[<?php echo esc_attr( $key ); ?>][<?php echo esc_attr( $lang ); ?>]" value="<?php echo esc_attr( $lang_val ); ?>" placeholder="<?php echo esc_attr( $placeholder_txt ); ?>" class="mhbo-form-input mhbo-label-input" oninput="this.dataset.modified='1'; mhboShowFloatingSave();">
+                                            <input type="text" name="mhbo_label_templates[<?php echo esc_attr( $key ); ?>]" value="<?php echo esc_attr( $lang_val ); ?>" placeholder="<?php echo esc_attr( $placeholder_txt ); ?>" class="mhbo-form-input mhbo-label-input">
                                         </div>
-                                    <?php endforeach; ?>
+                                    <?php else : ?>
+                                        <?php
+                                        foreach ( $langs as $lang ) :
+                                            $lang_val = I18n::decode( false !== $val ? $val : '', $lang ) ?? '';
+                                            ?>
+                                            <div class="mhbo-label-lang-row">
+                                                <span class="mhbo-badge mhbo-label-lang-badge">
+                                                    <?php echo esc_html( strtoupper( $lang ) ); ?>
+                                                </span>
+                                                <input type="text" name="mhbo_label_templates[<?php echo esc_attr( $key ); ?>][<?php echo esc_attr( $lang ); ?>]" value="<?php echo esc_attr( $lang_val ); ?>" placeholder="<?php echo esc_attr( $placeholder_txt ); ?>" class="mhbo-form-input mhbo-label-input">
+                                            </div>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -1703,113 +2098,6 @@ class SettingsGeneralView {
             <?php endforeach; ?>
 
         </div>
-        <script>
-        function mhboToggleCategory(card) {
-            if (!card) return;
-            var header = card.querySelector('.mhbo-settings-section-header');
-            var willExpand = card.classList.contains('is-collapsed');
-            card.classList.toggle('is-collapsed', !willExpand);
-            if (header) {
-                header.setAttribute('aria-expanded', willExpand ? 'true' : 'false');
-            }
-        }
-
-        function mhboToggleAllCategories() {
-            var btn = document.getElementById('mhbo_toggle_all_cats');
-            var icon = document.getElementById('mhbo_toggle_icon');
-            var label = document.getElementById('mhbo_toggle_label');
-            var isCurrentlyExpanded = btn && btn.getAttribute('aria-expanded') === 'true';
-            var nextExpanded = !isCurrentlyExpanded;
-
-            document.querySelectorAll('.mhbo-label-group-card').forEach(function(card) {
-                var header = card.querySelector('.mhbo-settings-section-header');
-                card.classList.toggle('is-collapsed', !nextExpanded);
-                if (header) {
-                    header.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
-                }
-            });
-
-            if (btn) btn.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
-            if (icon) {
-                icon.className = nextExpanded ? 'dashicons dashicons-arrow-up-alt2' : 'dashicons dashicons-arrow-down-alt2';
-            }
-            if (label) {
-                label.textContent = nextExpanded ? '<?php echo esc_js( __( 'Collapse All', 'modern-hotel-booking' ) ); ?>' : '<?php echo esc_js( __( 'Expand All', 'modern-hotel-booking' ) ); ?>';
-            }
-        }
-
-        function mhboShowFloatingSave() {
-            var submitBar = document.querySelector('.mhbo-settings-submit-bar');
-            if (submitBar) submitBar.classList.add('is-dirty');
-            var indicator = document.getElementById('mhbo-settings-dirty-indicator');
-            if (indicator) indicator.hidden = false;
-        }
-
-        function mhboFilterLabels() {
-            var searchInput = document.getElementById('mhbo_label_search_input');
-            var catSelect   = document.getElementById('mhbo_label_category_select');
-            var tierSelect  = document.getElementById('mhbo_label_tier_select');
-            var searchVal   = searchInput ? (searchInput.value || '').toLowerCase().trim() : '';
-            var catVal      = catSelect ? catSelect.value : 'all';
-            var tierVal     = tierSelect ? tierSelect.value : 'all';
-
-            document.querySelectorAll('.mhbo-label-group-card').forEach(function(card) {
-                var cardGroup = card.getAttribute('data-group') || '';
-                var cardTier  = card.getAttribute('data-tier') || 'free';
-                var header    = card.querySelector('.mhbo-settings-section-header');
-
-                if (catVal && catVal !== 'all' && cardGroup !== catVal) {
-                    card.style.display = 'none';
-                    return;
-                }
-                if (tierVal && tierVal !== 'all' && cardTier !== tierVal) {
-                    card.style.display = 'none';
-                    return;
-                }
-
-                var visibleCount = 0;
-                card.querySelectorAll('.mhbo-label-row').forEach(function(row) {
-                    var searchData = (row.getAttribute('data-search') || '').toLowerCase();
-                    var rowTier    = row.getAttribute('data-tier') || 'free';
-
-                    var matchesTier   = (tierVal === 'all' || rowTier === tierVal);
-                    var matchesSearch = (!searchVal || searchData.indexOf(searchVal) !== -1);
-                    var isVisible     = matchesTier && matchesSearch;
-
-                    row.style.display = isVisible ? '' : 'none';
-                    if (isVisible) visibleCount++;
-                });
-
-                card.style.display = (visibleCount > 0) ? '' : 'none';
-
-                // If searching or filtering specific category, automatically expand matching cards
-                if (visibleCount > 0 && (searchVal || catVal !== 'all')) {
-                    card.classList.remove('is-collapsed');
-                    if (header) header.setAttribute('aria-expanded', 'true');
-                }
-            });
-        }
-
-        // max_input_vars protection: Prune clean empty inputs at submit time so PHP doesn't drop vars
-        (function() {
-            var initSubmitPruning = function() {
-                var form = document.querySelector('.mhbo-settings-card-container') ? document.querySelector('.mhbo-settings-card-container').closest('form') : null;
-                if (!form) return;
-                form.addEventListener('submit', function() {
-                    form.querySelectorAll('.mhbo-label-row input.mhbo-form-input').forEach(function(input) {
-                        if (!input.value && !input.dataset.modified) {
-                            input.disabled = true;
-                        }
-                    });
-                });
-            };
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', initSubmitPruning);
-            } else {
-                initSubmitPruning();
-            }
-        })();
-        </script>
         <?php
     }
 
@@ -1886,7 +2174,7 @@ class SettingsGeneralView {
                                         <button type="submit" name="mhbo_remove_amenity" value="<?php echo esc_attr($key); ?>"
                                             class="button button-link-delete"
                                             style="color: #ef4444; text-decoration: none; font-size: 13px; font-weight: 600; padding: 4px 8px;"
-                                            onclick="return confirm('<?php echo esc_js(I18n::get_label('label_are_you_sure')); ?>');">
+                                            data-mhbo-confirm="<?php echo esc_attr(I18n::get_label('label_are_you_sure')); ?>">
                                             <span class="dashicons dashicons-trash" style="font-size: 16px; width: 16px; height: 16px; margin-top: 2px;"></span>
                                         </button>
                                     </div>
@@ -1959,7 +2247,7 @@ class SettingsGeneralView {
             return false;
         }
 
-        list( $upsell_title, $upsell_desc ) = $free_upsell_tabs[ $active_tab ];
+        [$upsell_title, $upsell_desc] = $free_upsell_tabs[ $active_tab ];
         if ( class_exists( Upsell::class ) ) {
             Upsell::render_card( $upsell_title, $upsell_desc );
         } else {

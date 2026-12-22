@@ -4,7 +4,7 @@
 	const InspectorControls = wp.blockEditor.InspectorControls;
 	const useBlockProps = wp.blockEditor.useBlockProps;
 	const PanelBody = wp.components.PanelBody;
-	const TextControl = wp.components.TextControl;
+	const SelectControl = wp.components.SelectControl;
 	const ToggleControl = wp.components.ToggleControl;
 	const __ = wp.i18n.__;
 
@@ -49,10 +49,53 @@
 			const blockProps = useBlockProps( {
 				className: 'mhbo-block-calendar-preview',
 			} );
+			const editorData = window.mhboBlockEditorData || {};
+			const rooms = Array.isArray( editorData.rooms )
+				? editorData.rooms
+				: [];
+			const currencySymbol = editorData.currencySymbol || '$';
+
+			const roomOptions = [
+				{
+					label: __( '— Select a Room —', 'modern-hotel-booking' ),
+					value: '0',
+				},
+			];
+			let selectedRoom = null;
+			rooms.forEach( function ( room ) {
+				roomOptions.push( {
+					label: room.label,
+					value: String( room.id ),
+				} );
+				if ( room.id === attributes.roomId ) {
+					selectedRoom = room;
+				}
+			} );
+
+			if ( attributes.roomId > 0 && ! selectedRoom ) {
+				roomOptions.push( {
+					label: wp.i18n.sprintf(
+						/* translators: %d: room ID number */
+						__( 'Room #%d (Saved)', 'modern-hotel-booking' ),
+						attributes.roomId
+					),
+					value: String( attributes.roomId ),
+				} );
+			}
 
 			function onChangeRoomId( newId ) {
-				props.setAttributes( { roomId: parseInt( newId ) || 0 } );
+				props.setAttributes( { roomId: parseInt( newId, 10 ) || 0 } );
 			}
+
+			const overlayRoomLabel = selectedRoom
+				? selectedRoom.label
+				: attributes.roomId > 0
+				? wp.i18n.sprintf(
+						/* translators: %d: room ID number */
+						__( 'Room ID: %d', 'modern-hotel-booking' ),
+						attributes.roomId
+				  )
+				: __( 'Select a Room in Sidebar', 'modern-hotel-booking' );
 
 			return [
 				el(
@@ -67,17 +110,50 @@
 							),
 							initialOpen: true,
 						},
-						el( TextControl, {
-							label: __( 'Room ID', 'modern-hotel-booking' ),
-							value: attributes.roomId,
+						el( SelectControl, {
+							label: __( 'Room', 'modern-hotel-booking' ),
+							value: String( attributes.roomId || 0 ),
+							options: roomOptions,
 							onChange: onChangeRoomId,
 							help: __(
-								'Enter the ID of the room to display the calendar for.',
+								'Choose the physical room unit whose availability calendar should be shown.',
 								'modern-hotel-booking'
 							),
 							__next40pxDefaultSize: true,
 							__nextHasNoMarginBottom: true,
 						} ),
+						rooms.length === 0
+							? el(
+									'p',
+									{
+										style: {
+											fontSize: '12px',
+											color: '#b45309',
+											marginTop: '8px',
+											marginBottom: '12px',
+										},
+									},
+									__(
+										'No rooms configured yet.',
+										'modern-hotel-booking'
+									),
+									' ',
+									el(
+										'a',
+										{
+											href:
+												editorData.roomsAdminUrl ||
+												'admin.php?page=mhbo-rooms',
+											target: '_blank',
+											rel: 'noopener noreferrer',
+										},
+										__(
+											'Add rooms →',
+											'modern-hotel-booking'
+										)
+									)
+							  )
+							: null,
 						el( ToggleControl, {
 							label: __(
 								'Show Room Title',
@@ -114,11 +190,11 @@
 					el(
 						'div',
 						{ className: 'mhbo-preview-grid' },
-						// Render 7 empty days as a mock
 						[ 1, 2, 3, 4, 5, 6, 7 ].map( function ( d ) {
 							return el(
 								'div',
 								{
+									key: 'day-' + d,
 									className:
 										'mhbo-preview-day' +
 										( d === 3 ? ' is-selected' : '' ),
@@ -127,7 +203,7 @@
 								el(
 									'span',
 									{ className: 'mhbo-day-price' },
-									'$199'
+									currencySymbol + '199'
 								)
 							);
 						} )
@@ -177,18 +253,7 @@
 						el(
 							'p',
 							{ className: 'mhbo-preview-room-id' },
-							attributes.roomId > 0
-								? wp.i18n.sprintf(
-										__(
-											'Room ID: %d',
-											'modern-hotel-booking'
-										),
-										attributes.roomId
-								  )
-								: __(
-										'Select Room ID in Sidebar',
-										'modern-hotel-booking'
-								  )
+							overlayRoomLabel
 						)
 					)
 				),

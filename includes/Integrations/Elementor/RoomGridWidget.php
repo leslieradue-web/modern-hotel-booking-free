@@ -23,7 +23,7 @@ class RoomGridWidget extends BaseWidget {
 	}
 
 	public function get_title(): string {
-		return (string) I18n::get_label( 'label_elementor_room_grid' );
+		return I18n::get_label('label_elementor_room_grid');
 	}
 
 	public function get_icon(): string {
@@ -34,21 +34,21 @@ class RoomGridWidget extends BaseWidget {
 		$this->start_controls_section(
 			'section_content',
 			array(
-				'label' => 'Display Settings',
+				'label' => __( 'Display Settings', 'modern-hotel-booking' ),
 			)
 		);
 
 		$this->add_control(
 			'columns',
 			array(
-				'label'   => 'Grid Columns',
+				'label'   => __( 'Grid Columns', 'modern-hotel-booking' ),
 				'type'    => Controls_Manager::SELECT,
 				'default' => '3',
 				'options' => array(
-					'1' => '1 Column',
-					'2' => '2 Columns',
-					'3' => '3 Columns',
-					'4' => '4 Columns',
+					'1' => __( '1 Column', 'modern-hotel-booking' ),
+					'2' => __( '2 Columns', 'modern-hotel-booking' ),
+					'3' => __( '3 Columns', 'modern-hotel-booking' ),
+					'4' => __( '4 Columns', 'modern-hotel-booking' ),
 				),
 			)
 		);
@@ -56,7 +56,7 @@ class RoomGridWidget extends BaseWidget {
 		$this->add_control(
 			'limit',
 			array(
-				'label'   => 'Max Rooms to Show',
+				'label'   => __( 'Max Rooms to Show', 'modern-hotel-booking' ),
 				'type'    => Controls_Manager::NUMBER,
 				'default' => 6,
 				'min'     => 1,
@@ -69,7 +69,7 @@ class RoomGridWidget extends BaseWidget {
 		$this->start_controls_section(
 			'section_style',
 			array(
-				'label' => 'Grid Styling',
+				'label' => __( 'Grid Styling', 'modern-hotel-booking' ),
 				'tab'   => Controls_Manager::TAB_STYLE,
 			)
 		);
@@ -77,7 +77,7 @@ class RoomGridWidget extends BaseWidget {
 		$this->add_control(
 			'grid_gap',
 			array(
-				'label'      => 'Grid Gap',
+				'label'      => __( 'Grid Gap', 'modern-hotel-booking' ),
 				'type'       => Controls_Manager::SLIDER,
 				'size_units' => array( 'px', 'em', '%' ),
 				'selectors'  => array(
@@ -89,7 +89,7 @@ class RoomGridWidget extends BaseWidget {
 		$this->add_control(
 			'card_background',
 			array(
-				'label'     => 'Card Background',
+				'label'     => __( 'Card Background', 'modern-hotel-booking' ),
 				'type'      => Controls_Manager::COLOR,
 				'selectors' => array(
 					'{{WRAPPER}}'                  => '--mhbo-card-bg: {{VALUE}};',
@@ -101,7 +101,7 @@ class RoomGridWidget extends BaseWidget {
 		$this->add_control(
 			'badge_color',
 			array(
-				'label'     => 'Badge Color',
+				'label'     => __( 'Badge Color', 'modern-hotel-booking' ),
 				'type'      => Controls_Manager::COLOR,
 				'selectors' => array(
 					'{{WRAPPER}} .mhbo-amenities span' => 'background-color: {{VALUE}};',
@@ -113,7 +113,7 @@ class RoomGridWidget extends BaseWidget {
 			Group_Control_Box_Shadow::get_type(),
 			array(
 				'name'     => 'card_box_shadow',
-				'label'    => 'Card Shadow',
+				'label'    => __( 'Card Shadow', 'modern-hotel-booking' ),
 				'selector' => '{{WRAPPER}} .mhbo-elementor-room-grid-wrapper .mhbo-room-card',
 			)
 		);

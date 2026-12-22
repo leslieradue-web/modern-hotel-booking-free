@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Activator {
 
-	public const SCHEMA_REV = 4;
+	public const SCHEMA_REV = 6;
 
 	public static function activate(): void {
 		global $wpdb;
@@ -385,6 +385,7 @@ if ( class_exists( Cache::class ) ) {
 
 		$pricing_rules_table   = $wpdb->prefix . 'mhbo_pricing_rules';
 		$pricing_rules_columns = array(
+			'room_id'   => 'mediumint(9) NOT NULL DEFAULT 0',
 			'type_id'   => 'mediumint(9) NOT NULL DEFAULT 0',
 			'rule_type' => "varchar(20) DEFAULT 'seasonal'",
 			'operation' => "varchar(20) DEFAULT 'increase'",
@@ -393,6 +394,14 @@ if ( class_exists( Cache::class ) ) {
 
 		$guests_table   = $wpdb->prefix . 'mhbo_guests';
 		$guests_columns = array(
+			'phone_normalized'     => 'varchar(50) DEFAULT NULL',
+			'vip_status'           => "varchar(20) NOT NULL DEFAULT 'none'",
+			'admin_rating'         => 'tinyint(4) DEFAULT NULL',
+			'internal_notes'       => 'text DEFAULT NULL',
+			'caution_flag'         => 'tinyint(1) NOT NULL DEFAULT 0',
+			'total_stays'          => 'int(11) NOT NULL DEFAULT 0',
+			'total_spend'          => 'decimal(19,4) NOT NULL DEFAULT 0.0000',
+			'status'               => "varchar(20) NOT NULL DEFAULT 'active'",
 			'merged_into_guest_id' => 'mediumint(9) DEFAULT NULL',
 			'marketing_optin'      => 'tinyint(1) NOT NULL DEFAULT 1',
 			'marketing_groups'     => 'text DEFAULT NULL',
@@ -563,8 +572,35 @@ add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 
 		update_option( 'mhbo_db_version', MHBO_VERSION );
 		update_option( 'mhbo_schema_rev', self::SCHEMA_REV );
 
-		$current_tier = class_exists( 'MHBO\Core\Tier' ) ? \MHBO\Core\Tier::get_package_tier() : ( defined( 'MHBO_PRODUCT_TIER' ) ? MHBO_PRODUCT_TIER : 'free' );
+		$previous_tier = (string) get_option( 'mhbo_installed_tier', '' );
+		$current_tier  = class_exists( \MHBO\Core\Tier::class ) ? \MHBO\Core\Tier::get_package_tier() : ( defined( 'MHBO_PRODUCT_TIER' ) ? MHBO_PRODUCT_TIER : 'free' );
 		update_option( 'mhbo_installed_tier', $current_tier );
+		if ( 'pro' === $previous_tier && 'pro' !== $current_tier ) {
+			if ( isset( $GLOBALS['wp_rewrite'] ) && is_object( $GLOBALS['wp_rewrite'] ) ) {
+				// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.flush_rewrite_rules_flush_rewrite_rules -- One-time soft flush on tier downgrade to drop stale Pro .ics rewrite rules.
+				flush_rewrite_rules( false );
+			} else {
+				add_action(
+					'init',
+					static function (): void {
+						// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.flush_rewrite_rules_flush_rewrite_rules -- One-time soft flush on tier downgrade to drop stale Pro .ics rewrite rules.
+						flush_rewrite_rules( false );
+					},
+					99
+				);
+			}
+		}
+		if ( '' !== $previous_tier && $previous_tier !== $current_tier ) {
+			if ( function_exists( 'delete_site_option' ) ) {
+				delete_site_option( 'external_updates-modern-hotel-booking' );
+			}
+			if ( function_exists( 'delete_option' ) ) {
+				delete_option( 'external_updates-modern-hotel-booking' );
+			}
+			if ( function_exists( 'delete_site_transient' ) ) {
+				delete_site_transient( 'update_plugins' );
+			}
+		}
 		if ( 'pro' !== $current_tier && function_exists( 'get_role' ) && get_role( 'mhbo_ai_guest' ) && function_exists( 'remove_role' ) ) {
 			remove_role( 'mhbo_ai_guest' );
 		}
@@ -589,15 +625,24 @@ add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 
 		// Cleanup inactive Pro crons on tier rollbacks/transitions downwards.
 		self::sync_tier_crons( $current_tier );
 
+		delete_transient( 'mhbo_cron_verified' );
+		delete_transient( 'mhbo_ai_cron_verified' );
+		delete_transient( 'mhbo_analytics_cron_verified' );
+
 		if ( class_exists( Plugin::class ) ) {
 			Plugin::ensure_cron_scheduled();
 		}
 
+		if ( class_exists( \MHBO\Core\Tier::class ) ) {
+			Tier::flush_cache();
+		}
+
 		// Invalidate cached calendar and dashboard transients across activations, tier transitions, and version updates.
-		if ( class_exists( 'MHBO\Core\Cache' ) ) {
+		if ( class_exists( \MHBO\Core\Cache::class ) ) {
 			Cache::clear_dashboard_transients();
 			Cache::invalidate_table( Cache::TABLE_BOOKINGS );
 			Cache::invalidate_table( Cache::TABLE_CALENDAR_OVERRIDES );
+			Cache::invalidate_table( Cache::TABLE_SETTINGS );
 		}
 	}
 
@@ -740,11 +785,11 @@ add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 
 	private static function ensure_table_columns_exist( string $table_name, array $columns ): void {
 		global $wpdb;
 
-		if ( ! class_exists( 'MHBO\Core\Cache' ) || ! Cache::table_exists( $table_name ) ) {
+		if ( ! class_exists( \MHBO\Core\Cache::class ) || ! Cache::table_exists( $table_name ) ) {
 			return;
 		}
 
-		$is_sqlite = defined( 'SQLITE_DB_DROPIN_VERSION' ) || ( is_object( $wpdb ) && false !== stripos( get_class( $wpdb ), 'sqlite' ) );
+		$is_sqlite = defined( 'SQLITE_DB_DROPIN_VERSION' ) || ( is_object( $wpdb ) && false !== stripos( $wpdb::class, 'sqlite' ) );
 		$db_name   = defined( 'DB_NAME' ) ? (string) DB_NAME : (string) ( $wpdb->dbname ?? '' );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema introspection
@@ -822,6 +867,9 @@ add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 
 			case 'tinyint(1) DEFAULT 0':
 				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i tinyint(1) DEFAULT 0', $table_name, $col_name ) );
 				break;
+			case 'tinyint(1) NOT NULL DEFAULT 0':
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i tinyint(1) NOT NULL DEFAULT 0', $table_name, $col_name ) );
+				break;
 			case 'tinyint(1) NOT NULL DEFAULT 1':
 				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i tinyint(1) NOT NULL DEFAULT 1', $table_name, $col_name ) );
 				break;
@@ -839,6 +887,9 @@ add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 
 				break;
 			case 'int(11) DEFAULT 0':
 				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i int(11) DEFAULT 0', $table_name, $col_name ) );
+				break;
+			case 'int(11) NOT NULL DEFAULT 0':
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i int(11) NOT NULL DEFAULT 0', $table_name, $col_name ) );
 				break;
 			case 'mediumint(9) DEFAULT NULL':
 				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i mediumint(9) DEFAULT NULL', $table_name, $col_name ) );
@@ -868,6 +919,12 @@ add_option( 'mhbo_powered_by_link', 0 ); // Default OFF per WP.org Guideline 10 
 				break;
 			case 'varchar(20) DEFAULT NULL':
 				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i varchar(20) DEFAULT NULL', $table_name, $col_name ) );
+				break;
+			case "varchar(20) NOT NULL DEFAULT 'none'":
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i varchar(20) NOT NULL DEFAULT %s', $table_name, $col_name, 'none' ) );
+				break;
+			case "varchar(20) NOT NULL DEFAULT 'active'":
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i varchar(20) NOT NULL DEFAULT %s', $table_name, $col_name, 'active' ) );
 				break;
 			case "varchar(20) DEFAULT 'disabled'":
 				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN %i varchar(20) DEFAULT %s', $table_name, $col_name, 'disabled' ) );
@@ -1063,9 +1120,10 @@ $table_signatures = array();
 
 		foreach ( $indexes as $idx ) {
 			$table = $idx['table'];
-			if ( ! isset( $table_signatures[ $table ] ) ) {
-				$table_signatures[ $table ] = self::get_table_index_signatures( $table );
+			if ( ! class_exists( Cache::class ) || ! Cache::table_exists( $table ) ) {
+				continue;
 			}
+			$table_signatures[ $table ] ??= self::get_table_index_signatures( $table );
 
 			$existing = $table_signatures[ $table ];
 			$sig      = implode( ',', $idx['cols'] );
@@ -1195,6 +1253,7 @@ $table_signatures = array();
 				'mhbo_access_dispatch_checkout_reset',
 				'mhbo_access_retry_provision',
 				'check_updates-modern-hotel-booking-pro',
+				'puc_cron_check_updates-modern-hotel-booking-pro',
 			);
 			foreach ( $pro_crons as $hook ) {
 				if ( function_exists( 'wp_unschedule_hook' ) ) {
@@ -1208,19 +1267,29 @@ $table_signatures = array();
 				\as_unschedule_all_actions( 'mhbo_analytics_nightly_rollup' );
 				\as_unschedule_all_actions( 'mhbo_ical_sync_async' );
 				\as_unschedule_all_actions( 'mhbo_send_balance_link' );
+				\as_unschedule_all_actions( 'mhbo_send_balance_link', array(), 'mhbo_balance' );
 				\as_unschedule_all_actions( 'mhbo_access_hourly_sweep' );
+				\as_unschedule_all_actions( 'mhbo_access_hourly_sweep', array(), 'mhbo-access' );
 				\as_unschedule_all_actions( 'mhbo_access_dispatch_pin' );
+				\as_unschedule_all_actions( 'mhbo_access_dispatch_pin', array(), 'mhbo-access' );
 				\as_unschedule_all_actions( 'mhbo_access_dispatch_checkout_reset' );
+				\as_unschedule_all_actions( 'mhbo_access_dispatch_checkout_reset', array(), 'mhbo-access' );
 				\as_unschedule_all_actions( 'mhbo_access_retry_provision' );
+				\as_unschedule_all_actions( 'mhbo_access_retry_provision', array(), 'mhbo-access' );
 			}
 		}
 
 		if ( 'free' === $current_tier ) {
 			$commercial_crons = array(
 				'check_updates-modern-hotel-booking',
+				'puc_cron_check_updates-modern-hotel-booking',
+				'puc_cron_check_updates-modern-hotel-booking-starter',
 				
 			);
 			foreach ( $commercial_crons as $hook ) {
+				if ( function_exists( 'wp_unschedule_hook' ) ) {
+					wp_unschedule_hook( $hook );
+				}
 				if ( function_exists( 'wp_clear_scheduled_hook' ) ) {
 					wp_clear_scheduled_hook( $hook );
 				}
@@ -1240,7 +1309,7 @@ $table_signatures = array();
 	}
 
 	/**
-	 * Dynamically unschedule any registered `mhbo_*` cron hooks not in `$keep`.
+	 * Dynamically unschedule any registered `mhbo_*` or PUC update cron hooks not in `$keep`.
 	 *
 	 * @param array<int, string> $keep Cron hook names to retain.
 	 * @return void
@@ -1258,7 +1327,18 @@ $table_signatures = array();
 				continue;
 			}
 			foreach ( array_keys( $cron_hooks ) as $hook ) {
-				if ( is_string( $hook ) && 0 === strpos( $hook, 'mhbo_' ) && ! in_array( $hook, $keep, true ) ) {
+				if (
+					is_string( $hook )
+					&& (
+						str_starts_with( $hook, 'mhbo_' )
+						|| str_starts_with( $hook, 'puc_cron_check_updates-modern-hotel-booking' )
+						|| str_starts_with( $hook, 'check_updates-modern-hotel-booking' )
+					)
+					&& ! in_array( $hook, $keep, true )
+				) {
+					if ( function_exists( 'wp_unschedule_hook' ) ) {
+						wp_unschedule_hook( $hook );
+					}
 					wp_clear_scheduled_hook( $hook );
 				}
 			}

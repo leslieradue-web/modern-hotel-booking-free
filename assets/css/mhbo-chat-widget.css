@@ -311,8 +311,8 @@ body:has(#mhbo-balance-payment-form) .mhbo-chat-widget:not(.mhbo-chat-widget--in
     }
 
     .mhbo-chat-header-actions button {
-        min-width: 40px !important;
-        min-height: 40px !important;
+        min-width: 44px !important;
+        min-height: 44px !important;
         padding: 8px !important;
     }
 
@@ -451,8 +451,8 @@ body:has(#mhbo-balance-payment-form) .mhbo-chat-widget:not(.mhbo-chat-widget--in
     cursor: pointer !important;
     color: rgba(255,255,255,0.85) !important;
     padding: 6px !important;
-    min-width: 32px !important;
-    min-height: 32px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
     border-radius: var(--mhbo-chat-radius-sm) !important;
     line-height: 0 !important;
     transition: color var(--mhbo-chat-transition), background var(--mhbo-chat-transition), transform 0.15s ease;
@@ -763,10 +763,10 @@ body:has(#mhbo-balance-payment-form) .mhbo-chat-widget:not(.mhbo-chat-widget--in
 .mhbo-chat-voice-btn,
 .mhbo-chat-send {
     flex-shrink: 0 !important;
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px !important;
-    min-height: 40px !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
     border-radius: 50% !important;
     border: none !important;
     cursor: pointer;

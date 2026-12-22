@@ -23,7 +23,7 @@ class BookingFormWidget extends BaseWidget {
 	}
 
 	public function get_title(): string {
-		return (string) I18n::get_label( 'label_elementor_booking_form' );
+		return I18n::get_label('label_elementor_booking_form');
 	}
 
 	public function get_icon(): string {
@@ -39,30 +39,30 @@ class BookingFormWidget extends BaseWidget {
 		$this->start_controls_section(
 			'section_content',
 			array(
-				'label' => 'Form Settings',
+				'label' => __( 'Form Settings', 'modern-hotel-booking' ),
 			)
 		);
 
 		$this->add_control(
 			'title',
 			array(
-				'label'       => 'Widget Header Title',
+				'label'       => __( 'Widget Header Title', 'modern-hotel-booking' ),
 				'type'        => Controls_Manager::TEXT,
-				'default'     => 'Book Your Stay',
-				'placeholder' => 'Enter section title',
+				'default'     => __( 'Book Your Stay', 'modern-hotel-booking' ),
+				'placeholder' => __( 'Enter section title', 'modern-hotel-booking' ),
 			)
 		);
 
 		$this->add_control(
 			'layout',
 			array(
-				'label'   => 'Form Layout Style',
+				'label'   => __( 'Form Layout Style', 'modern-hotel-booking' ),
 				'type'    => Controls_Manager::SELECT,
 				'default' => 'vertical',
 				'options' => array(
-					'vertical'   => 'Vertical Card (Default)',
-					'horizontal' => 'Horizontal Bar',
-					'inline'     => 'Inline Header Search',
+					'vertical'   => __( 'Vertical Card (Default)', 'modern-hotel-booking' ),
+					'horizontal' => __( 'Horizontal Bar', 'modern-hotel-booking' ),
+					'inline'     => __( 'Inline Header Search', 'modern-hotel-booking' ),
 				),
 			)
 		);
@@ -72,7 +72,7 @@ class BookingFormWidget extends BaseWidget {
 		$this->start_controls_section(
 			'section_style',
 			array(
-				'label' => 'Form Styling',
+				'label' => __( 'Form Styling', 'modern-hotel-booking' ),
 				'tab'   => Controls_Manager::TAB_STYLE,
 			)
 		);
@@ -80,7 +80,7 @@ class BookingFormWidget extends BaseWidget {
 		$this->add_control(
 			'primary_color',
 			array(
-				'label'     => 'Primary Color',
+				'label'     => __( 'Primary Color', 'modern-hotel-booking' ),
 				'type'      => Controls_Manager::COLOR,
 				'selectors' => array(
 					'{{WRAPPER}}' => '--mhbo-primary: {{VALUE}};',
@@ -91,7 +91,7 @@ class BookingFormWidget extends BaseWidget {
 		$this->add_control(
 			'button_text_color',
 			array(
-				'label'     => 'Button Text Color',
+				'label'     => __( 'Button Text Color', 'modern-hotel-booking' ),
 				'type'      => Controls_Manager::COLOR,
 				'selectors' => array(
 					'{{WRAPPER}} .mhbo-btn, {{WRAPPER}} .mhbo-btn-primary, {{WRAPPER}} .mhbo-booking-btn-submit' => 'color: {{VALUE}};',
@@ -102,7 +102,7 @@ class BookingFormWidget extends BaseWidget {
 		$this->add_control(
 			'border_radius',
 			array(
-				'label'      => 'Border Radius',
+				'label'      => __( 'Border Radius', 'modern-hotel-booking' ),
 				'type'       => Controls_Manager::SLIDER,
 				'size_units' => array( 'px', 'em', '%' ),
 				'selectors'  => array(
@@ -115,7 +115,7 @@ class BookingFormWidget extends BaseWidget {
 			Group_Control_Typography::get_type(),
 			array(
 				'name'     => 'form_typography',
-				'label'    => 'Typography',
+				'label'    => __( 'Typography', 'modern-hotel-booking' ),
 				'selector' => '{{WRAPPER}} .mhbo-elementor-booking-form-wrapper',
 			)
 		);

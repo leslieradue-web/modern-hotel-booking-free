@@ -46,26 +46,26 @@ class SiteScanner {
 	 */
 	public static function get_or_build( bool $force_refresh = false ): string {
 		if ( ! $force_refresh ) {
-			$cached = get_transient( (string) self::TRANSIENT_KEY );
+			$cached = get_transient( self::TRANSIENT_KEY );
 			if ( is_string( $cached ) && '' !== $cached ) {
-				return (string) $cached;
+				return $cached;
 			}
 
 			// Permanent option fallback: avoid stalling guest chat with a synchronous 75-post scan.
-			$snapshot = get_option( (string) self::OPTION_KEY, '' );
+			$snapshot = get_option( self::OPTION_KEY, '' );
 			if ( is_string( $snapshot ) && '' !== $snapshot ) {
-				set_transient( (string) self::TRANSIENT_KEY, $snapshot, (int) self::TTL );
-				return (string) $snapshot;
+				set_transient( self::TRANSIENT_KEY, $snapshot, (int) self::TTL );
+				return $snapshot;
 			}
 		}
 
-		$kb = (string) self::scan();
+		$kb = self::scan();
 
-		set_transient( (string) self::TRANSIENT_KEY, $kb, (int) self::TTL );
-		update_option( (string) self::OPTION_KEY, $kb, false );
+		set_transient( self::TRANSIENT_KEY, $kb, (int) self::TTL );
+		update_option( self::OPTION_KEY, $kb, false );
 		update_option( 'mhbo_kb_snapshot_updated', gmdate( 'Y-m-d H:i:s' ), false );
 
-		return (string) $kb;
+		return $kb;
 	}
 
 	/**
@@ -98,10 +98,11 @@ class SiteScanner {
 	}
 
 	/**
-	 * Clear the knowledge-base cache (transient only; option is kept as fallback).
+	 * Clear the knowledge-base cache (both transient and persistent snapshot option).
 	 */
 	public static function clear_cache(): void {
 		delete_transient( self::TRANSIENT_KEY );
+		delete_option( self::OPTION_KEY );
 		wp_cache_delete( 'mhbo_kb_room_types', 'mhbo' );
 	}
 
@@ -141,7 +142,7 @@ class SiteScanner {
 		$amenities_raw = get_option( 'mhbo_amenities_list', array() );
 		$amenities     = '';
 		if ( is_array( $amenities_raw ) && array() !== $amenities_raw ) {
-			$names     = array_column( (array) $amenities_raw, 'name' );
+			$names     = array_column( $amenities_raw, 'name' );
 			$amenities = implode( ', ', array_map( 'sanitize_text_field', $names ) );
 		}
 
@@ -151,19 +152,19 @@ class SiteScanner {
 		$smoking  = (string) get_option( 'mhbo_smoking_policy', '' );
 		$children = (string) get_option( 'mhbo_children_policy', '' );
 		if ( $cancel ) {
-			$policies[] = 'Cancellation: ' . (string) $cancel; }
+			$policies[] = 'Cancellation: ' . $cancel; }
 		if ( $pets ) {
-			$policies[] = 'Pets: ' . (string) $pets; }
+			$policies[] = 'Pets: ' . $pets; }
 		if ( $smoking ) {
-			$policies[] = 'Smoking: ' . (string) $smoking; }
+			$policies[] = 'Smoking: ' . $smoking; }
 		if ( $children ) {
-			$policies[] = 'Children: ' . (string) $children; }
+			$policies[] = 'Children: ' . $children; }
 		
 		$local_guide = (string) get_option( 'mhbo_ai_local_guide', '' );
 		if ( $local_guide ) {
 			$policies[] = '';
 			$policies[] = I18n::get_label( 'ai_kb_header_local_guide' );
-			$policies[] = (string) $local_guide;
+			$policies[] = $local_guide;
 		}
 
 		$lines = array(
@@ -266,10 +267,10 @@ class SiteScanner {
 			}
 
 			if ( $description ) {
-				$block[] = 'Description: ' . wp_strip_all_tags( (string) $description );
+				$block[] = 'Description: ' . wp_strip_all_tags( $description );
 			}
-			if ( array() !== (array) $amenities ) {
-				$amenities_text = 'Room Amenities: ' . implode( ', ', array_map( 'sanitize_text_field', (array) $amenities ) );
+			if ( array() !== $amenities ) {
+				$amenities_text = 'Room Amenities: ' . implode( ', ', array_map( 'sanitize_text_field', $amenities ) );
 				
 				$block[] = $amenities_text;
 			}
@@ -450,10 +451,10 @@ return count( $lines ) > 1 ? implode( "\n", $lines ) : '';
 			// Optimization 2026: Bypass the full 'the_content' filter stack to prevent timeouts/memory bloat.
 			// We use strip_shortcodes and wp_strip_all_tags for a lightweight version.
 			$content = (string) strip_shortcodes( (string) $post->post_content );
-			$content = (string) wp_strip_all_tags( (string) $content );
+			$content = (string) wp_strip_all_tags( $content );
 			
 			// Collapse whitespace.
-			$content = (string) preg_replace( '/\s+/', ' ', (string) $content );
+			$content = (string) preg_replace( '/\s+/', ' ', $content );
 			$content = trim( (string) $content );
 
 			if ( '' === $content ) {
@@ -464,8 +465,8 @@ return count( $lines ) > 1 ? implode( "\n", $lines ) : '';
 				$content = substr( $content, 0, 50000 ); // Fast safety ceiling before expensive mb_ operations
 			}
 
-			if ( mb_strlen( (string) $content ) > (int) self::MAX_PAGE_CHARS ) {
-				$content = mb_substr( (string) $content, 0, (int) self::MAX_PAGE_CHARS ) . '…';
+			if ( mb_strlen( $content ) > self::MAX_PAGE_CHARS ) {
+				$content = mb_substr( $content, 0, self::MAX_PAGE_CHARS ) . '…';
 			}
 
 			$label       = ( 'page' === $post->post_type ) ? I18n::get_label( 'ai_kb_header_page' ) : I18n::get_label( 'ai_kb_header_post' );

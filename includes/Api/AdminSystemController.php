@@ -10,6 +10,8 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_Error;
 use WP_REST_Server;
+use MHBO\Admin\SetupAssistant;
+use MHBO\Core\Capabilities;
 use MHBO\Core\I18n;
 use MHBO\Core\Cache;
 use MHBO\Core\Money;
@@ -112,6 +114,103 @@ class AdminSystemController extends AbstractAdminRestController {
 				'permission_callback' => array( $this, 'check_system_admin_permission' ),
 			)
 		);
+
+		// Onboarding: Persist per-user setup guide dismissal state
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/system/setup/guide-state',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'save_setup_guide_state' ),
+				'permission_callback' => array( $this, 'check_setup_guide_permission' ),
+				'args'                => array(
+					'dismissed' => array(
+						'description' => 'Whether the setup guide is dismissed for the current user.',
+						'type'        => 'boolean',
+						'required'    => true,
+					),
+				),
+			)
+		);
+
+		$setup_page_types = array( 'booking', 'rooms', 'guest_portal' );
+
+// Onboarding: 1-click WordPress page creation & option linking
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/system/setup/create-page',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'create_setup_page' ),
+				'permission_callback' => array( $this, 'check_page_setup_permission' ),
+				'args'                => array(
+					'page_type' => array(
+						'description'       => 'Setup page type to create and link.',
+						'type'              => 'string',
+						'required'          => true,
+						'enum'              => $setup_page_types,
+						'sanitize_callback' => 'sanitize_key',
+					),
+				),
+			)
+		);
+
+		// Onboarding: Opt-in sample room types & physical rooms seeder/cleanup
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/system/setup/sample-data',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'manage_setup_sample_data' ),
+				'permission_callback' => array( $this, 'check_rooms_permission' ),
+				'args'                => array(
+					'action' => array(
+						'description'       => 'Sample data operation (seed, remove, or demo).',
+						'type'              => 'string',
+						'required'          => true,
+						'enum'              => array( 'seed', 'remove', 'demo' ),
+						'sanitize_callback' => 'sanitize_key',
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Permission callback for per-user setup guide visibility state.
+	 *
+	 * @param WP_REST_Request|null $request Request object (optional).
+	 * @return bool|WP_Error True if allowed, WP_Error (403) otherwise.
+	 */
+	public function check_setup_guide_permission( ?WP_REST_Request $request = null ): bool|WP_Error {
+		return $this->require_any_capability(
+			array(
+				Capabilities::MANAGE_SETTINGS,
+				Capabilities::MANAGE_ROOMS,
+				Capabilities::MANAGE_LHBO,
+			)
+		);
+	}
+
+	/**
+	 * Permission callback for 1-click onboarding page provisioning.
+	 *
+	 * @param WP_REST_Request|null $request Request object (optional).
+	 * @return bool|WP_Error True if allowed, WP_Error (403) otherwise.
+	 */
+	public function check_page_setup_permission( ?WP_REST_Request $request = null ): bool|WP_Error {
+		$sys_ok = $this->check_system_admin_permission( $request );
+		if ( true !== $sys_ok ) {
+			return $sys_ok;
+		}
+		if ( ! current_user_can( 'publish_pages' ) ) {
+			return $this->error(
+				'rest_forbidden',
+				I18n::get_label('msg_insufficient_permissions'),
+				403
+			);
+		}
+		return true;
 	}
 
 /**
@@ -130,18 +229,71 @@ class AdminSystemController extends AbstractAdminRestController {
 		);
 	}
 
-/**
-	 * POST /admin/bookings/(?P<id>\d+)/balance-collected
-	 *
-	 * Idempotent, race-safe atomic state transition for booking balance collection.
+	/**
+	 * POST /admin/system/setup/guide-state
 	 *
 	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
+	 * @return WP_REST_Response
 	 */
-	public function mark_balance_collected( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+	public function save_setup_guide_state( WP_REST_Request $request ): WP_REST_Response {
+		$dismissed = filter_var( $request->get_param( 'dismissed' ), FILTER_VALIDATE_BOOLEAN );
+		SetupAssistant::set_guide_dismissed( $dismissed );
+
+		return $this->success(
+			array(
+				'dismissed' => $dismissed,
+			)
+		);
+	}
+
+	/**
+     * POST /admin/system/setup/create-page
+     *
+     * @param WP_REST_Request $request Request object.
+     */
+    public function create_setup_page( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$page_type = sanitize_key( (string) $request->get_param( 'page_type' ) );
+		$result    = SetupAssistant::create_and_link_page( $page_type );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return $this->success( $result );
+	}
+
+	/**
+     * POST /admin/system/setup/sample-data
+     *
+     * @param WP_REST_Request $request Request object.
+     */
+    public function manage_setup_sample_data( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$action = sanitize_key( (string) $request->get_param( 'action' ) );
+		if ( 'demo' === $action ) {
+			$result = SetupAssistant::run_quick_demo_setup();
+		} elseif ( 'remove' === $action ) {
+			$result = SetupAssistant::remove_sample_data();
+		} else {
+			$result = SetupAssistant::seed_sample_data();
+		}
+
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return $this->success( $result );
+	}
+
+/**
+     * POST /admin/bookings/(?P<id>\d+)/balance-collected
+     *
+     * Idempotent, race-safe atomic state transition for booking balance collection.
+     *
+     * @param WP_REST_Request $request Request object.
+     */
+    public function mark_balance_collected( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$booking_id = (int) $request->get_param( 'id' );
 		if ( $booking_id <= 0 ) {
-			return $this->error( 'invalid_booking', (string) I18n::get_label( 'msg_invalid_booking' ), 400 );
+			return $this->error( 'invalid_booking', I18n::get_label('msg_invalid_booking'), 400 );
 		}
 
 		global $wpdb;
@@ -150,34 +302,37 @@ class AdminSystemController extends AbstractAdminRestController {
 		$currency = strtoupper( (string) get_option( 'mhbo_currency_code', 'USD' ) );
 		try {
 			$zero_balance = Money::fromDecimal( '0', $currency )->toDecimal();
-		} catch ( \Throwable $e ) {
-			return $this->error( 'invalid_currency_configuration', (string) I18n::get_label( 'msg_failed_update_booking' ), 500 );
+		} catch ( \Throwable ) {
+			return $this->error( 'invalid_currency_configuration', I18n::get_label('msg_failed_update_booking'), 500 );
 		}
 
-		$append_note = "\n" . sprintf( (string) I18n::get_label( 'msg_balance_collected' ), current_time( 'mysql' ) );
+		/* translators: %s: collection timestamp */
+		$collected_tpl = __( 'Balance collected on %s.', 'modern-hotel-booking' );
+		
+		$append_note = "\n" . sprintf( $collected_tpl, current_time( 'mysql' ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$pre_booking = $wpdb->get_row( $wpdb->prepare( 'SELECT room_id, status FROM %i WHERE id = %d', $wpdb->prefix . 'mhbo_bookings', $booking_id ) );
 		if ( ! $pre_booking ) {
-			return $this->error( 'booking_not_found', (string) I18n::get_label( 'msg_invalid_booking' ), 404 );
+			return $this->error( 'booking_not_found', I18n::get_label('msg_invalid_booking'), 404 );
 		}
 		if ( in_array( strtolower( (string) ( $pre_booking->status ?? '' ) ), array( 'cancelled', 'refunded' ), true ) ) {
-			return $this->error( 'booking_cancelled', (string) I18n::get_label( 'msg_failed_update_booking' ), 409 );
+			return $this->error( 'booking_cancelled', I18n::get_label('msg_failed_update_booking'), 409 );
 		}
 
 		$room_id = (int) ( $pre_booking->room_id ?? 0 );
 		if ( $room_id > 0 && ! Pricing::acquire_booking_lock( $room_id, 10 ) ) {
-			return $this->error( 'booking_busy', (string) I18n::get_label( 'label_booking_busy' ), 409 );
+			return $this->error( 'booking_busy', I18n::get_label('label_booking_busy'), 409 );
 		}
 
 		try {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$booking_before = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $wpdb->prefix . 'mhbo_bookings', $booking_id ) );
 			if ( ! $booking_before ) {
-				return $this->error( 'booking_not_found', (string) I18n::get_label( 'msg_invalid_booking' ), 404 );
+				return $this->error( 'booking_not_found', I18n::get_label('msg_invalid_booking'), 404 );
 			}
 			if ( in_array( strtolower( (string) ( $booking_before->status ?? '' ) ), array( 'cancelled', 'refunded' ), true ) ) {
-				return $this->error( 'booking_cancelled', (string) I18n::get_label( 'msg_failed_update_booking' ), 409 );
+				return $this->error( 'booking_cancelled', I18n::get_label('msg_failed_update_booking'), 409 );
 			}
 
 			$total_p     = Money::fromDecimal( (string) ( $booking_before->total_price ?? 0 ), $currency );
@@ -244,7 +399,7 @@ class AdminSystemController extends AbstractAdminRestController {
 		}
 
 		if ( false === $updated ) {
-			return $this->error( 'update_failed', (string) I18n::get_label( 'msg_failed_update_booking' ), 500 );
+			return $this->error( 'update_failed', I18n::get_label('msg_failed_update_booking'), 500 );
 		}
 
 		if ( 0 === $updated ) {
@@ -259,11 +414,11 @@ class AdminSystemController extends AbstractAdminRestController {
 			);
 
 			if ( ! $existing ) {
-				return $this->error( 'booking_not_found', (string) I18n::get_label( 'msg_invalid_booking' ), 404 );
+				return $this->error( 'booking_not_found', I18n::get_label('msg_invalid_booking'), 404 );
 			}
 
 			if ( in_array( strtolower( (string) ( $existing->status ?? '' ) ), array( 'cancelled', 'refunded' ), true ) ) {
-				return $this->error( 'booking_cancelled', (string) I18n::get_label( 'msg_failed_update_booking' ), 409 );
+				return $this->error( 'booking_cancelled', I18n::get_label('msg_failed_update_booking'), 409 );
 			}
 
 			// Booking exists and was already collected — return idempotent 200 with zero duplicate side effects
@@ -365,7 +520,7 @@ class AdminSystemController extends AbstractAdminRestController {
 			// MX lookup
 			if ( function_exists( 'checkdnsrr' ) ) {
 				// phpcs:ignore Generic.PHP.NoSilencedErrors.Forbidden,WordPress.PHP.NoSilencedErrors.Discouraged -- Network calls may emit PHP warnings if DNS servers timeout.
-				$mx_found = (bool) @checkdnsrr( $sender_domain, 'MX' );
+				$mx_found = @checkdnsrr( $sender_domain, 'MX' );
 			}
 
 			// TXT lookup for SPF.
@@ -431,14 +586,13 @@ class AdminSystemController extends AbstractAdminRestController {
 	}
 
 	/**
-	 * POST /admin/email/test
-	 *
-	 * Dispatches a diagnostic test email and captures immediate error reasons via wp_mail_failed.
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function send_test_email( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+     * POST /admin/email/test
+     *
+     * Dispatches a diagnostic test email and captures immediate error reasons via wp_mail_failed.
+     *
+     * @param WP_REST_Request $request Request object.
+     */
+    public function send_test_email( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$recipient = sanitize_email( (string) $request->get_param( 'recipient' ) );
 		if ( empty( $recipient ) || ! is_email( $recipient ) ) {
 			$current_user = wp_get_current_user();

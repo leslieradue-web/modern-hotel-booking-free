@@ -1,4 +1,131 @@
 ( function () {
+	let flatpickrUid = 0;
+
+	function assignFlatpickrHeaderIds( instance ) {
+		if ( ! instance ) {
+			return;
+		}
+		flatpickrUid += 1;
+		const uid = flatpickrUid;
+		if (
+			instance.monthsDropdownContainer &&
+			! instance.monthsDropdownContainer.id
+		) {
+			instance.monthsDropdownContainer.id = 'mhbo-fp-month-' + uid;
+			if ( ! instance.monthsDropdownContainer.name ) {
+				instance.monthsDropdownContainer.name = 'mhbo_fp_month_' + uid;
+			}
+		}
+		if (
+			instance.currentYearElement &&
+			! instance.currentYearElement.id
+		) {
+			instance.currentYearElement.id = 'mhbo-fp-year-' + uid;
+			if ( ! instance.currentYearElement.name ) {
+				instance.currentYearElement.name = 'mhbo_fp_year_' + uid;
+			}
+		}
+	}
+
+	function resolveFlatpickrLocale( langCode, localeCode, serverL10n ) {
+		const firstDayOfWeek =
+			serverL10n && typeof serverL10n.firstDayOfWeek === 'number'
+				? serverL10n.firstDayOfWeek
+				: 1;
+		const rangeSeparator =
+			serverL10n && serverL10n.rangeSeparator
+				? serverL10n.rangeSeparator
+				: ' — ';
+		const lang = String( langCode || '' )
+			.toLowerCase()
+			.split( /[-_]/ )[ 0 ];
+		const bcp47 = String(
+			localeCode || document.documentElement.lang || lang || 'en'
+		).replace( /_/g, '-' );
+
+		if (
+			lang &&
+			typeof flatpickr !== 'undefined' &&
+			flatpickr.l10ns &&
+			flatpickr.l10ns[ lang ]
+		) {
+			return Object.assign( {}, flatpickr.l10ns[ lang ], {
+				firstDayOfWeek,
+			} );
+		}
+
+		if (
+			serverL10n &&
+			serverL10n.months &&
+			Array.isArray( serverL10n.months.longhand ) &&
+			serverL10n.months.longhand.length === 12 &&
+			serverL10n.weekdays &&
+			Array.isArray( serverL10n.weekdays.shorthand ) &&
+			serverL10n.weekdays.shorthand.length === 7
+		) {
+			return serverL10n;
+		}
+
+		if (
+			lang &&
+			lang !== 'en' &&
+			typeof Intl !== 'undefined' &&
+			typeof Intl.DateTimeFormat === 'function'
+		) {
+			try {
+				const cap = ( s ) =>
+					s ? s.charAt( 0 ).toUpperCase() + s.slice( 1 ) : s;
+				const wdShortFmt = new Intl.DateTimeFormat( bcp47, {
+					weekday: 'short',
+					timeZone: 'UTC',
+				} );
+				const wdLongFmt = new Intl.DateTimeFormat( bcp47, {
+					weekday: 'long',
+					timeZone: 'UTC',
+				} );
+				const mShortFmt = new Intl.DateTimeFormat( bcp47, {
+					month: 'short',
+					timeZone: 'UTC',
+				} );
+				const mLongFmt = new Intl.DateTimeFormat( bcp47, {
+					month: 'long',
+					timeZone: 'UTC',
+				} );
+
+				const wdShort = [];
+				const wdLong = [];
+				for ( let d = 0; d < 7; d++ ) {
+					const dt = new Date( Date.UTC( 2026, 0, 4 + d, 12 ) );
+					wdShort.push(
+						cap( wdShortFmt.format( dt ).replace( /\.$/, '' ) )
+					);
+					wdLong.push( cap( wdLongFmt.format( dt ) ) );
+				}
+
+				const mShort = [];
+				const mLong = [];
+				for ( let m = 0; m < 12; m++ ) {
+					const dt = new Date( Date.UTC( 2026, m, 15, 12 ) );
+					mShort.push(
+						cap( mShortFmt.format( dt ).replace( /\.$/, '' ) )
+					);
+					mLong.push( cap( mLongFmt.format( dt ) ) );
+				}
+
+				return {
+					weekdays: { shorthand: wdShort, longhand: wdLong },
+					months: { shorthand: mShort, longhand: mLong },
+					firstDayOfWeek,
+					rangeSeparator,
+				};
+			} catch ( _e ) {
+				// Fall back cleanly to default English locale below.
+			}
+		}
+
+		return { firstDayOfWeek, rangeSeparator };
+	}
+
 	document.addEventListener( 'DOMContentLoaded', function () {
 		// Initialize all booking forms (Shortcodes and Widgets)
 		initBookingForms();
@@ -199,6 +326,12 @@
 				? parseInt( mhbo_vars.max_advance_days, 10 )
 				: 365;
 
+		const flatpickrLocale = resolveFlatpickrLocale(
+			typeof mhbo_vars !== 'undefined' ? mhbo_vars.language : '',
+			typeof mhbo_vars !== 'undefined' ? mhbo_vars.locale : '',
+			typeof mhbo_vars !== 'undefined' ? mhbo_vars.flatpickr_l10n : null
+		);
+
 		flatpickr( pickerInput, {
 			mode: 'range',
 			dateFormat: 'Y-m-d',
@@ -206,6 +339,10 @@
 			maxDate: addHotelDays( getHotelTodayDate(), maxDays ),
 			disable: disabledDates,
 			disableMobile: true,
+			locale: flatpickrLocale,
+			onReady( _selectedDates, _dateStr, instance ) {
+				assignFlatpickrHeaderIds( instance );
+			},
 			onChange( selectedDates, dateStr, instance ) {
 				// Backwards-selection guard: if the user clicks a date before their
 				// selected check-in, flatpickr reorders the pair. Detect this and

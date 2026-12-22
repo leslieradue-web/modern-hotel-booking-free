@@ -37,9 +37,7 @@ class Info {
 
 	/** @return self */
 	public static function get_instance(): self {
-		if ( null === self::$instance ) {
-			self::$instance = new self();
-		}
+		self::$instance ??= new self();
 		return self::$instance;
 	}
 
@@ -62,7 +60,7 @@ class Info {
 	 */
 	public function enqueue_admin_assets( mixed $hook = '' ): void {
 		$hook = is_string( $hook ) ? $hook : '';
-		if ( false === strpos( $hook, 'mhbo-settings' ) ) {
+		if ( ! str_contains( $hook, 'mhbo-settings' ) ) {
 			return;
 		}
 
@@ -317,7 +315,7 @@ class Info {
 			
 		}
 
-		if ( class_exists( '\MHBO\Core\Cache' ) ) {
+		if ( class_exists( \MHBO\Core\Cache::class ) ) {
 			\MHBO\Core\Cache::bump( \MHBO\Core\Cache::TABLE_SETTINGS );
 		}
 
@@ -1285,7 +1283,7 @@ $shortcodes = array(
 	 */
 	private function render_media_field( string $prefix, int $image_id, string $image_url, string $title ): void {
 		$image_url = self::resolve_media_url( $image_id, $image_url );
-		$has_image = '' !== (string) $image_url;
+		$has_image = '' !== $image_url;
 		$id_field  = str_replace( 'mhbo_', '', $prefix ) . '_id';
 		$url_field = str_replace( 'mhbo_', '', $prefix ) . '_url';
 		?>

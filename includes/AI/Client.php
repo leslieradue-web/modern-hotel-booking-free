@@ -52,11 +52,9 @@ class Client {
 	public const CIRCUIT_BREAKER_WINDOW_SECONDS = 900;
 
 	/**
-	 * Absolute request deadline (microtime) shared by all AI calls in this request.
-	 *
-	 * @var float|null
-	 */
-	private static ?float $deadline = null;
+     * Absolute request deadline (microtime) shared by all AI calls in this request.
+     */
+    private static ?float $deadline = null;
 
 	/**
 	 * Set a request-wide deadline so multi-turn tool loops and provider cascades
@@ -328,14 +326,18 @@ class Client {
 	 */
 	private static function migrate_legacy_model_slug( string $model ): string {
 		return match ( $model ) {
-			'gemini-3.8-pro', 'gemini-stable-high' => 'gemini-4-carbon',
-			'gemini-pro-latest'                    => 'gemini-4-argon',
-			'gemini-2.5-pro'                       => 'gemini-3.8-flash',
-			'claude-fable-5-1'                     => 'claude-fable-5-2',
-			'claude-3-7-sonnet', 'claude-sonnet-4' => 'claude-sonnet-5-5',
-			'gpt-4o', 'gpt-4o-mini', 'gpt-5.4-mini'=> 'gpt-6-luna',
-			'gpt-5.4'                              => 'gpt-6.1-terra',
-			default                                => $model,
+			'gemini-3.8-pro', 'gemini-stable-high', 'gemini-pro-latest', 'gemini-4-argon' => 'gemini-4-carbon',
+			'gemini-2.5-pro', 'gemini-3.7-flash'                                           => 'gemini-3.8-flash',
+			'gemini-3.5-flash'                                                             => 'gemini-3.6-flash',
+			'gemini-2.5-flash'                                                             => 'gemini-3.5-flash-lite',
+			'claude-fable-5-1'                                                             => 'claude-fable-5-2',
+			'claude-3-7-sonnet', 'claude-sonnet-4'                                         => 'claude-sonnet-5-5',
+			'claude-3-5-haiku', 'claude-3-5-haiku-20241022'                                => 'claude-haiku-5-5',
+			'claude-opus-4-7', 'claude-opus-4-8'                                           => 'claude-opus-5-5',
+			'gpt-4o', 'gpt-4o-mini', 'gpt-5.4-mini', 'gpt-5.6-luna', 'gpt-5-mini', 'gpt-5-nano' => 'gpt-6-luna',
+			'gpt-5', 'o3', 'o3-mini', 'o4-mini'                                            => 'gpt-6.2-sol',
+			'gpt-5.4'                                                                      => 'gpt-6.1-terra',
+			default                                                                        => $model,
 		};
 	}
 
@@ -375,11 +377,12 @@ class Client {
 			// Prefer current GA frontier workhorses over alphabetical/legacy connector defaults.
 			$preferences = array(
 				array( 'google', 'gemini-3.8-flash' ),
+				array( 'google', 'gemini-helium' ),
 				array( 'google', 'gemini-4-neon' ),
 				array( 'openai', 'gpt-6.2-sol' ),
 				array( 'anthropic', 'claude-sonnet-5-5' ),
 				array( 'google', 'gemini-4-hydrogen' ),
-				array( 'openai', 'gpt-6.2-astra' ),
+				array( 'openai', 'gpt-6.3-astra' ),
 				array( 'anthropic', 'claude-fable-5-2' ),
 			);
 		}
@@ -508,14 +511,14 @@ class Client {
 						|| str_starts_with( strtolower( $pref_model ), 'gemini' );
 
 					if ( $is_google_target ) {
-						$fallback_candidates = array( 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.7-flash' );
+						$fallback_candidates = array( 'gemini-helium', 'gemini-4-hydrogen', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite' );
 						foreach ( $fallback_candidates as $fb_id ) {
 							if ( $fb_id === $pref_model || self::remaining_time() < 3.5 ) {
 								continue;
 							}
 							try {
 								$fb_builder = \wp_ai_client_prompt( 'Reply with only the word: CONNECTOR_OK' );
-								if ( ! str_contains( $fb_id, '2.5' ) && class_exists( '\WordPress\AiClient\Providers\Models\DTO\ModelConfig' ) ) {
+								if ( 'adaptive' === ModelCatalog::get_thinking_mode( self::PROVIDER_GEMINI, $fb_id ) && class_exists( '\WordPress\AiClient\Providers\Models\DTO\ModelConfig' ) ) {
 									$fb_config = new \WordPress\AiClient\Providers\Models\DTO\ModelConfig();
 									$fb_config->setCustomOptions(
 										array(
@@ -717,7 +720,7 @@ class Client {
 				$native_res = self::execute_native_prompt( $messages, $system_prompt, $tools, self::PROVIDER_WP_CONNECTOR );
 				if ( null === ( $native_res['error'] ?? null ) ) {
 					$native_res['fallback_model'] = (string) ( $native_res['model'] ?? 'WordPress AI Connector' );
-					$native_res['original_model'] = (string) ( self::get_configured_provider() ?: 'primary' );
+					$native_res['original_model'] = self::get_configured_provider() ?: 'primary';
 					return $native_res;
 				}
 			}
@@ -729,11 +732,9 @@ return $result;
 	}
 
 	/**
-	 * Return the configured AI provider slug.
-	 *
-	 * @return string|false
-	 */
-	public static function get_configured_provider(): string|false {
+     * Return the configured AI provider slug.
+     */
+    public static function get_configured_provider(): string|false {
 		$provider = self::opt( self::OPT_PREFIX . 'provider', '' );
 		$allowed  = array( self::PROVIDER_WP_CONNECTOR, self::PROVIDER_GEMINI, self::PROVIDER_OPENAI, self::PROVIDER_OPENROUTER, self::PROVIDER_ANTHROPIC, self::PROVIDER_OLLAMA, self::PROVIDER_CUSTOM );
 		return in_array( $provider, $allowed, true ) ? $provider : false;
@@ -749,11 +750,9 @@ return $result;
 	}
 
 	/**
-	 * Return the fallback AI provider slug.
-	 *
-	 * @return string|false
-	 */
-	public static function get_configured_fallback_provider(): string|false {
+     * Return the fallback AI provider slug.
+     */
+    public static function get_configured_fallback_provider(): string|false {
 		$provider = self::opt( self::OPT_PREFIX . 'fallback_provider', '' );
 		$allowed  = array( self::PROVIDER_GEMINI, self::PROVIDER_OPENAI, self::PROVIDER_OPENROUTER, self::PROVIDER_ANTHROPIC, self::PROVIDER_OLLAMA, self::PROVIDER_CUSTOM );
 		return in_array( $provider, $allowed, true ) ? $provider : false;
@@ -913,23 +912,13 @@ return $result;
 		// Apply provider-specific custom ModelConfig BEFORE builder setters so builder fields take precedence.
 		$primary_pref  = $preferences[0] ?? 'gemini-3.8-flash';
 		$primary_model = is_array( $primary_pref ) ? (string) ( $primary_pref[1] ?? 'gemini-3.8-flash' ) : (string) $primary_pref;
-		if ( 'google' === $target_pid && class_exists( '\WordPress\AiClient\Providers\Models\DTO\ModelConfig' ) ) {
-			if ( in_array( $google_effort, array( 'low', 'medium', 'high', 'xhigh' ), true ) ) {
+		if ( ( 'google' === $target_pid || str_starts_with( $primary_model, 'gemini-' ) ) && class_exists( '\WordPress\AiClient\Providers\Models\DTO\ModelConfig' ) ) {
+			if ( in_array( $google_effort, array( 'minimal', 'low', 'medium', 'high', 'xhigh' ), true ) ) {
 				$model_config = new \WordPress\AiClient\Providers\Models\DTO\ModelConfig();
 				$model_config->setCustomOptions(
 					array(
 						'generationConfig.thinkingConfig' => array(
 							'thinkingLevel' => $google_effort,
-						),
-					)
-				);
-				$builder->using_model_config( $model_config );
-			} elseif ( str_starts_with( $primary_model, 'gemini-2.5-flash' ) && ! str_contains( $primary_model, 'lite' ) ) {
-				$model_config = new \WordPress\AiClient\Providers\Models\DTO\ModelConfig();
-				$model_config->setCustomOptions(
-					array(
-						'generationConfig.thinkingConfig' => array(
-							'thinkingBudget' => 0,
 						),
 					)
 				);
@@ -1063,7 +1052,7 @@ return $result;
 					$tried_model = is_array( $first_pref ) ? (string) ( $first_pref[1] ?? 'gemini-3.8-flash' ) : (string) $first_pref;
 					self::record_model_failure( $tried_model, 300 );
 					$chain        = ModelCatalog::get_fallback_chain( self::PROVIDER_GEMINI, $tried_model );
-					$ha_priority  = array_values( array_intersect( array( 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite' ), $chain ) );
+					$ha_priority  = array_values( array_intersect( array( 'gemini-helium', 'gemini-4-hydrogen', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite' ), $chain ) );
 					$fb_sequence  = array_values( array_unique( array_merge( $ha_priority, $chain ) ) );
 					$tries        = 0;
 
@@ -1311,7 +1300,7 @@ return $result;
 							'type'     => 'function',
 							'function' => array(
 								'name'      => (string) $fc->getName(),
-								'arguments' => wp_json_encode( null !== $args ? $args : (object) array() ) ?: '{}',
+								'arguments' => wp_json_encode( $args ?? (object) array() ) ?: '{}',
 							),
 						);
 						$tc_sig = (string) ( $part->getThoughtSignature() ?? '' );
@@ -1406,7 +1395,10 @@ return $result;
 	private static function http_prompt( array $messages, string $system_prompt, array $tools ): array {
 		$provider = self::get_configured_provider();
 		$api_key  = self::get_fallback_api_key();
-		$model    = self::opt( self::OPT_PREFIX . 'model', '' );
+		$model    = trim( self::opt( self::OPT_PREFIX . 'model', '' ) );
+		if ( in_array( $model, array( 'auto', 'custom' ), true ) ) {
+			$model = '';
+		}
  
 		if ( self::PROVIDER_WP_CONNECTOR === $provider ) {
 			return array(
@@ -1488,16 +1480,20 @@ return $result;
 	 * Reason: v1beta supports system_instruction, tools/function_declarations,
 	 * thinkingConfig (thinkingLevel), and all current Gemini 3.x / 4.x models.
 	 *
-	 * Verified Fallback Chain (November 2026):
-	 *   gemini-3.8-flash → gemini-4-hydrogen → gemini-3.7-flash → gemini-3.6-flash
-	 *   → gemini-3-flash-preview → gemini-2.5-flash → gemini-2.5-flash-lite
-	 *   → gemini-3.5-flash-lite → gemini-4-neon → gemini-4-carbon → gemini-4-argon
-	 *   → gemini-3.1-pro-preview
+	 * Verified Fallback Chain (December 2026):
+	 *   gemini-3.8-flash → gemini-helium → gemini-4-hydrogen → gemini-3.6-flash → gemini-3-flash-preview
+	 *   → gemini-2.5-flash-lite → gemini-3.5-flash-lite → gemini-3.1-flash-lite → gemini-4-neon
+	 *   → gemini-4-carbon → gemini-3.1-pro-preview
 	 *
-	 * EOL models removed: gemini-2.5-pro (EOL Oct 2026),
-	 *                      gemini-3.1-flash-lite-preview (shut down 2026-05-25),
-	 *                      gemini-2.5-flash-lite-preview (shut down 2026-03-31),
-	 *                      gemini-1.5-flash (shut down 2026-03-31).
+	 * EOL/deprecated models excluded/auto-migrated:
+	 *   gemini-4-argon (deprecated Dec 15, 2026 → gemini-4-carbon),
+	 *   gemini-2.5-flash (EOL Dec 1, 2026 → gemini-3.5-flash-lite),
+	 *   gemini-2.5-pro (EOL Oct 2026),
+	 *   gemini-3.7-flash (alias → gemini-3.8-flash),
+	 *   gemini-3.5-flash (alias → gemini-3.6-flash),
+	 *   gemini-3.1-flash-lite-preview (shut down 2026-05-25),
+	 *   gemini-2.5-flash-lite-preview (shut down 2026-03-31),
+	 *   gemini-1.5-flash (shut down 2026-03-31).
 	 *
 	 * @param string       $api_key
 	 * @param string       $model
@@ -1507,8 +1503,13 @@ return $result;
 	 * @return array{content:string,tool_calls:array<mixed>,finish_reason:string,error:string|null,http_status?:int}
 	 */
 	private static function http_gemini( string $api_key, string $model, array $messages, string $system_prompt, array $tools ): array {
-		// Normalize retired or superseded model names to verified November 2026 equivalents.
-		$model = str_replace( '-latest', '', $model ?: 'gemini-3.8-flash' );
+		// Normalize retired or superseded model names to verified December 2026 equivalents.
+		$model = $model ?: 'gemini-3.8-flash';
+		if ( 'gemini-pro-latest' === $model || 'gemini-pro' === $model ) {
+			$model = 'gemini-4-carbon';
+		} else {
+			$model = str_replace( '-latest', '', $model );
+		}
 
 		$retired_prefixes = array(
 			'gemini-1.5',
@@ -1523,9 +1524,18 @@ return $result;
 			'gemini-3-pro-preview',          // EOL: 2026-03-09
 		);
 
-		if ( 'gemini-3.8-pro' === $model ) {
-			self::log_error( 'Model alias gemini-3.8-pro is non-canonical. Auto-migrating to gemini-4-carbon.' );
+		if ( in_array( $model, array( 'gemini-3.8-pro', 'gemini-4-argon' ), true ) ) {
+			self::log_error( "Model {$model} is deprecated/non-canonical. Auto-migrating to gemini-4-carbon." );
 			$model = 'gemini-4-carbon';
+		} elseif ( 'gemini-2.5-flash' === $model ) {
+			self::log_error( 'Model gemini-2.5-flash is retired (Dec 1, 2026). Auto-migrating to gemini-3.5-flash-lite.' );
+			$model = 'gemini-3.5-flash-lite';
+		} elseif ( 'gemini-3.7-flash' === $model ) {
+			self::log_error( 'Model gemini-3.7-flash is a deprecated alias. Auto-migrating to gemini-3.8-flash.' );
+			$model = 'gemini-3.8-flash';
+		} elseif ( 'gemini-3.5-flash' === $model ) {
+			self::log_error( 'Model gemini-3.5-flash is a deprecated alias. Auto-migrating to gemini-3.6-flash.' );
+			$model = 'gemini-3.6-flash';
 		} elseif ( in_array( $model, $retired_exact, true ) ) {
 			self::log_error( "Model {$model} is EOL. Auto-migrating to gemini-3.8-flash." );
 			$model = 'gemini-3.8-flash';
@@ -1600,16 +1610,14 @@ return $result;
 
 			// Per-attempt timeout shrinks to whatever budget remains (first hop 8s web / 20s CLI, fallbacks 6s web / 15s CLI).
 			$hop_cap         = 0 === $idx ? ( ( 'cli' === \php_sapi_name() ) ? 20 : 8 ) : ( ( 'cli' === \php_sapi_name() ) ? 15 : 6 );
-			$attempt_timeout = (int) \max( 4, \min( $hop_cap, (int) \floor( $cascade_budget - $elapsed ) ) );
+			$attempt_timeout = \max(4, \min( $hop_cap, (int) \floor( $cascade_budget - $elapsed ) ));
 
 			// Gemini 3.8 & 4 (Neon/Hydrogen/Argon/Carbon) adaptive-thinking models share a unified maxOutputTokens
 			// pool across internal thinking tokens, functionCall arguments, and final text output. Scale maxOutputTokens
 			// with thinkingLevel so 'medium', 'high', and 'xhigh' reasoning budgets never truncate mid-thought.
 			$attempt_body   = $body;
 			$resolved_level = self::resolve_gemini_thinking_level_for_model( $try_model, $thinking_level );
-			if ( 'low' === $thinking_level && \str_starts_with( $try_model, 'gemini-2.5-flash' ) && ! \str_contains( $try_model, 'lite' ) ) {
-				$attempt_body['generationConfig']['thinkingConfig'] = array( 'thinkingBudget' => 0 );
-			} elseif ( null !== $resolved_level ) {
+			if ( null !== $resolved_level ) {
 				$attempt_body['generationConfig']['thinkingConfig']  = array( 'thinkingLevel' => $resolved_level );
 				$attempt_body['generationConfig']['maxOutputTokens'] = match ( $resolved_level ) {
 					'xhigh'  => 16384,
@@ -1690,14 +1698,15 @@ return $result;
 	 * over "Absolute Minimum Cost". If the cheapest model is busy, the system will try
 	 * more available tiers in the ecosystem.
 	 *
-	 * November 2026 Verified Active Models:
+	 * December 2026 Verified Active Models:
 	 *   GA       : gemini-3.8-flash — recommended frontier workhorse
+	 *              gemini-helium — ultra-efficient agentic & reasoning
 	 *              gemini-4-hydrogen — ultra-fast frontier agentic
-	 *              gemini-3.7-flash — auto-routing alias workhorse
 	 *              gemini-3.6-flash — stable production workhorse
-	 *              gemini-2.5-flash / gemini-2.5-flash-lite — active HA fallbacks
+	 *              gemini-2.5-flash-lite — active HA fallback
 	 *              gemini-3.5-flash-lite — ultra budget
-	 *              gemini-4-neon / gemini-4-carbon / gemini-4-argon — Paid frontier tiers
+	 *              gemini-3.1-flash-lite — fast lightweight budget
+	 *              gemini-4-neon / gemini-4-carbon — Paid frontier tiers
 	 *   PREVIEW  : gemini-3-flash-preview — Computer Use / HA fallback
 	 *              gemini-3.1-pro-preview — reasoning preview
 	 *
@@ -1710,8 +1719,12 @@ return $result;
 			'gemini-stable-primary' => 'gemini-3.8-flash',
 			'gemini-stable-high'    => 'gemini-4-carbon',
 			'gemini-flash-latest'   => 'gemini-3.8-flash',
-			'gemini-pro-latest'     => 'gemini-4-argon',
+			'gemini-pro-latest'     => 'gemini-4-carbon',
 			'gemini-3.8-pro'        => 'gemini-4-carbon',
+			'gemini-4-argon'        => 'gemini-4-carbon',
+			'gemini-2.5-flash'      => 'gemini-3.5-flash-lite',
+			'gemini-3.7-flash'      => 'gemini-3.8-flash',
+			'gemini-3.5-flash'      => 'gemini-3.6-flash',
 		);
 
 		if ( isset( $blanket_map[ $primary ] ) ) {
@@ -1795,18 +1808,18 @@ return $result;
 	/**
 	 * Get the Gemini thinking level based on settings and speed optimization.
 	 *
-	 * Gemini 3.8 & 4 adaptive models support low, medium, high, and xhigh (Gemini 4 Neon & Hydrogen).
-	 * For conversational concierges, 'low' dramatically cuts TTFT (measured 2.4s vs 5.2s)
+	 * Gemini 3.8 & 4 / Helium adaptive models support low, medium, high, plus xhigh (Neon/Hydrogen/Helium)
+	 * and minimal (Helium). For conversational concierges, 'low' dramatically cuts TTFT (measured 2.4s vs 5.2s)
 	 * while preserving reasoning accuracy.
 	 *
-	 * @return string|null 'low'|'medium'|'high'|'xhigh' or null if thinkingConfig is disabled.
+	 * @return string|null 'minimal'|'low'|'medium'|'high'|'xhigh' or null if thinkingConfig is disabled.
 	 */
 	public static function get_gemini_thinking_level(): ?string {
 		$effort = self::opt( 'mhbo_ai_reasoning_effort', 'low' );
 		if ( 'none' === $effort ) {
 			return 'low'; // Speed-first default for real-time guest concierge.
 		}
-		if ( in_array( $effort, array( 'low', 'medium', 'high', 'xhigh' ), true ) ) {
+		if ( in_array( $effort, array( 'minimal', 'low', 'medium', 'high', 'xhigh' ), true ) ) {
 			return $effort;
 		}
 		return 'low';
@@ -1815,12 +1828,14 @@ return $result;
 	/**
 	 * Resolve the Gemini `thinkingLevel` valid for a specific model ID.
 	 *
-	 * Only Gemini 4 Neon and Gemini 4 Hydrogen support `xhigh`; Gemini 4 Carbon,
-	 * Gemini 4 Argon, Gemini 3.8 Flash, and Gemini 3.6 Flash cap at `high`.
-	 * Non-adaptive models (2.5 Flash, 2.5 Flash-Lite, 3.5 Flash-Lite) return null.
+	 * Only Gemini 4 Neon, Gemini 4 Hydrogen, and Gemini Helium (`gemini-helium` / `gemini-4-helium`) support `xhigh`;
+	 * Gemini 4 Carbon, Gemini 4 Argon, Gemini 3.8 Flash, and Gemini 3.6 Flash cap at `high`.
+	 * Only Helium (`gemini-helium` / `gemini-4-helium`), Gemini 3.6 Flash, and Gemini 3 Flash Preview support `minimal`
+	 * (other adaptive Gemini models clamp `minimal` to `low`).
+	 * Non-adaptive models (2.5 Flash, 2.5 Flash-Lite, 3.5 Flash-Lite, 3.1 Flash-Lite) return null.
 	 *
 	 * @param string      $model          Target Gemini model identifier.
-	 * @param string|null $thinking_level Desired level ('low'|'medium'|'high'|'xhigh'|'none'|null).
+	 * @param string|null $thinking_level Desired level ('minimal'|'low'|'medium'|'high'|'xhigh'|'none'|null).
 	 * @return string|null Validated level or null when `thinkingLevel` is unsupported.
 	 */
 	public static function resolve_gemini_thinking_level_for_model( string $model, ?string $thinking_level ): ?string {
@@ -1830,7 +1845,16 @@ return $result;
 		if ( 'adaptive' !== ModelCatalog::get_thinking_mode( self::PROVIDER_GEMINI, $model ) ) {
 			return null;
 		}
-		if ( 'xhigh' === $thinking_level && ! \str_contains( $model, 'gemini-4-neon' ) && ! \str_contains( $model, 'gemini-4-hydrogen' ) ) {
+		$supports_minimal = \str_contains( $model, 'helium' )
+			|| \str_contains( $model, 'gemini-3.6-flash' )
+			|| \str_contains( $model, 'gemini-3-flash-preview' );
+		if ( 'minimal' === $thinking_level && ! $supports_minimal ) {
+			return 'low';
+		}
+		$supports_xhigh = \str_contains( $model, 'gemini-4-neon' )
+			|| \str_contains( $model, 'gemini-4-hydrogen' )
+			|| \str_contains( $model, 'helium' );
+		if ( 'xhigh' === $thinking_level && ! $supports_xhigh ) {
 			return 'high';
 		}
 		return $thinking_level;
@@ -2092,7 +2116,7 @@ return $result;
 
 		if ( ! is_array( $data ) ) {
 			// translators: %d: HTTP status code
-			$err = sprintf( \MHBO\Core\I18n::get_label( 'ai_error_bad_json' ), (int) $http_code );
+			$err = sprintf( \MHBO\Core\I18n::get_label( 'ai_error_bad_json' ), $http_code );
 			self::log_error( $err );
 			return array(
 				'content'       => '',
@@ -2138,9 +2162,12 @@ return $result;
 			}
 
 			if ( isset( $part['functionCall'] ) ) {
-				$raw_args = $part['functionCall']['args'] ?? array();
-				$tc_entry = array(
-					'id'       => 'call_' . wp_generate_password( 8, false ),
+				$raw_args    = $part['functionCall']['args'] ?? array();
+				$upstream_id = isset( $part['functionCall']['id'] ) && is_scalar( $part['functionCall']['id'] )
+					? trim( (string) $part['functionCall']['id'] )
+					: '';
+				$tc_entry    = array(
+					'id'       => '' !== $upstream_id ? $upstream_id : 'call_' . wp_generate_password( 8, false ),
 					'type'     => 'function',
 					'function' => array(
 						'name'      => $part['functionCall']['name'] ?? '',
@@ -2148,7 +2175,7 @@ return $result;
 					),
 				);
 
-				// Capture thoughtSignature from Part level (mandatory for Gemini 3.8 & 4 Argon multi-turn tool calls).
+				// Capture thoughtSignature from Part level (mandatory for Gemini 3.8 & 4 multi-turn tool calls).
 				$signature = $part['thoughtSignature'] ?? $part['thought_signature'] ?? '';
 				if ( $signature ) {
 					$tc_entry['thought_signature'] = $signature;
@@ -2232,11 +2259,16 @@ return $result;
 						$args = new \stdClass();
 					}
 
+					$tc_id           = trim( (string) ( $tc['id'] ?? '' ) );
+					$fn_call_payload = array(
+						'name' => $tc['function']['name'] ?? '',
+						'args' => $args,
+					);
+					if ( '' !== $tc_id ) {
+						$fn_call_payload['id'] = $tc_id;
+					}
 					$part = array(
-						'functionCall' => array(
-							'name' => $tc['function']['name'] ?? '',
-							'args' => $args,
-						),
+						'functionCall' => $fn_call_payload,
 					);
 
 					// Canonical camelCase thoughtSignature on Part level (avoids duplicate protobuf field rejection).
@@ -2460,10 +2492,35 @@ return $result;
 	 * @return array{content:string,thought?:string,tool_calls:array<mixed>,usage?:array<string,mixed>,finish_reason:string,error:string|null,http_status?:int}
 	 */
 	private static function http_openai( string $api_key, string $model, array $messages, string $system_prompt, array $tools, string $endpoint, string $provider = self::PROVIDER_OPENAI ): array {
-		// Auto-migrate retired models (August–October 2026 EOL).
-		if ( 'gpt-5.4-mini' === $model ) {
-			self::log_error( 'Model gpt-5.4-mini retired (August 31, 2026). Auto-migrating to gpt-6-luna.' );
+		// Auto-migrate retired OpenRouter slugs when routing through OpenRouter.
+		if ( self::PROVIDER_OPENROUTER === $provider ) {
+			$or_migrated = match ( $model ) {
+				'google/gemini-4-argon'                                                                       => 'google/gemini-4-carbon',
+				'google/gemini-2.5-flash'                                                                     => 'google/gemini-3.5-flash-lite',
+				'google/gemini-2.5-pro', 'google/gemini-3.7-flash'                                            => 'google/gemini-3.8-flash',
+				'google/gemini-3.5-flash'                                                                     => 'google/gemini-3.6-flash',
+				'openai/gpt-5.6-luna', 'openai/gpt-5-mini', 'openai/gpt-5-nano', 'openai/gpt-4o', 'openai/gpt-4o-mini' => 'openai/gpt-6-luna',
+				'openai/gpt-5', 'openai/o3', 'openai/o3-mini', 'openai/o4-mini'                              => 'openai/gpt-6.2-sol',
+				'anthropic/claude-fable-5.1'                                                                  => 'anthropic/claude-fable-5.2',
+				'anthropic/claude-3-7-sonnet', 'anthropic/claude-3.7-sonnet'                                  => 'anthropic/claude-sonnet-5.5',
+				default                                                                                       => $model,
+			};
+			if ( $or_migrated !== $model ) {
+				self::log_error( "OpenRouter model {$model} is deprecated/retired. Auto-migrating to {$or_migrated}." );
+				$model = $or_migrated;
+			}
+		}
+
+		// Auto-migrate retired models (August–December 2026 EOL).
+		if ( in_array( $model, array( 'gpt-5.4-mini', 'gpt-5.6-luna', 'gpt-5-mini', 'gpt-5-nano' ), true ) ) {
+			self::log_error( "Model {$model} retired. Auto-migrating to gpt-6-luna." );
 			$model = 'gpt-6-luna';
+			if ( self::PROVIDER_OPENAI === $provider ) {
+				$endpoint = str_replace( '/v1/chat/completions', '/v1/responses', $endpoint );
+			}
+		} elseif ( in_array( $model, array( 'gpt-5', 'o3', 'o3-mini', 'o4-mini' ), true ) ) {
+			self::log_error( "Model {$model} retired. Auto-migrating to gpt-6.2-sol." );
+			$model = 'gpt-6.2-sol';
 			if ( self::PROVIDER_OPENAI === $provider ) {
 				$endpoint = str_replace( '/v1/chat/completions', '/v1/responses', $endpoint );
 			}
@@ -2475,8 +2532,10 @@ return $result;
 			}
 		} elseif ( in_array( $model, array( 'gpt-4o', 'gpt-4o-mini' ), true ) && gmdate( 'Y-m-d' ) >= '2026-10-23' ) {
 			self::log_error( "Model {$model} retired (October 23, 2026). Auto-migrating to gpt-6-luna." );
-			$model    = 'gpt-6-luna';
-			$endpoint = str_replace( '/v1/chat/completions', '/v1/responses', $endpoint );
+			$model = 'gpt-6-luna';
+			if ( self::PROVIDER_OPENAI === $provider ) {
+				$endpoint = str_replace( '/v1/chat/completions', '/v1/responses', $endpoint );
+			}
 		}
 
 		$is_responses_api = str_contains( $endpoint, '/v1/responses' );
@@ -2667,8 +2726,9 @@ $headers = array( 'Content-Type' => 'application/json' );
 			$headers['X-Title']      = 'Modern Hotel Booking (' . get_bloginfo( 'name' ) . ')';
 		}
 
-		$args = array(
-			'timeout'        => 25, // 2026 BP: Generous 25s timeout for reasoning models.
+		$http_timeout = null !== self::$deadline ? (float) max( 3.0, min( 25.0, self::remaining_time() - 1.5 ) ) : 25.0;
+		$args         = array(
+			'timeout'        => $http_timeout, // 2026 BP: Bounded by active request deadline.
 			'connecttimeout' => 10,
 			'redirection'    => 0,
 			'sslverify'      => true,
@@ -2680,6 +2740,9 @@ $headers = array( 'Content-Type' => 'application/json' );
 		if ( self::PROVIDER_CUSTOM === $provider ) {
 			$args['method'] = 'POST';
 			$response       = Security::safe_remote_request( $endpoint, $args );
+		} elseif ( self::PROVIDER_OLLAMA === $provider && Security::is_loopback_url( $endpoint ) ) {
+			// Ollama is strictly loopback-validated above; wp_safe_remote_post() rejects localhost/port 11434.
+			$response = wp_remote_post( $endpoint, $args );
 		} else {
 			$response = wp_safe_remote_post( $endpoint, $args );
 		}
@@ -2722,7 +2785,7 @@ $headers = array( 'Content-Type' => 'application/json' );
 
 		if ( ! is_array( $data ) ) {
 			// translators: %d: HTTP status code
-			$err = sprintf( \MHBO\Core\I18n::get_label( 'ai_error_bad_json' ), (int) $http_code );
+			$err = sprintf( \MHBO\Core\I18n::get_label( 'ai_error_bad_json' ), $http_code );
 			self::log_error( $err );
 			return array(
 				'content'       => '',
@@ -2800,7 +2863,7 @@ $headers = array( 'Content-Type' => 'application/json' );
 			// Handle Legacy v1/chat/completions output.
 			$msg        = $data['choices'][0]['message'];
 			$text       = (string) ( $msg['content'] ?? '' );
-			$thought    = (string) ( $msg['reasoning_content'] ?? '' ); // Capture GPT-5.4 reasoning
+			$thought    = (string) ( $msg['reasoning_content'] ?? '' ); // Capture reasoning_content on chat/completions.
 			$tool_calls = $msg['tool_calls'] ?? array();
 		}
 
@@ -2835,15 +2898,18 @@ $headers = array( 'Content-Type' => 'application/json' );
 	 */
 	private static function http_anthropic( string $api_key, string $model, array $messages, string $system_prompt, array $tools ): array {
 		$model = $model ?: 'claude-sonnet-5-5';
-		if ( in_array( $model, array( 'claude-3-5-sonnet-20240620', 'claude-3-5-sonnet', 'claude-3-7-sonnet' ), true ) ) {
+		if ( in_array( $model, array( 'claude-3-5-sonnet-20240620', 'claude-3-5-sonnet', 'claude-3-7-sonnet' ), true ) || str_starts_with( $model, 'claude-sonnet-4' ) ) {
 			self::log_error( "Model {$model} is EOL/deprecated. Auto-migrating to claude-sonnet-5-5." );
 			$model = 'claude-sonnet-5-5';
+		} elseif ( str_starts_with( $model, 'claude-3-5-haiku' ) ) {
+			self::log_error( "Model {$model} is deprecated. Auto-migrating to claude-haiku-5-5." );
+			$model = 'claude-haiku-5-5';
 		} elseif ( 'claude-fable-5-1' === $model ) {
 			self::log_error( "Model {$model} is superseded. Auto-migrating to claude-fable-5-2." );
 			$model = 'claude-fable-5-2';
 		}
 		// Anthropic deprecated Claude 4/Opus 4.x. Current coding/high-intelligence flagship is Claude Opus 5.5.
-		if ( 'claude-opus-4-7' === $model || 'claude-opus-4-8' === $model ) {
+		if ( 'claude-opus-4-7' === $model || 'claude-opus-4-8' === $model || str_starts_with( $model, 'claude-opus-4' ) ) {
 			self::log_error( "Model {$model} is deprecated. Auto-migrating to claude-opus-5-5." );
 			$model = 'claude-opus-5-5';
 		}
@@ -2938,7 +3004,13 @@ $headers = array( 'Content-Type' => 'application/json' );
 			'messages'   => $anthropic_messages,
 		);
 
-if ( array() !== $tools ) {
+		// Claude 5.5 Adaptive Thinking speed-first baseline across all tiers (prevents high-effort latency/truncation on 4096 max_tokens).
+		if ( 'adaptive' === ModelCatalog::get_thinking_mode( self::PROVIDER_ANTHROPIC, $model ) ) {
+			$body['thinking']      = array( 'type' => 'adaptive' );
+			$body['output_config'] = array( 'effort' => 'low' );
+			
+		}
+		if ( array() !== $tools ) {
 			$body['tools'] = array_map(
 				function ( $t ) {
 					$schema = $t['function']['parameters'] ?? $t['parameters'] ?? array(
@@ -2971,14 +3043,15 @@ if ( array() !== $tools ) {
 
 		// phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- 2026 BP: Direct Anthropic API endpoint for adaptive reasoning and tool execution fallback when WP 7.0 wp_ai_client_prompt() is not present.
 		$anthropic_endpoint = (string) apply_filters( 'mhbo_ai_anthropic_endpoint', self::get_provider_endpoint( self::PROVIDER_ANTHROPIC, $model ) );
-		$anthropic_args     = array(
-			'timeout'        => 25, // 2026 BP: Generous 25s timeout for reasoning models.
+		$http_timeout   = null !== self::$deadline ? (float) max( 3.0, min( 25.0, self::remaining_time() - 1.5 ) ) : 25.0;
+		$anthropic_args = array(
+			'timeout'        => $http_timeout, // 2026 BP: Bounded by active request deadline.
 			'connecttimeout' => 10,
 			'redirection'    => 0,
 			'sslverify'      => true,
 			'headers'        => array(
 				'x-api-key'         => $api_key,
-				'anthropic-version' => '2023-06-01',
+				'anthropic-version' => '2026-10-21',
 				'Content-Type'      => 'application/json',
 			),
 			'body'           => (string) ( wp_json_encode( $body ) ?: '{}' ),

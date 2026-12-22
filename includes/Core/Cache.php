@@ -22,11 +22,16 @@ class Cache {
 	private static array $runtime_cache = array();
 
 	/**
-	 * Number of database transient rows removed during the latest clear_database_transients() run.
+     * Number of database transient rows removed during the latest clear_database_transients() run.
+     */
+    private static int $last_purged_db_rows = 0;
+
+	/**
+	 * Connected page cache providers flushed during the latest flush_page_caches() run.
 	 *
-	 * @var int
+	 * @var list<string>
 	 */
-	private static int $last_purged_db_rows = 0;
+	private static array $last_flushed_page_caches = array();
 
 	/**
 	 * Get the row count deleted by the most recent clear_database_transients() call.
@@ -36,13 +41,21 @@ class Cache {
 	}
 
 	/**
-	 * Get a memoized option value for single-request performance.
+	 * Get the connected page cache provider slugs purged by the most recent flush_page_caches() call.
 	 *
-	 * @param string $option        Option name.
-	 * @param mixed  $default_value Default fallback if option does not exist.
-	 * @return mixed
+	 * @return list<string>
 	 */
-	public static function get_option( string $option, mixed $default_value = null ): mixed {
+	public static function get_last_flushed_page_caches(): array {
+		return self::$last_flushed_page_caches;
+	}
+
+	/**
+     * Get a memoized option value for single-request performance.
+     *
+     * @param string $option        Option name.
+     * @param mixed  $default_value Default fallback if option does not exist.
+     */
+    public static function get_option( string $option, mixed $default_value = null ): mixed {
 		if ( array_key_exists( $option, self::$runtime_cache ) ) {
 			return self::$runtime_cache[ $option ];
 		}
@@ -123,9 +136,51 @@ class Cache {
 	const GROUP = 'mhbo_cache';
 
 	/**
-	 * Last changed salt for Rule 13.
+	 * Probe whether WordPress transient storage can write, read back, and delete a fresh key.
+	 *
+	 * Uses a unique key and value per probe to avoid WordPress core's update_option()
+	 * returning false on unchanged values in database-transient mode and to prevent races
+	 * between concurrent admin requests. Always deletes the probe transient in a finally block.
+	 *
+	 * @return bool True when write + read-after-write succeed, false otherwise.
 	 */
-	const LAST_CHANGED_KEY = 'bookings_last_changed';
+	public static function probe_transient_storage(): bool {
+		$nonce       = strtolower( wp_generate_password( 12, false, false ) );
+		$probe_key   = 'mhbo_cache_probe_' . $nonce;
+		$probe_value = 'ok_' . $nonce;
+
+		try {
+			$written = set_transient( $probe_key, $probe_value, 60 );
+			if ( ! $written ) {
+				return false;
+			}
+
+			return get_transient( $probe_key ) === $probe_value;
+		} catch ( \Throwable ) {
+			return false;
+		} finally {
+			try {
+				delete_transient( $probe_key );
+			} catch ( \Throwable ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Best-effort cleanup when a cache drop-in throws.
+			}
+		}
+	}
+
+	/**
+	 * Return the TTL (in seconds) for cached calendar payloads.
+	 *
+	 * Uses 12 hours when a persistent external object cache (Redis/Memcached) is active,
+	 * and a leaner 2 hours in standard database-transient mode to prevent wp_options bloat.
+	 *
+	 * @return int Positive expiration time in seconds.
+	 */
+	public static function get_calendar_payload_ttl(): int {
+		$using_ext_cache = function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache();
+		$default_ttl     = $using_ext_cache ? 12 * HOUR_IN_SECONDS : 2 * HOUR_IN_SECONDS;
+		$filtered        = apply_filters( 'mhbo_calendar_payload_ttl', $default_ttl, $using_ext_cache );
+
+		return max( 60, is_numeric( $filtered ) ? (int) $filtered : $default_ttl );
+	}
 
 	/**
 	 * Explicit allowlist of cache-only transient prefixes safe to purge.
@@ -150,6 +205,8 @@ class Cache {
 		'mhbo_mcp_feed_',
 		'mhbo_detected_guest_portal_page',
 		'mhbo_ical_platform_sources',
+		'mhbo_cache_health_probe',
+		'mhbo_cache_probe_',
 	);
 
 	/**
@@ -251,7 +308,7 @@ class Cache {
 	}
 
 	/**
-	 * Purge all MHBO caches, bump table generations, flush WP 7.1+ object cache groups, and clean transient DB records.
+	 * Purge all MHBO caches, bump table generations, flush WordPress 6.1+ / 7.2+ object cache groups, and clean transient DB records.
 	 *
 	 * @param list<string> $skip_tables Optional table identifiers already bumped in the current operation.
 	 * @return bool Always true on completion.
@@ -279,7 +336,7 @@ class Cache {
 		self::$runtime_cache = array();
 		self::$tables_exist  = array();
 
-		// 3. WordPress 6.1+ / 7.1+ Object Cache Group Flushing (only when drop-in supports flush_group).
+		// 3. WordPress 6.1+ / 7.2+ Object Cache Group Flushing (only when drop-in supports flush_group).
 		$groups = array(
 			self::GROUP,
 			'mhbo',
@@ -295,7 +352,10 @@ class Cache {
 			&& wp_cache_supports( 'flush_group' )
 		) {
 			foreach ( $groups as $group ) {
-				wp_cache_flush_group( $group );
+				try {
+					wp_cache_flush_group( $group );
+				} catch ( \Throwable ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Ensure drop-in exceptions do not abort remaining cache flushes.
+				}
 			}
 		}
 
@@ -337,6 +397,7 @@ class Cache {
 			'mhbo_ical_platform_sources',
 			'mhbo_mcp_feed_hotels',
 			'mhbo_mcp_feed_prices',
+			'mhbo_cache_health_probe',
 		);
 
 		foreach ( $static_keys as $key ) {
@@ -390,85 +451,107 @@ class Cache {
 	}
 
 	/**
-	 * Invalidate external page caches (LiteSpeed, WP Rocket, W3TC, SG Optimizer, WP Super Cache, Autoptimize).
+	 * Invalidate external page caches (LiteSpeed, WP Rocket, W3TC, WP Super Cache, SG Optimizer, Autoptimize).
+	 *
+	 * Isolates each provider in its own try/catch so a failure in one caching plugin never prevents
+	 * the remaining caches from purging.
+	 *
+	 * @return list<string> Provider slugs purged during this call.
 	 */
-	public static function flush_page_caches(): void {
-		// LiteSpeed Cache
-		if ( has_action( 'litespeed_purge_all' ) ) {
-			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Third-party LiteSpeed Cache hook.
-			do_action( 'litespeed_purge_all' );
+	public static function flush_page_caches(): array {
+		self::$last_flushed_page_caches = array();
+
+		// LiteSpeed Cache.
+		try {
+			if ( has_action( 'litespeed_purge_all' ) ) {
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Third-party LiteSpeed Cache hook.
+				do_action( 'litespeed_purge_all', 'MHBO cache flush' );
+				self::$last_flushed_page_caches[] = 'litespeed';
+			} elseif ( class_exists( 'LiteSpeed\\Purge' ) ) {
+				$litespeed_cb = array( 'LiteSpeed\\Purge', 'purge_all' );
+				if ( is_callable( $litespeed_cb ) ) {
+					\call_user_func( $litespeed_cb, 'MHBO cache flush' );
+					self::$last_flushed_page_caches[] = 'litespeed';
+				}
+			}
+		} catch ( \Throwable ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Isolate third-party cache failures.
 		}
 
-		// WP Rocket
-		if ( function_exists( 'rocket_clean_domain' ) ) {
-			\call_user_func( 'rocket_clean_domain' );
+		// WP Rocket.
+		try {
+			if ( function_exists( 'rocket_clean_domain' ) ) {
+				\call_user_func( 'rocket_clean_domain' );
+				self::$last_flushed_page_caches[] = 'wp_rocket';
+			}
+		} catch ( \Throwable ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Isolate third-party cache failures.
 		}
 
-		// W3 Total Cache
-		if ( function_exists( 'w3tc_flush_all' ) ) {
-			\call_user_func( 'w3tc_flush_all' );
+		// W3 Total Cache.
+		try {
+			if ( function_exists( 'w3tc_flush_all' ) ) {
+				\call_user_func( 'w3tc_flush_all' );
+				self::$last_flushed_page_caches[] = 'w3tc';
+			} elseif ( function_exists( 'w3tc_pgcache_flush' ) ) {
+				\call_user_func( 'w3tc_pgcache_flush' );
+				self::$last_flushed_page_caches[] = 'w3tc';
+			}
+		} catch ( \Throwable ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Isolate third-party cache failures.
 		}
 
-		// WP Super Cache
-		if ( function_exists( 'wp_cache_clean_cache' ) ) {
-			global $file_prefix;
-			\call_user_func( 'wp_cache_clean_cache', is_string( $file_prefix ) ? $file_prefix : '', true );
+		// WP Super Cache (prefer multisite-safe wp_cache_clear_cache() over low-level wp_cache_clean_cache()).
+		try {
+			if ( function_exists( 'wp_cache_clear_cache' ) ) {
+				$blog_id = is_multisite() ? get_current_blog_id() : 0;
+				\call_user_func( 'wp_cache_clear_cache', $blog_id );
+				self::$last_flushed_page_caches[] = 'wp_super_cache';
+			} elseif ( function_exists( 'wp_cache_clean_cache' ) ) {
+				global $file_prefix;
+				\call_user_func( 'wp_cache_clean_cache', is_string( $file_prefix ) ? $file_prefix : '', true );
+				self::$last_flushed_page_caches[] = 'wp_super_cache';
+			}
+		} catch ( \Throwable ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Isolate third-party cache failures.
 		}
 
-		// SiteGround Optimizer
-		if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
-			\call_user_func( 'sg_cachepress_purge_cache' );
+		// SiteGround Optimizer / Speed Optimizer.
+		try {
+			if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+				\call_user_func( 'sg_cachepress_purge_cache' );
+				self::$last_flushed_page_caches[] = 'sg_optimizer';
+			} elseif ( has_action( 'sg_cachepress_purge_cache' ) ) {
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Third-party SiteGround Speed Optimizer hook.
+				do_action( 'sg_cachepress_purge_cache' );
+				self::$last_flushed_page_caches[] = 'sg_optimizer';
+			}
+		} catch ( \Throwable ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Isolate third-party cache failures.
 		}
 
-		// Autoptimize
-		if ( class_exists( 'autoptimizeCache' ) && method_exists( 'autoptimizeCache', 'clearall' ) ) {
-			\autoptimizeCache::clearall();
+		// Autoptimize.
+		try {
+			if ( class_exists( 'autoptimizeCache' ) && method_exists( 'autoptimizeCache', 'clearall' ) ) {
+				\call_user_func( array( 'autoptimizeCache', 'clearall' ) );
+				self::$last_flushed_page_caches[] = 'autoptimize';
+			}
+		} catch ( \Throwable ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Isolate third-party cache failures.
 		}
+
+		return self::$last_flushed_page_caches;
 	}
 
 	/**
-	 * Rule 13: Clear all dashboard and analytics transients.
-	 * 
+	 * Rule 13: Clear all active dashboard and analytics transients.
+	 *
 	 * @since 2.3.8
 	 */
 	public static function clear_dashboard_transients(): void {
 		$dates = array_unique( array( HotelTime::today(), wp_date( 'Y-m-d' ) ) );
-		
-		delete_transient( 'mhbo_widget_batch_counts' );
-		delete_transient( 'mhbo_widget_total_bookings' );
-		delete_transient( 'mhbo_widget_pending_bookings' );
-		delete_transient( 'mhbo_dashboard_total_bookings' );
-		delete_transient( 'mhbo_dashboard_pending_bookings' );
+
 		delete_transient( 'mhbo_analytics_rollup_data' );
 
 		foreach ( $dates as $today ) {
-			// Dashboard Widget Transients
-			delete_transient( 'mhbo_widget_today_bookings_' . $today );
-			delete_transient( 'mhbo_widget_ops_' . $today );
-			delete_transient( 'mhbo_widget_ops_v260_' . $today );
 			delete_transient( 'mhbo_widget_ops_v270_' . $today );
-			delete_transient( 'mhbo_widget_pro_' . $today );
 			delete_transient( 'mhbo_widget_pro_v270_' . $today );
-			
-			// Full Dashboard Stats
-			delete_transient( 'mhbo_dashboard_stats_' . $today );
-			delete_transient( 'mhbo_dashboard_ops_' . $today );
-			delete_transient( 'mhbo_dashboard_ops_v260_' . $today );
 			delete_transient( 'mhbo_dashboard_ops_v270_' . $today );
-
-			// Legacy transients (Cleanup)
-			delete_transient( 'mhbo_dashboard_earned_revenue_' . $today );
-			delete_transient( 'mhbo_dashboard_future_revenue_' . $today );
 		}
-	}
-
-	/**
-	 * Alias for flush_all() to support legacy calls.
-	 * 
-	 * @return bool Always true on completion.
-	 */
-	public static function flush(): bool {
-		return self::flush_all();
 	}
 
 	/**
@@ -621,12 +704,12 @@ class Cache {
 	 */
 	public static function invalidate_date_range( string $check_in, string $check_out, int $room_id = 0 ): void {
 		try {
-			$start = new \DateTime( $check_in );
-			$end   = new \DateTime( $check_out );
-			$end->modify( '+1 day' );
+			$tz    = HotelTime::timezone();
+			$start = new \DateTimeImmutable( $check_in, $tz );
+			$end   = ( new \DateTimeImmutable( $check_out, $tz ) )->modify( '+1 day' );
 
 			$interval = new \DateInterval( 'P1M' );
-			$period   = new \DatePeriod( new \DateTime( $start->format( 'Y-m-01' ) ), $interval, $end );
+			$period   = new \DatePeriod( new \DateTimeImmutable( $start->format( 'Y-m-01' ), $tz ), $interval, $end );
 
 			$version = self::get_version( self::TABLE_BOOKINGS );
 			foreach ( $period as $dt ) {
@@ -639,19 +722,6 @@ class Cache {
 			// Fallback to table invalidation
 			self::bump( self::TABLE_BOOKINGS );
 		}
-	}
-
-	/**
-	 * Invalidate a specific row cache without bumping the whole table.
-	 * Not recommended for queries involving multiple rows, but useful for 
-	 * precise row updates if the versioning pattern is strictly row-id based.
-	 *
-	 * NOTE: In Rule 13 implementation, we prefer bumping the entire table 
-	 * version to ensure all dependent complex queries (like availability) are cleared.
-	 */
-	public static function delete_row( string|int $id, string $table ): void {
-		$version = self::get_version( $table );
-		wp_cache_delete( "r_{$table}_{$id}_v{$version}", self::GROUP );
 	}
 
 	/**
@@ -834,27 +904,10 @@ class Cache {
 	}
 
 	/**
-	 * COMPATIBILITY: Legacy calendar cache invalidation.
-	 */
-	/**
 	 * COMPATIBILITY: Legacy pricing version retrieval.
 	 */
 	public static function get_prices_version(): int {
 		return self::get_version( self::TABLE_PRICING_RULES );
-	}
-
-	/**
-	 * COMPATIBILITY: Legacy rooms version retrieval.
-	 */
-	public static function get_availability_version(): int {
-		return self::get_version( self::TABLE_ROOMS );
-	}
-
-	/**
-	 * COMPATIBILITY: Legacy settings version retrieval.
-	 */
-	public static function get_settings_version(): int {
-		return self::get_version( self::TABLE_SETTINGS );
 	}
 
 	/**

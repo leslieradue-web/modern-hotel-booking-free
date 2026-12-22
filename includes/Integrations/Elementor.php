@@ -41,7 +41,7 @@ class Elementor {
 		$elements_manager->add_category(
 			'modern-hotel-booking',
 			array(
-				'title' => (string) I18n::get_label( 'label_hotel_booking' ),
+				'title' => I18n::get_label('label_hotel_booking'),
 				'icon'  => 'eicon-hotel',
 			)
 		);
@@ -119,8 +119,8 @@ class Elementor {
 		);
 		
 		// Ensure localization logic is hooked early enough for these scripts
-		if ( class_exists( '\\MHBO\\Frontend\\Shortcode' ) ) {
-			add_action( 'wp_enqueue_scripts', array( '\\MHBO\\Frontend\\Shortcode', 'localize_frontend_assets' ), 20 );
+		if ( class_exists( \MHBO\Frontend\Shortcode::class ) ) {
+			add_action( 'wp_enqueue_scripts', array( \MHBO\Frontend\Shortcode::class, 'localize_frontend_assets' ), 20 );
 		}
 	}
 }

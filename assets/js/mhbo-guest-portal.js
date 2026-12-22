@@ -24,7 +24,15 @@
 		root.setAttribute('data-initialized', '1');
 
 		var restUrl = root.getAttribute('data-rest-url') || (window.location.origin + '/wp-json/mhbo/v1/portal');
+		var portalLocale = root.getAttribute('data-locale') || '';
 		var nonce = root.getAttribute('data-nonce') || '';
+
+		function withLocaleParam(url) {
+			if (!portalLocale || url.indexOf('mhbo_locale=') !== -1) {
+				return url;
+			}
+			return url + (url.indexOf('?') !== -1 ? '&' : '?') + 'mhbo_locale=' + encodeURIComponent(portalLocale);
+		}
 		var alertEl = document.getElementById('mhbo-portal-alert');
 		var lookupView = document.getElementById('mhbo-portal-lookup-view');
 		var detailsView = document.getElementById('mhbo-portal-details-view');
@@ -87,7 +95,7 @@
 			if (reqController) {
 				fetchOpts.signal = reqController.signal;
 			}
-			fetch(restUrl + '/booking?' + query, fetchOpts)
+			fetch(withLocaleParam(restUrl + '/booking' + (restUrl.includes('?') ? '&' : '?') + query), fetchOpts)
 			.then(function(res) {
 				return res.json().then(function(data) {
 					return { ok: res.ok, status: res.status, data: data };
@@ -142,7 +150,7 @@
 				fallbackBtn.setAttribute( 'aria-busy', 'true' );
 			}
 			var payload = Object.assign( {}, getPortalLookupParams(), { pay_scope: payScope || 'room' } );
-			fetch( restUrl + '/balance-link', {
+			fetch( withLocaleParam( restUrl + '/balance-link' ), {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json'
@@ -186,14 +194,14 @@
 			var avatarEl = document.getElementById('mhbo-guest-avatar');
 			if (avatarEl) avatarEl.textContent = b.guest_initials || 'G';
 			var greetingEl = document.getElementById('mhbo-guest-greeting');
-			if (greetingEl) greetingEl.textContent = b.greeting || ('Welcome, ' + (b.first_name || b.customer_name));
+			if (greetingEl) greetingEl.textContent = b.greeting || __t('welcome_guest', 'Welcome, %s').replace('%s', b.first_name || b.customer_name);
 			var loyaltyBadgeEl = document.getElementById('mhbo-guest-loyalty-badge');
 			if (loyaltyBadgeEl) {
 				if (b.loyalty_badge) {
 					loyaltyBadgeEl.textContent = b.loyalty_badge;
 					loyaltyBadgeEl.style.display = 'inline-flex';
 				} else if (b.is_vip) {
-					loyaltyBadgeEl.textContent = '★ VIP Guest';
+					loyaltyBadgeEl.textContent = '★ ' + __t('vip_guest_badge', 'VIP Guest');
 					loyaltyBadgeEl.style.display = 'inline-flex';
 				} else {
 					loyaltyBadgeEl.style.display = 'none';
@@ -320,7 +328,7 @@
 							navigator.clipboard.writeText(shareUrl);
 							if (shareText) shareText.textContent = __t('copied', 'Copied!');
 							setTimeout(function() {
-								if (shareText) shareText.textContent = 'Share Portal Link';
+								if (shareText) shareText.textContent = __t('share_portal_link', 'Share Portal Link');
 							}, 2000);
 						}
 					};
@@ -395,12 +403,12 @@
 			var ciTimeEl = document.getElementById('mhbo-res-checkin-time');
 			if (ciTimeEl) {
 				ciTimeEl.textContent = b.check_in_time || '14:00';
-				syncPortalTimeBadge(ciTimeEl, b.is_early_checkin ? { cls: 'is-early', text: 'Early Check-in' } : (b.is_checkin_shifted ? { cls: 'is-shifted', text: 'Adjusted for Turnaround' } : null), b.is_request_only);
+				syncPortalTimeBadge(ciTimeEl, b.is_early_checkin ? { cls: 'is-early', text: __t('early_checkin', 'Early Check-in') } : (b.is_checkin_shifted ? { cls: 'is-shifted', text: __t('adjusted_for_turnaround', 'Adjusted for Turnaround') } : null), b.is_request_only);
 			}
 			var coTimeEl = document.getElementById('mhbo-res-checkout-time');
 			if (coTimeEl) {
 				coTimeEl.textContent = b.check_out_time || '11:00';
-				syncPortalTimeBadge(coTimeEl, b.is_late_checkout ? { cls: 'is-late', text: 'Late Check-out' } : null, b.is_request_only);
+				syncPortalTimeBadge(coTimeEl, b.is_late_checkout ? { cls: 'is-late', text: __t('late_checkout', 'Late Check-out') } : null, b.is_request_only);
 			}
 			function syncPortalTimeBadge(targetEl, primaryBadge, isRequestOnly) {
 				var parent = targetEl.parentElement;
@@ -415,7 +423,7 @@
 					if (isRequestOnly) {
 						var req = document.createElement('span');
 						req.className = 'mhbo-portal-time-badge is-request';
-						req.textContent = 'Subject to confirmation';
+						req.textContent = __t('subject_to_confirmation', 'Subject to confirmation');
 						parent.appendChild(req);
 					}
 				}
@@ -427,10 +435,14 @@
 			var emailEl = document.getElementById('mhbo-res-email');
 			if (emailEl) emailEl.textContent = b.customer_email;
 			var guestsEl = document.getElementById('mhbo-res-guests');
-			if (guestsEl) guestsEl.textContent = b.guests + ' Adults' + (b.children > 0 ? ', ' + b.children + ' Children' : '');
+			if (guestsEl) {
+				var adultLabel = b.guests === 1 ? __t('adult_singular', 'Adult') : __t('adults_plural', 'Adults');
+				var childLabel = b.children === 1 ? __t('child_singular', 'Child') : __t('children_plural', 'Children');
+				guestsEl.textContent = b.guests + ' ' + adultLabel + (b.children > 0 ? ', ' + b.children + ' ' + childLabel : '');
+			}
 			
 			var phoneEl = document.getElementById('mhbo-res-phone');
-			if (phoneEl) phoneEl.textContent = b.customer_phone || 'None provided';
+			if (phoneEl) phoneEl.textContent = b.customer_phone || __t('none_provided', 'None provided');
 
 			var arrivalWrap = document.getElementById('mhbo-res-arrival-wrap');
 			var arrivalEl = document.getElementById('mhbo-res-arrival');
@@ -456,7 +468,7 @@
 
 			// Hotel Property Details & Front Desk Contact Card
 			var hotelAddr = document.getElementById('mhbo-hotel-address');
-			if (hotelAddr) hotelAddr.textContent = b.hotel_address || 'Hotel Front Desk';
+			if (hotelAddr) hotelAddr.textContent = b.hotel_address || __t('hotel_front_desk', 'Hotel Front Desk');
 			var hotelMapLink = document.getElementById('mhbo-hotel-map-link');
 			if (hotelMapLink) {
 				if (b.google_maps_url) {
@@ -472,7 +484,7 @@
 					hotelPhoneLink.textContent = b.hotel_phone;
 					hotelPhoneLink.href = 'tel:' + b.hotel_phone.replace(/[^0-9+]/g, '');
 				} else {
-					hotelPhoneLink.textContent = 'Contact on arrival';
+					hotelPhoneLink.textContent = __t('contact_on_arrival', 'Contact on arrival');
 					hotelPhoneLink.removeAttribute('href');
 				}
 			}
@@ -540,7 +552,7 @@
 			var sfLabelEl = document.getElementById('mhbo-res-service-fee-label');
 			var sfAmountEl = document.getElementById('mhbo-res-service-fee-amount');
 			if (sfRow && b.service_fee_amount > 0.001 && b.service_fee_formatted) {
-				if (sfLabelEl) sfLabelEl.textContent = b.service_fee_label || 'Service Fee';
+				if (sfLabelEl) sfLabelEl.textContent = b.service_fee_label || __t('service_fee', 'Service Fee');
 				if (sfAmountEl) sfAmountEl.textContent = b.service_fee_formatted;
 				sfRow.style.display = 'flex';
 			} else if (sfRow) {
@@ -552,7 +564,7 @@
 			var taxLabelEl = document.getElementById('mhbo-res-tax-label');
 			var taxAmountEl = document.getElementById('mhbo-res-tax-amount');
 			if (taxRow && b.tax_amount > 0.001 && b.tax_formatted) {
-				if (taxLabelEl) taxLabelEl.textContent = b.tax_label || 'Tax';
+				if (taxLabelEl) taxLabelEl.textContent = b.tax_label || __t('tax_label', 'Tax');
 				if (taxAmountEl) taxAmountEl.textContent = b.tax_formatted;
 				taxRow.style.display = 'flex';
 			} else if (taxRow) {
@@ -625,10 +637,10 @@
 								'<button type="button" class="mhbo-copy-btn mhbo-access-copy-pin" data-pin="' + escapeHtml(rm.pin) + '">Copy PIN</button>' +
 								'</div>';
 							if (rm.valid_window) {
-								html += '<div style="font-size:12px; color:#475569; margin-bottom:4px;"><strong>Valid:</strong> ' + escapeHtml(rm.valid_window) + '</div>';
+								html += '<div style="font-size:12px; color:#475569; margin-bottom:4px;"><strong>' + escapeHtml(__t('access_valid_label', 'Valid:')) + '</strong> ' + escapeHtml(rm.valid_window) + '</div>';
 							}
 							if (rm.location) {
-								html += '<div style="font-size:13px; color:#334155; margin-bottom:6px;"><strong>Location:</strong> ' + escapeHtml(rm.location) + '</div>';
+								html += '<div style="font-size:13px; color:#334155; margin-bottom:6px;"><strong>' + escapeHtml(__t('access_location_label', 'Location:')) + '</strong> ' + escapeHtml(rm.location) + '</div>';
 							}
 							if (rm.unlock_instructions) {
 								html += '<div style="font-size:13px; color:#334155; line-height:1.55; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px; white-space:pre-line;">' + escapeHtml(rm.unlock_instructions) + '</div>';
@@ -637,11 +649,12 @@
 							accessBody.appendChild(block);
 						});
 					} else if (ac.state === 'blocked_unpaid') {
-						accessBody.innerHTML = '<p style="margin:6px 0; font-size:13px; color:#92400e;">Please settle your required reservation payment to unlock your personal self check-in PIN.</p>';
+						accessBody.innerHTML = '<p style="margin:6px 0; font-size:13px; color:#92400e;">' + escapeHtml(__t('pin_payment_required', 'Please settle your required reservation payment to unlock your personal self check-in PIN.')) + '</p>';
 					} else if (ac.state === 'scheduled') {
-						accessBody.innerHTML = '<p style="margin:6px 0; font-size:13px; color:#334155;">For your security, your personal Key Access PIN will unlock here automatically on <strong>' + escapeHtml(ac.release_at_display || '') + '</strong>.</p>';
+						var unlockTpl = escapeHtml(__t('pin_unlocks_on', 'For your security, your personal Key Access PIN will unlock here automatically on %s.'));
+						accessBody.innerHTML = '<p style="margin:6px 0; font-size:13px; color:#334155;">' + unlockTpl.replace('%s', '<strong>' + escapeHtml(ac.release_at_display || '') + '</strong>') + '</p>';
 					} else if (ac.state === 'pending_turnover') {
-						accessBody.innerHTML = '<p style="margin:6px 0; font-size:13px; color:#334155;">Your room is currently being prepared. Your personal Key Access PIN will appear here automatically as soon as turnover is completed.</p>';
+						accessBody.innerHTML = '<p style="margin:6px 0; font-size:13px; color:#334155;">' + escapeHtml(__t('pin_room_preparing', 'Your room is currently being prepared. Your personal Key Access PIN will appear here automatically as soon as turnover is completed.')) + '</p>';
 					} else {
 						accessCard.style.display = 'none';
 					}
@@ -651,11 +664,11 @@
 						var cr = ac.checkout_reset_card;
 						var crBox = document.createElement('div');
 						crBox.style.cssText = 'margin-top:14px; padding:12px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px;';
-						crBox.innerHTML = '<div style="font-weight:700; color:#92400e; margin-bottom:6px;">Check-Out Keybox Reset Code: <code style="background:#0f172a; color:#fff; padding:2px 8px; border-radius:4px; letter-spacing:3px;">' + escapeHtml(cr.next_pin) + '</code></div>' +
+						crBox.innerHTML = '<div style="font-weight:700; color:#92400e; margin-bottom:6px;">' + escapeHtml(__t('checkout_reset_code', 'Check-Out Keybox Reset Code:')) + ' <code style="background:#0f172a; color:#fff; padding:2px 8px; border-radius:4px; letter-spacing:3px;">' + escapeHtml(cr.next_pin) + '</code></div>' +
 							(cr.reset_instructions ? '<div style="font-size:12.5px; color:#334155; white-space:pre-line; margin-bottom:8px;">' + escapeHtml(cr.reset_instructions) + '</div>' : '') +
 							(cr.confirmed
-								? '<span style="color:#15803d; font-weight:700; font-size:13px;">&#10003; Thank you — key return &amp; reset confirmed!</span>'
-								: '<a href="' + escapeHtml(cr.confirm_url || '#') + '" class="mhbo-copy-btn" style="display:inline-block; background:#0f766e; color:#fff; text-decoration:none; padding:8px 14px; border-radius:6px; font-weight:700;">Confirm I Have Locked &amp; Reset the Box</a>');
+								? '<span style="color:#15803d; font-weight:700; font-size:13px;">&#10003; ' + escapeHtml(__t('access_reset_confirmed', 'Thank you — key return & reset confirmed!')) + '</span>'
+								: '<a href="' + escapeHtml(cr.confirm_url || '#') + '" class="mhbo-copy-btn" style="display:inline-block; background:#0f766e; color:#fff; text-decoration:none; padding:8px 14px; border-radius:6px; font-weight:700;">' + escapeHtml(__t('access_confirm_reset', 'Confirm I Have Locked & Reset the Box')) + '</a>');
 						accessBody.appendChild(crBox);
 					}
 
@@ -667,10 +680,10 @@
 									btn.dataset.origLabel = btn.textContent;
 								}
 								navigator.clipboard.writeText(val).then(function() {
-									btn.textContent = 'Copied!';
+									btn.textContent = __t('copied', 'Copied!');
 									clearTimeout(btn._copyTimer);
 									btn._copyTimer = setTimeout(function() {
-										btn.textContent = btn.dataset.origLabel || 'Copy PIN';
+										btn.textContent = btn.dataset.origLabel || __t('copy_pin', 'Copy PIN');
 									}, 1800);
 								});
 							}
@@ -734,7 +747,7 @@
 						var chip = document.createElement('div');
 						chip.className = 'mhbo-voucher-chip';
 						chip.innerHTML = '<span class="mhbo-voucher-code">' + escapeHtml(cpn.code) + '</span>' +
-							'<span><strong>' + escapeHtml(cpn.discount_formatted) + ' Off</strong> &bull; ' + (cpn.expiry_formatted ? 'Valid until ' + escapeHtml(cpn.expiry_formatted) : 'No expiry') + '</span>' +
+							'<span><strong>' + escapeHtml(__t('discount_off', '%s Off').replace('%s', cpn.discount_formatted)) + '</strong> &bull; ' + escapeHtml(cpn.expiry_formatted ? __t('valid_until_date', 'Valid until %s').replace('%s', cpn.expiry_formatted) : __t('no_expiry', 'No expiry')) + '</span>' +
 							'<button type="button" class="mhbo-copy-btn" data-code="' + escapeHtml(cpn.code) + '">' + escapeHtml(__t('copy', 'Copy')) + '</button>';
 						vouchersList.appendChild(chip);
 					});
@@ -866,7 +879,10 @@
 					var revWarnEl = document.getElementById('mhbo-res-revolut-currency-warn');
 					if (revWarnEl) {
 						if (rp.currency_mismatch && rp.currency) {
-							revWarnEl.textContent = 'Important: Make sure Revolut is set to ' + rp.currency + ' (Amount: ' + (displayAmt || rp.currency) + ') before confirming, as Revolut may default to ' + (rp.account_currency || 'your local currency') + '.';
+							revWarnEl.textContent = __t('revolut_currency_warning', 'Important: Make sure Revolut is set to %1$s (Amount: %2$s) before confirming, as Revolut may default to %3$s.')
+								.replace('%1$s', rp.currency)
+								.replace('%2$s', displayAmt || rp.currency)
+								.replace('%3$s', rp.account_currency || __t('your_local_currency', 'your local currency'));
 							revWarnEl.style.display = 'block';
 						} else {
 							revWarnEl.style.display = 'none';
@@ -923,9 +939,13 @@
 							revBtn.href = rp.url;
 							if (revBtnLabel) {
 								if (rp.amount_omitted_for_mismatch && rp.amount_formatted) {
-									revBtnLabel.textContent = 'Open Revolut (' + rp.amount_formatted + ' ' + (rp.currency || '') + ')';
+									revBtnLabel.textContent = __t('open_revolut_amount', 'Open Revolut (%1$s %2$s)')
+										.replace('%1$s', rp.amount_formatted)
+										.replace('%2$s', rp.currency || '');
 								} else {
-									revBtnLabel.textContent = rp.amount_formatted ? ('Pay ' + rp.amount_formatted + ' via Revolut') : 'Pay via Revolut';
+									revBtnLabel.textContent = rp.amount_formatted
+										? __t('pay_amount_via_revolut', 'Pay %s via Revolut').replace('%s', rp.amount_formatted)
+										: __t('pay_via_revolut', 'Pay via Revolut');
 								}
 							}
 							revBtn.style.display = 'inline-flex';
@@ -940,7 +960,9 @@
 						if (hasGroupUrl && (!hasRoomUrl || rp.group_url !== rp.url)) {
 							revGroupBtn.href = rp.group_url;
 							if (revGroupLabel) {
-								revGroupLabel.textContent = rp.group_amount_formatted ? ('Pay Group (' + rp.group_amount_formatted + ') via Revolut') : 'Pay Group via Revolut';
+								revGroupLabel.textContent = rp.group_amount_formatted
+									? __t('pay_group_amount_revolut', 'Pay Group (%s) via Revolut').replace('%s', rp.group_amount_formatted)
+									: __t('pay_group_via_revolut', 'Pay Group via Revolut');
 							}
 							revGroupBtn.style.display = 'inline-flex';
 						} else {
@@ -1197,7 +1219,7 @@
 				if (nonce) {
 					cancelHeaders['X-WP-Nonce'] = nonce;
 				}
-				fetch(restUrl + '/cancel', {
+				fetch(withLocaleParam(restUrl + '/cancel'), {
 					method: 'POST',
 					headers: cancelHeaders,
 					body: JSON.stringify({
@@ -1407,7 +1429,7 @@
 					body: JSON.stringify(payload)
 				};
 				if (reqCtrl) opts.signal = reqCtrl.signal;
-				fetch(restUrl + '/preview-stay', opts)
+				fetch(withLocaleParam(restUrl + '/preview-stay'), opts)
 					.then(function(res) { return res.json(); })
 					.then(function(data) {
 						if (reqCtrl && reqCtrl.signal.aborted) return;
@@ -1544,7 +1566,7 @@
 				if (nonce) {
 					modHeaders['X-WP-Nonce'] = nonce;
 				}
-				fetch(restUrl + '/update-stay', {
+				fetch(withLocaleParam(restUrl + '/update-stay'), {
 					method: 'POST',
 					headers: modHeaders,
 					body: JSON.stringify({
@@ -1690,7 +1712,7 @@
 				editProfSubmit.disabled = true;
 				editProfSubmit.textContent = __t('submitting', 'Submitting...');
 
-				fetch(restUrl + '/update-profile', {
+				fetch(withLocaleParam(restUrl + '/update-profile'), {
 					method: 'POST',
 					headers: {
 						'Content-Type': 'application/json'
@@ -1709,7 +1731,7 @@
 				.then(function(res) { return res.json(); })
 				.then(function(data) {
 					editProfSubmit.disabled = false;
-					editProfSubmit.textContent = 'Save Changes';
+					editProfSubmit.textContent = __t('save_changes', 'Save Changes');
 					if (data && data.success) {
 						editProfModal.style.display = 'none';
 						if (editProfBtn) editProfBtn.focus();
@@ -1727,7 +1749,7 @@
 				})
 				.catch(function(err) {
 					editProfSubmit.disabled = false;
-					editProfSubmit.textContent = 'Save Changes';
+					editProfSubmit.textContent = __t('save_changes', 'Save Changes');
 					showProfError(__t('network_error', 'Network error while updating details. Please try again.'));
 				});
 			});

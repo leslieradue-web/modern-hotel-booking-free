@@ -22,25 +22,19 @@ use MHBO\Core\Capabilities;
 class Shortcode {
 
 	/**
-	 * Flag indicating if frontend theme styles have been injected.
-	 *
-	 * @var bool
-	 */
-	private static bool $theme_styles_injected = false;
+     * Flag indicating if frontend theme styles have been injected.
+     */
+    private static bool $theme_styles_injected = false;
 
 	/**
-	 * Flag indicating if frontend assets have been localized.
-	 *
-	 * @var bool
-	 */
-	private static bool $frontend_localized = false;
+     * Flag indicating if frontend assets have been localized.
+     */
+    private static bool $frontend_localized = false;
 
 	/**
-	 * Flag indicating if frontend assets have been enqueued.
-	 *
-	 * @var bool
-	 */
-	private static bool $assets_enqueued = false;
+     * Flag indicating if frontend assets have been enqueued.
+     */
+    private static bool $assets_enqueued = false;
 
 	/**
 	 * Initialize shortcodes and actions.
@@ -52,7 +46,7 @@ class Shortcode {
 		add_shortcode( 'mhbo_booking_form', array( $this, 'render_shortcode' ) );
 		// Backward compatibility
 		add_shortcode( 'modern_hotel_booking', array( $this, 'render_shortcode' ) );
-		
+
 		// Elementor Room Grid shortcode
 		add_shortcode( 'mhbo_rooms', array( $this, 'render_rooms_grid_shortcode' ) );
 
@@ -71,18 +65,14 @@ add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 }
 
 	/**
-	 * Lazy-initialized checkout & redirect handler.
-	 *
-	 * @var CheckoutReturnHandler|null
-	 */
-	private ?CheckoutReturnHandler $checkout_handler = null;
+     * Lazy-initialized checkout & redirect handler.
+     */
+    private ?CheckoutReturnHandler $checkout_handler = null;
 
 	/**
-	 * Lazy-initialized booking form view renderer.
-	 *
-	 * @var BookingFormView|null
-	 */
-	private ?BookingFormView $form_view = null;
+     * Lazy-initialized booking form view renderer.
+     */
+    private ?BookingFormView $form_view = null;
 
 	/**
 	 * Get the checkout return & submission handler instance.
@@ -90,9 +80,7 @@ add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 	 * @return CheckoutReturnHandler
 	 */
 	private function get_checkout_handler(): CheckoutReturnHandler {
-		if ( null === $this->checkout_handler ) {
-			$this->checkout_handler = new CheckoutReturnHandler( $this, $this->get_form_view() );
-		}
+		$this->checkout_handler ??= new CheckoutReturnHandler( $this, $this->get_form_view() );
 		return $this->checkout_handler;
 	}
 
@@ -102,9 +90,7 @@ add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 	 * @return BookingFormView
 	 */
 	private function get_form_view(): BookingFormView {
-		if ( null === $this->form_view ) {
-			$this->form_view = new BookingFormView( $this );
-		}
+		$this->form_view ??= new BookingFormView( $this );
 		return $this->form_view;
 	}
 
@@ -191,7 +177,7 @@ add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 			);
 		}
 
-		if ( $include_calendar && class_exists( 'MHBO\Frontend\Calendar' ) ) {
+		if ( $include_calendar && class_exists( \MHBO\Frontend\Calendar::class ) ) {
 			Calendar::enqueue_assets();
 		}
 
@@ -248,14 +234,13 @@ add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 			'rest_url'                        => rest_url( 'mhbo/v1/frontend/book' ),
 			'api_base'                        => get_rest_url( null, 'mhbo/v1' ),
 			'nonce'                           => wp_create_nonce( 'wp_rest' ),
-			'prevent_turnover'                => ( class_exists( '\MHBO\Core\Tier' ) && \MHBO\Core\Tier::has_feature( 'prevent_same_day_turnover' ) ) && (int) get_option( 'mhbo_prevent_same_day_turnover', 0 ) === 1,
-			'label_child_n_age'               => I18n::get_label( 'label_child_n_age' ),
-			'label_child_age_placeholder'     => __( 'Age', 'modern-hotel-booking' ),
+			'prevent_turnover'                => ( class_exists( \MHBO\Core\Tier::class ) && \MHBO\Core\Tier::has_feature( 'prevent_same_day_turnover' ) ) && (int) get_option( 'mhbo_prevent_same_day_turnover', 0 ) === 1,
+			
 			'currency_symbol'                 => get_option( 'mhbo_currency_symbol', '$' ),
 			'currency_pos'                    => get_option( 'mhbo_currency_position', 'before' ),
 			'msg_gdpr_required'               => I18n::get_label( 'msg_gdpr_required' ),
 			'msg_terms_required'              => I18n::get_label( 'msg_terms_required' ),
-			'msg_paypal_required'             => I18n::get_label( 'msg_paypal_required' ),
+			
 			'msg_fill_all_fields'             => I18n::get_label( 'label_fill_all_fields' ),
 			'msg_field_required'              => I18n::get_label( 'label_field_required' ),
 			'tax_enabled'                     => Tax::is_enabled(),
@@ -280,8 +265,9 @@ add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 			'label_generic_error'             => I18n::get_label( 'api_err_generic' ),
 			'label_network_error'             => I18n::get_label( 'api_err_network' ),
 			'inline_modal'                    => (int) get_option( 'mhbo_modal_enabled', 1 ) === 1,
-			'locale'                          => get_locale(),
+			'locale'                          => function_exists( 'determine_locale' ) ? determine_locale() : get_locale(),
 			'language'                        => I18n::get_current_language(),
+			'flatpickr_l10n'                  => I18n::get_flatpickr_locale_data(),
 			'hotel_today'                     => HotelTime::today(),
 			'max_advance_days'                => HotelTime::get_max_advance_booking_days(),
 			'is_admin'                        => ( function_exists( 'is_user_logged_in' ) && is_user_logged_in() && ( current_user_can( 'manage_options' ) || current_user_can( Capabilities::MANAGE_LHBO ) || current_user_can( Capabilities::VIEW_BOOKINGS ) ) ),
@@ -376,11 +362,9 @@ add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 	}
 
 	/**
-	 * Instance counter for multiple booking forms on the same page.
-	 *
-	 * @var int
-	 */
-	private static int $instance_count = 0;
+     * Instance counter for multiple booking forms on the same page.
+     */
+    private static int $instance_count = 0;
 
 	/**
 	 * Parse a boolean shortcode attribute consistently across string/int inputs.
@@ -541,7 +525,7 @@ add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 					if ( 'arrival' === $booking->payment_method && 'pending' !== $mhbo_status ) {
 						$msg_detail = I18n::get_label( 'msg_booking_received_detail' );
 					}
-					
+
 					echo '<p>' . wp_kses_post( $msg_detail ) . '</p>';
 					echo '<p class="mhbo-reservation-id"><strong>' . esc_html( I18n::get_label( 'label_reservation' ) ) . ':</strong> ' . esc_html( (string) $booking_id ) . '</p>';
 
@@ -583,7 +567,7 @@ $nights = 0;
 					// Duration
 					echo '<div class="mhbo-stay-col">';
 					echo '<strong>' . esc_html( I18n::get_label( 'label_nights' ) ) . '</strong>';
-					echo '<div class="mhbo-stay-value">' . esc_html( (string) $nights_label ) . '</div>';
+					echo '<div class="mhbo-stay-value">' . esc_html( $nights_label ) . '</div>';
 					echo '</div>';
 					echo '</div>'; // .mhbo-stay-row
 					echo '</div>'; // .mhbo-stay-details
@@ -600,7 +584,7 @@ $nights = 0;
 			// Show any errors captured during handle_form_submissions redirect
 			$user_id   = get_current_user_id();
 			$client_ip = Security::get_client_ip();
-			$key       = 'mhbo_err_' . ( $user_id ? $user_id : md5( (string) $client_ip ) );
+			$key       = 'mhbo_err_' . ( $user_id ?: md5( $client_ip ) );
 			$error     = get_transient( $key );
 			if ( is_string( $error ) && '' !== $error ) {
 				echo wp_kses_post( $error );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Content already escaped in process_booking branches
@@ -615,7 +599,7 @@ $nights = 0;
 
 			// 2026 BP: Skip fallback rendering if the calendar was already requested for a specific room.
 			// This prevents duplicate UI and redundant "Book Now" buttons on single-room pages.
-			if ( ! ( $show_calendar && (int) $atts['room_id'] > 0 ) ) {
+			if ( ! $show_calendar || (int) $atts['room_id'] <= 0 ) {
 				$this->get_checkout_handler()->handle_booking_process( $atts );
 			}
 		}

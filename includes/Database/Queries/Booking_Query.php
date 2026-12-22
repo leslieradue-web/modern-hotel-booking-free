@@ -48,8 +48,16 @@ class Booking_Query {
 	public static function get_recent( int $limit = 5 ): array {
 		global $wpdb;
 
+		$safe_limit = max( 1, $limit );
+		$cache_key  = 'bq_recent_' . $safe_limit;
+		$cached     = Cache::get_query( $cache_key, Cache::TABLE_BOOKINGS );
+		if ( is_array( $cached ) ) {
+			/** @var list<\stdClass> $cached */
+			return $cached;
+		}
+
 		/** @var list<\stdClass>|null $rows */
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables; %i handles identifier escaping with a compile-time literal SQL template.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached via Cache::set_query(); %i handles identifier escaping.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT b.*, r.room_number as room_name
@@ -61,11 +69,13 @@ class Booking_Query {
 				 LIMIT %d",
 				$wpdb->prefix . 'mhbo_bookings',
 				$wpdb->prefix . 'mhbo_rooms',
-				max( 1, $limit )
+				$safe_limit
 			)
 		);
 
-		return is_array( $rows ) ? $rows : array();
+		$result = is_array( $rows ) ? array_values( $rows ) : array();
+		Cache::set_query( $cache_key, $result, Cache::TABLE_BOOKINGS, 300 );
+		return $result;
 	}
 
 	/**
@@ -236,15 +246,20 @@ class Booking_Query {
 		global $wpdb;
 
 		$safe_limit = max( 1, $limit );
+		$cache_key  = 'bq_dash_' . md5( $bucket . '|' . $today_ymd . '|' . $safe_limit );
+		$cached     = Cache::get_query( $cache_key, Cache::TABLE_BOOKINGS );
+		if ( is_array( $cached ) ) {
+			/** @var list<\stdClass> $cached */
+			return $cached;
+		}
 		$bookings_t = $wpdb->prefix . 'mhbo_bookings';
 		$rooms_t    = $wpdb->prefix . 'mhbo_rooms';
 		$types_t    = $wpdb->prefix . 'mhbo_room_types';
 
-		switch ( $bucket ) {
-			case 'arrivals':
-				/** @var list<\stdClass>|null $rows */
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables; %i escapes identifiers.
-				$rows = $wpdb->get_results(
+		$rows = match ($bucket) {
+            /** @var list<\stdClass>|null $rows */
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables; %i escapes identifiers.
+            'arrivals' => $wpdb->get_results(
 					$wpdb->prepare(
 						"SELECT b.*, r.room_number, rt.name as room_type_name
 						 FROM %i b
@@ -261,13 +276,10 @@ class Booking_Query {
 						$today_ymd,
 						$safe_limit
 					)
-				);
-				break;
-
-			case 'departures':
-				/** @var list<\stdClass>|null $rows */
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables; %i escapes identifiers.
-				$rows = $wpdb->get_results(
+				),
+            /** @var list<\stdClass>|null $rows */
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables; %i escapes identifiers.
+            'departures' => $wpdb->get_results(
 					$wpdb->prepare(
 						"SELECT b.*, r.room_number, rt.name as room_type_name
 						 FROM %i b
@@ -284,13 +296,10 @@ class Booking_Query {
 						$today_ymd,
 						$safe_limit
 					)
-				);
-				break;
-
-			case 'inhouse':
-				/** @var list<\stdClass>|null $rows */
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables; %i escapes identifiers.
-				$rows = $wpdb->get_results(
+				),
+            /** @var list<\stdClass>|null $rows */
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables; %i escapes identifiers.
+            'inhouse' => $wpdb->get_results(
 					$wpdb->prepare(
 						"SELECT b.*, r.room_number, rt.name as room_type_name
 						 FROM %i b
@@ -308,13 +317,10 @@ class Booking_Query {
 						$today_ymd,
 						$safe_limit
 					)
-				);
-				break;
-
-			case 'pending':
-				/** @var list<\stdClass>|null $rows */
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables; %i escapes identifiers.
-				$rows = $wpdb->get_results(
+				),
+            /** @var list<\stdClass>|null $rows */
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables; %i escapes identifiers.
+            'pending' => $wpdb->get_results(
 					$wpdb->prepare(
 						"SELECT b.*, r.room_number, rt.name as room_type_name
 						 FROM %i b
@@ -329,14 +335,10 @@ class Booking_Query {
 						$types_t,
 						$safe_limit
 					)
-				);
-				break;
-
-			case 'recent':
-			default:
-				/** @var list<\stdClass>|null $rows */
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables; %i escapes identifiers.
-				$rows = $wpdb->get_results(
+				),
+            /** @var list<\stdClass>|null $rows */
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables; %i escapes identifiers.
+            default => $wpdb->get_results(
 					$wpdb->prepare(
 						"SELECT b.*, r.room_number, rt.name as room_type_name
 						 FROM %i b
@@ -350,11 +352,12 @@ class Booking_Query {
 						$types_t,
 						$safe_limit
 					)
-				);
-				break;
-		}
+				),
+        };
 
-		return is_array( $rows ) ? $rows : array();
+		$result = is_array( $rows ) ? array_values( $rows ) : array();
+		Cache::set_query( $cache_key, $result, Cache::TABLE_BOOKINGS, 300 );
+		return $result;
 	}
 
 	/**
@@ -529,15 +532,26 @@ class Booking_Query {
 	}
 
 	/**
-	 * Fetch a single booking with room details.
-	 *
-	 * @param int $id Booking ID.
-	 * @return \stdClass|null
-	 */
-	public static function get_one( int $id ): ?\stdClass {
+     * Fetch a single booking with room details.
+     *
+     * @param int $id Booking ID.
+     */
+    public static function get_one( int $id ): ?\stdClass {
 		global $wpdb;
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables; %i handles identifier escaping (WP 6.2+).
+		if ( $id <= 0 ) {
+			return null;
+		}
+		$cache_key = 'bq_one_' . $id;
+		$cached    = Cache::get_query( $cache_key, Cache::TABLE_BOOKINGS );
+		if ( 'none' === $cached ) {
+			return null;
+		}
+		if ( $cached instanceof \stdClass ) {
+			return $cached;
+		}
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached via Cache::set_query(); %i handles identifier escaping.
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
 				'SELECT b.*, r.room_number as room_name FROM %i b LEFT JOIN %i r ON b.room_id = r.id WHERE b.id = %d',
@@ -547,7 +561,9 @@ class Booking_Query {
 			)
 		);
 
-		return $row ?: null;
+		$result = $row ?: null;
+		Cache::set_query( $cache_key, $result ?? 'none', Cache::TABLE_BOOKINGS, 300 );
+		return $result;
 	}
 
 }

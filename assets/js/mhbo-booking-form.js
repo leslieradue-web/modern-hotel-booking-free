@@ -12,6 +12,22 @@
 			: function () {};
 	} )();
 
+	function withLocaleParam( url ) {
+		const loc =
+			typeof mhbo_vars !== 'undefined' && mhbo_vars
+				? mhbo_vars.locale || mhbo_vars.language || ''
+				: '';
+		if ( ! loc || url.includes( 'mhbo_locale=' ) ) {
+			return url;
+		}
+		return (
+			url +
+			( url.includes( '?' ) ? '&' : '?' ) +
+			'mhbo_locale=' +
+			encodeURIComponent( loc )
+		);
+	}
+
 	function escapeHtml( str ) {
 		if ( null === str || undefined === str ) {
 			return '';
@@ -542,7 +558,9 @@
 						: '';
 
 					const response = await fetch(
-						mhbo_vars.api_base + '/recalculate-price',
+						withLocaleParam(
+							mhbo_vars.api_base + '/recalculate-price'
+						),
 						{
 							method: 'POST',
 							signal: recalcAbortController.signal,
@@ -589,7 +607,7 @@
 							roomTotalEl.textContent = data.room_total_formatted;
 						}
 
-						// Children cost row — show when children contribute to the total
+						// Children cost row — show paid total or complimentary label when children > 0
 						const childrenRow = wrapper.querySelector(
 							'.mhbo-children-cost-row'
 						);
@@ -599,12 +617,25 @@
 						if ( childrenRow && childrenTotalEl ) {
 							const numericChildrenTotal =
 								parseFloat( data.children_total ) || 0;
+							const childrenCountNum =
+								parseInt(
+									data.children_count !== undefined
+										? data.children_count
+										: children,
+									10
+								) || 0;
 							if (
 								numericChildrenTotal > 0 &&
 								data.children_total_formatted
 							) {
 								childrenTotalEl.textContent =
 									data.children_total_formatted;
+								childrenRow.classList.remove( 'is-hidden' );
+								childrenRow.style.display = '';
+							} else if ( childrenCountNum > 0 ) {
+								childrenTotalEl.textContent =
+									childrenRow.dataset.complimentaryLabel ||
+									'Complimentary';
 								childrenRow.classList.remove( 'is-hidden' );
 								childrenRow.style.display = '';
 							} else {
@@ -1226,10 +1257,12 @@
 							? mhbo_vars.label_child_age_placeholder
 							: 'Age';
 					for ( let i = 0; i < count; i++ ) {
-						const label = mhbo_vars.label_child_n_age.replace(
-							'%d',
-							i + 1
-						);
+						const labelTemplate =
+							typeof mhbo_vars !== 'undefined' &&
+							mhbo_vars.label_child_n_age
+								? mhbo_vars.label_child_n_age
+								: 'Child %d Age';
+						const label = labelTemplate.replace( '%d', i + 1 );
 						html +=
 							'<div class="mhbo-child-age-group">' +
 							'<label>' +
@@ -1637,7 +1670,11 @@
 					'Verifying...';
 				setEvStatus( statusEl, '', false );
 
-				fetch( mhbo_vars.api_base + '/booking/email-verification/verify', {
+				fetch(
+					withLocaleParam(
+						mhbo_vars.api_base + '/booking/email-verification/verify'
+					),
+					{
 					method: 'POST',
 					credentials: 'same-origin',
 					headers: {
@@ -1796,7 +1833,11 @@
 					'Sending verification code...';
 			}
 
-			fetch( mhbo_vars.api_base + '/booking/email-verification/send', {
+			fetch(
+				withLocaleParam(
+					mhbo_vars.api_base + '/booking/email-verification/send'
+				),
+				{
 				method: 'POST',
 				credentials: 'same-origin',
 				headers: {
@@ -2192,7 +2233,7 @@
 				email_verification_token: evTokenInput ? evTokenInput.value : '',
 			};
 
-			fetch( mhbo_vars.api_base + '/booking/complete', {
+			fetch( withLocaleParam( mhbo_vars.api_base + '/booking/complete' ), {
 				method: 'POST',
 				credentials: 'same-origin',
 				headers: {

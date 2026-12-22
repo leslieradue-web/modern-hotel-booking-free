@@ -129,33 +129,48 @@ $stats = array(
 				</span>
 			</div>
 
-			<!-- Operational 6-KPI Micro Grid -->
-			<div class="mhbo-widget-kpi-grid">
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-hotel-booking' ) ); ?>" class="mhbo-widget-kpi-box" title="<?php echo esc_attr( I18n::get_label( 'dash_arrivals_today' ) ); ?>">
-					<span class="mhbo-widget-kpi-val" style="color: #2563eb;"><?php echo esc_html( (string) $arrivals ); ?></span>
-					<span class="mhbo-widget-kpi-lbl"><?php echo esc_html( I18n::get_label( 'dash_arrivals_today' ) ); ?></span>
-				</a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-hotel-booking' ) ); ?>" class="mhbo-widget-kpi-box" title="<?php echo esc_attr( I18n::get_label( 'dash_departures_today' ) ); ?>">
-					<span class="mhbo-widget-kpi-val" style="color: #059669;"><?php echo esc_html( (string) $departures ); ?></span>
-					<span class="mhbo-widget-kpi-lbl"><?php echo esc_html( I18n::get_label( 'dash_departures_today' ) ); ?></span>
-				</a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-hotel-booking' ) ); ?>" class="mhbo-widget-kpi-box" title="<?php echo esc_attr( I18n::get_label( 'dash_in_house' ) ); ?>">
-					<span class="mhbo-widget-kpi-val" style="color: #0284c7;"><?php echo esc_html( (string) $in_house ); ?></span>
-					<span class="mhbo-widget-kpi-lbl"><?php echo esc_html( I18n::get_label( 'dash_in_house' ) ); ?></span>
-				</a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-bookings&status=pending' ) ); ?>" class="mhbo-widget-kpi-box<?php echo $pending > 0 ? ' mhbo-kpi-box-alert' : ''; ?>" title="<?php echo esc_attr( I18n::get_label( 'dash_pending' ) ); ?>">
-					<span class="mhbo-widget-kpi-val" style="color: <?php echo $pending > 0 ? '#dc2626' : '#64748b'; ?>;"><?php echo esc_html( (string) $pending ); ?></span>
-					<span class="mhbo-widget-kpi-lbl"><?php echo esc_html( I18n::get_label( 'dash_attention' ) ); ?></span>
-				</a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-bookings#mhbo-calendar' ) ); ?>" class="mhbo-widget-kpi-box" title="<?php echo esc_attr( I18n::get_label( 'dash_rooms_available' ) ); ?>">
-					<span class="mhbo-widget-kpi-val" style="color: #475569;"><?php echo esc_html( (string) $available_rooms ); ?></span>
-					<span class="mhbo-widget-kpi-lbl"><?php echo esc_html( I18n::get_label( 'label_legend_available' ) ); ?></span>
-				</a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-bookings' ) ); ?>" class="mhbo-widget-kpi-box" title="<?php echo esc_attr( I18n::get_label( 'dash_total' ) ); ?>">
-					<span class="mhbo-widget-kpi-val" style="color: #1e293b;"><?php echo esc_html( (string) $total_bookings ); ?></span>
-					<span class="mhbo-widget-kpi-lbl"><?php echo esc_html( I18n::get_label( 'dash_total' ) ); ?></span>
-				</a>
-			</div>
+			<?php $is_widget_cold_start = ( 0 === $total_rooms && 0 === $total_bookings ); ?>
+			<?php if ( $is_widget_cold_start ) : ?>
+				<div class="mhbo-widget-setup-empty">
+					<p><?php esc_html_e( 'No rooms configured yet — complete the 4-step Quick Start to start taking direct bookings.', 'modern-hotel-booking' ); ?></p>
+					<div class="mhbo-widget-setup-empty-actions">
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-hotel-booking#mhbo-dash-setup-card' ) ); ?>" class="button button-primary button-small">
+							<?php esc_html_e( 'Open Setup Guide', 'modern-hotel-booking' ); ?> &rarr;
+						</a>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-room-types' ) ); ?>" class="button button-secondary button-small">
+							<?php esc_html_e( 'Add Room Type', 'modern-hotel-booking' ); ?>
+						</a>
+					</div>
+				</div>
+			<?php else : ?>
+				<!-- Operational 6-KPI Micro Grid -->
+				<div class="mhbo-widget-kpi-grid">
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-hotel-booking' ) ); ?>" class="mhbo-widget-kpi-box" title="<?php echo esc_attr( I18n::get_label( 'dash_arrivals_today' ) ); ?>">
+						<span class="mhbo-widget-kpi-val" style="color: #2563eb;"><?php echo esc_html( (string) $arrivals ); ?></span>
+						<span class="mhbo-widget-kpi-lbl"><?php echo esc_html( I18n::get_label( 'dash_arrivals_today' ) ); ?></span>
+					</a>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-hotel-booking' ) ); ?>" class="mhbo-widget-kpi-box" title="<?php echo esc_attr( I18n::get_label( 'dash_departures_today' ) ); ?>">
+						<span class="mhbo-widget-kpi-val" style="color: #059669;"><?php echo esc_html( (string) $departures ); ?></span>
+						<span class="mhbo-widget-kpi-lbl"><?php echo esc_html( I18n::get_label( 'dash_departures_today' ) ); ?></span>
+					</a>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-hotel-booking' ) ); ?>" class="mhbo-widget-kpi-box" title="<?php echo esc_attr( I18n::get_label( 'dash_in_house' ) ); ?>">
+						<span class="mhbo-widget-kpi-val" style="color: #0284c7;"><?php echo esc_html( (string) $in_house ); ?></span>
+						<span class="mhbo-widget-kpi-lbl"><?php echo esc_html( I18n::get_label( 'dash_in_house' ) ); ?></span>
+					</a>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-bookings&status=pending' ) ); ?>" class="mhbo-widget-kpi-box<?php echo $pending > 0 ? ' mhbo-kpi-box-alert' : ''; ?>" title="<?php echo esc_attr( I18n::get_label( 'dash_pending' ) ); ?>">
+						<span class="mhbo-widget-kpi-val" style="color: <?php echo $pending > 0 ? '#dc2626' : '#64748b'; ?>;"><?php echo esc_html( (string) $pending ); ?></span>
+						<span class="mhbo-widget-kpi-lbl"><?php echo esc_html( I18n::get_label( 'dash_attention' ) ); ?></span>
+					</a>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-bookings#mhbo-calendar' ) ); ?>" class="mhbo-widget-kpi-box" title="<?php echo esc_attr( I18n::get_label( 'dash_rooms_available' ) ); ?>">
+						<span class="mhbo-widget-kpi-val" style="color: #475569;"><?php echo esc_html( (string) $available_rooms ); ?></span>
+						<span class="mhbo-widget-kpi-lbl"><?php echo esc_html( I18n::get_label( 'label_legend_available' ) ); ?></span>
+					</a>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-bookings' ) ); ?>" class="mhbo-widget-kpi-box" title="<?php echo esc_attr( I18n::get_label( 'dash_total' ) ); ?>">
+						<span class="mhbo-widget-kpi-val" style="color: #1e293b;"><?php echo esc_html( (string) $total_bookings ); ?></span>
+						<span class="mhbo-widget-kpi-lbl"><?php echo esc_html( I18n::get_label( 'dash_total' ) ); ?></span>
+					</a>
+				</div>
+			<?php endif; ?>
 
 			<!-- Operational Meta Rows -->
 			<div class="mhbo-widget-meta-list">
@@ -370,9 +385,17 @@ $stats = array(
 					),
 				)
 			);
+
+			SetupAssistant::render_dashboard_checklist();
 			?>
 
-<!-- Top Hero KPI Matrix (6 Department Metric Cards) -->
+<?php $is_cold_start = ( 0 === $total_rooms && 0 === $total_bookings ); ?>
+			<?php if ( $is_cold_start ) : ?>
+				<details class="mhbo-dash-preview-disclosure">
+					<summary class="mhbo-dash-preview-summary"><?php esc_html_e( 'Preview Live Operations Dashboard (activates automatically once your first room is added)', 'modern-hotel-booking' ); ?></summary>
+			<?php endif; ?>
+
+			<!-- Top Hero KPI Matrix (6 Department Metric Cards) -->
 			<div class="mhbo-hero-kpi-grid">
 				<!-- 1. Live Occupancy -->
 				<div class="mhbo-hero-kpi-card accent-emerald">
@@ -489,18 +512,7 @@ $stats = array(
 					</a>
 
 					<?php if ( Capabilities::current_user_can( Capabilities::MANAGE_ROOMS ) ) : ?>
-					<!-- 3. Physical Rooms (Core/Free & Pro) -->
-					<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-rooms' ) ); ?>" class="mhbo-command-tile">
-						<div class="mhbo-command-icon-wrap" style="background:#f1f5f9; color:#475569;">
-							<span class="dashicons dashicons-admin-multisite"></span>
-						</div>
-						<div class="mhbo-command-content">
-							<h4><?php echo esc_html( I18n::get_label( 'dash_hub_rooms_title' ) ); ?></h4>
-							<p><?php echo esc_html( I18n::get_label( 'dash_hub_rooms_desc' ) ); ?></p>
-						</div>
-					</a>
-
-					<!-- 4. Room Types & Rates (Core/Free & Pro) -->
+					<!-- 3. Room Types & Rates (Step 1 of Setup) -->
 					<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-room-types' ) ); ?>" class="mhbo-command-tile">
 						<div class="mhbo-command-icon-wrap" style="background:#fdf2f8; color:#db2777;">
 							<span class="dashicons dashicons-category"></span>
@@ -508,6 +520,17 @@ $stats = array(
 						<div class="mhbo-command-content">
 							<h4><?php echo esc_html( I18n::get_label( 'dash_hub_room_types_title' ) ); ?></h4>
 							<p><?php echo esc_html( I18n::get_label( 'dash_hub_room_types_desc' ) ); ?></p>
+						</div>
+					</a>
+
+					<!-- 4. Physical Rooms (Step 2 of Setup) -->
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-rooms' ) ); ?>" class="mhbo-command-tile">
+						<div class="mhbo-command-icon-wrap" style="background:#f1f5f9; color:#475569;">
+							<span class="dashicons dashicons-admin-multisite"></span>
+						</div>
+						<div class="mhbo-command-content">
+							<h4><?php echo esc_html( I18n::get_label( 'dash_hub_rooms_title' ) ); ?></h4>
+							<p><?php echo esc_html( I18n::get_label( 'dash_hub_rooms_desc' ) ); ?></p>
 						</div>
 					</a>
 					<?php endif; ?>
@@ -603,7 +626,7 @@ $stats = array(
 
 						<!-- TAB 1: Arrivals Today -->
 						<div id="mhbo-tab-arrivals" class="mhbo-ops-tab-pane active" role="tabpanel">
-							<?php if ( empty( $arrivals_list ) ) : ?>
+							<?php if ( $arrivals_list === array() ) : ?>
 								<p style="padding: 30px; text-align: center; color: #64748b; font-style: italic; margin: 0;">
 									<?php echo esc_html( I18n::get_label( 'dash_no_arrivals' ) ); ?>
 								</p>
@@ -632,7 +655,7 @@ $stats = array(
 														<div>
 															<span class="mhbo-guest-name">
 																<a href="<?php echo esc_url( $bk_edit_url ); ?>" style="color: inherit; text-decoration: none; font-weight: 700;">
-																	<?php echo esc_html( (string) ( I18n::decode( $b->customer_name ) ?? '' ) ); ?>
+																	<?php echo esc_html( I18n::decode( $b->customer_name ) ?? '' ); ?>
 																</a>
 															</span>
 															<span class="mhbo-guest-meta"><?php echo esc_html( $b->customer_email ); ?></span>
@@ -670,7 +693,7 @@ $stats = array(
 
 						<!-- TAB 2: Departures Today -->
 						<div id="mhbo-tab-departures" class="mhbo-ops-tab-pane" role="tabpanel">
-							<?php if ( empty( $departures_list ) ) : ?>
+							<?php if ( $departures_list === array() ) : ?>
 								<p style="padding: 30px; text-align: center; color: #64748b; font-style: italic; margin: 0;">
 									<?php echo esc_html( I18n::get_label( 'dash_no_departures' ) ); ?>
 								</p>
@@ -699,7 +722,7 @@ $stats = array(
 														<div>
 															<span class="mhbo-guest-name">
 																<a href="<?php echo esc_url( $bk_edit_url ); ?>" style="color: inherit; text-decoration: none; font-weight: 700;">
-																	<?php echo esc_html( (string) ( I18n::decode( $b->customer_name ) ?? '' ) ); ?>
+																	<?php echo esc_html( I18n::decode( $b->customer_name ) ?? '' ); ?>
 																</a>
 															</span>
 															<span class="mhbo-guest-meta"><?php echo esc_html( $b->customer_email ); ?></span>
@@ -737,7 +760,7 @@ $stats = array(
 
 						<!-- TAB 3: In-House Guests -->
 						<div id="mhbo-tab-inhouse" class="mhbo-ops-tab-pane" role="tabpanel">
-							<?php if ( empty( $inhouse_list ) ) : ?>
+							<?php if ( $inhouse_list === array() ) : ?>
 								<p style="padding: 30px; text-align: center; color: #64748b; font-style: italic; margin: 0;">
 									<?php echo esc_html( I18n::get_label( 'dash_no_inhouse' ) ); ?>
 								</p>
@@ -766,7 +789,7 @@ $stats = array(
 														<div>
 															<span class="mhbo-guest-name">
 																<a href="<?php echo esc_url( $bk_edit_url ); ?>" style="color: inherit; text-decoration: none; font-weight: 700;">
-																	<?php echo esc_html( (string) ( I18n::decode( $b->customer_name ) ?? '' ) ); ?>
+																	<?php echo esc_html( I18n::decode( $b->customer_name ) ?? '' ); ?>
 																</a>
 															</span>
 															<span class="mhbo-guest-meta"><?php echo esc_html( $b->customer_email ); ?></span>
@@ -804,7 +827,7 @@ $stats = array(
 
 						<!-- TAB 4: Pending Approval -->
 						<div id="mhbo-tab-pending" class="mhbo-ops-tab-pane" role="tabpanel">
-							<?php if ( empty( $pending_list ) ) : ?>
+							<?php if ( $pending_list === array() ) : ?>
 								<p style="padding: 30px; text-align: center; color: #64748b; font-style: italic; margin: 0;">
 									<?php echo esc_html( I18n::get_label( 'dash_no_pending' ) ); ?>
 								</p>
@@ -834,7 +857,7 @@ $stats = array(
 														<div>
 															<span class="mhbo-guest-name">
 																<a href="<?php echo esc_url( $bk_edit_url ); ?>" style="color: inherit; text-decoration: none; font-weight: 700;">
-																	<?php echo esc_html( (string) ( I18n::decode( $b->customer_name ) ?? '' ) ); ?>
+																	<?php echo esc_html( I18n::decode( $b->customer_name ) ?? '' ); ?>
 																</a>
 															</span>
 															<span class="mhbo-guest-meta"><?php echo esc_html( $b->customer_email ); ?></span>
@@ -872,7 +895,7 @@ $stats = array(
 
 						<!-- TAB 5: Recent Activity -->
 						<div id="mhbo-tab-recent" class="mhbo-ops-tab-pane" role="tabpanel">
-							<?php if ( empty( $recent_list ) ) : ?>
+							<?php if ( $recent_list === array() ) : ?>
 								<p style="padding: 30px; text-align: center; color: #64748b; font-style: italic; margin: 0;">
 									<?php echo esc_html( I18n::get_label( 'dash_no_bookings' ) ); ?>
 								</p>
@@ -906,7 +929,7 @@ $stats = array(
 														<div>
 															<span class="mhbo-guest-name">
 																<a href="<?php echo esc_url( $bk_edit_url ); ?>" style="color: inherit; text-decoration: none; font-weight: 700;">
-																	<?php echo esc_html( (string) ( I18n::decode( $b->customer_name ) ?? '' ) ); ?>
+																	<?php echo esc_html( I18n::decode( $b->customer_name ) ?? '' ); ?>
 																</a>
 															</span>
 															<span class="mhbo-guest-meta"><?php echo esc_html( $b->customer_email ); ?></span>
@@ -953,15 +976,22 @@ $stats = array(
 								<?php esc_html_e( 'Manage', 'modern-hotel-booking' ); ?> &rarr;
 							</a>
 						</div>
-						<?php if ( empty( $room_types_summary ) ) : ?>
-							<p style="font-size:12px; color:#64748b; font-style:italic; margin:0;">
-								<?php esc_html_e( 'No room types configured yet.', 'modern-hotel-booking' ); ?>
-							</p>
+						<?php if ( $room_types_summary === array() ) : ?>
+							<div style="display:flex; flex-direction:column; gap:10px;">
+								<p style="font-size:12px; color:#64748b; margin:0; line-height:1.5;">
+									<?php esc_html_e( 'No room types configured yet. Create your first room category with a base nightly rate to get started.', 'modern-hotel-booking' ); ?>
+								</p>
+								<?php if ( Capabilities::current_user_can( Capabilities::MANAGE_ROOMS ) ) : ?>
+									<a href="<?php echo esc_url( admin_url( 'admin.php?page=mhbo-room-types' ) ); ?>" class="button button-primary button-small" style="text-align:center;">
+										<?php esc_html_e( '+ Create First Room Type', 'modern-hotel-booking' ); ?>
+									</a>
+								<?php endif; ?>
+							</div>
 						<?php else : ?>
 							<div style="display:flex; flex-direction:column; gap:8px;">
 								<?php foreach ( $room_types_summary as $rt ) : ?>
 									<div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:6px 8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px;">
-										<span style="font-weight:600; color:#0f172a;"><?php echo esc_html( (string) ( I18n::decode( $rt->name ) ?? '' ) ); ?></span>
+										<span style="font-weight:600; color:#0f172a;"><?php echo esc_html( I18n::decode( $rt->name ) ?? '' ); ?></span>
 										<span style="color:#64748b;">
 											<strong><?php echo esc_html( (string) $rt->physical_count ); ?></strong> <?php esc_html_e( 'rooms', 'modern-hotel-booking' ); ?>
 											<span style="color:#059669; font-weight:600; margin-left:4px;">(<?php echo esc_html( I18n::format_currency( $rt->base_price ) ); ?>/n)</span>
@@ -1035,7 +1065,7 @@ $stats = array(
 								$lines          = explode( "\n", $version_notes );
 								foreach ( $lines as $line ) {
 									$line = trim( $line );
-									if ( strpos( $line, '*' ) === 0 || strpos( $line, '-' ) === 0 ) {
+									if ( str_starts_with($line, '*') || str_starts_with($line, '-') ) {
 										$changelog_items[] = trim( substr( $line, 1 ) );
 									}
 								}
@@ -1156,6 +1186,9 @@ $stats = array(
 					</div>
 				</div>
 			</div>
+			<?php if ( $is_cold_start ) : ?>
+				</details>
+			<?php endif; ?>
 		</div>
 
 		<script>

@@ -175,7 +175,7 @@ class PaymentsController extends WP_REST_Controller {
 	 */
 	private function get_idempotency_key( string $gateway, int|string $identifier, array $params = array() ): string {
 		$hash_payload = (string) $identifier;
-		if ( ! empty( $params ) ) {
+		if ( $params !== array() ) {
 			$hash_payload .= '|' . implode( '|', $params );
 		}
 		return 'mhbo_' . substr( $gateway, 0, 2 ) . '_' . md5( $hash_payload );
@@ -186,13 +186,13 @@ class PaymentsController extends WP_REST_Controller {
 	 */
 	public function calculate_session( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$https_check = $this->check_https();
-		if ( $https_check ) {
+		if ( $https_check instanceof \WP_Error ) {
 			return $https_check;
 		}
 
 		// Gap 2: Strict Rate Limiting on calculation endpoint
 		$rate_check = $this->check_rate_limit();
-		if ( $rate_check ) {
+		if ( $rate_check instanceof \WP_Error ) {
 			return $rate_check;
 		}
 
@@ -210,9 +210,13 @@ class PaymentsController extends WP_REST_Controller {
 		if ( is_wp_error( $date_validation ) ) {
 			return $date_validation;
 		}
-		$guests       = (int) ( $request->get_param( 'guests' ) ?: 1 );
-		$children     = 0;
-		$child_ages   = array();
+		$raw_guests = $request->get_param( 'guests' );
+		if ( null !== $raw_guests && '' !== $raw_guests && (int) $raw_guests < 1 ) {
+			return new WP_Error( 'invalid_guests', __( 'At least 1 adult guest is required.', 'modern-hotel-booking' ), array( 'status' => 400 ) );
+		}
+		$guests     = max( 1, (int) ( $raw_guests ?: 1 ) );
+		$children   = 0;
+		$child_ages = array();
 		
 		$extras = array();
 		
@@ -372,13 +376,13 @@ if ( $total_money === null || $total_money->isZero() ) {
 				'check_out'         => $check_out,
 				'guests'            => $guests,
 				'children'          => $children,
-				'children_ages'     => ! empty( $child_ages ) ? wp_json_encode( $child_ages ) : null,
+				'children_ages'     => ( $children > 0 && $child_ages !== array() ) ? wp_json_encode( $child_ages ) : null,
 				// Store the canonical extras breakdown (objects with name/quantity), NOT the raw
 				// id=>qty map produced by normalize_extras(), which downstream readers (admin edit
 				// form, email/invoice formatters) cannot consume and would fatal on.
 				'booking_extras'    => ! empty( $calc['extras_breakdown'] ) ? wp_json_encode( $calc['extras_breakdown'] ) : null,
 				'total_price'       => $total_decimal,
-				'deposit_amount'    => $deposit_money ? (string) $deposit_money->toDecimal() : null,
+				'deposit_amount'    => $deposit_money instanceof \MHBO\Core\Money ? $deposit_money->toDecimal() : null,
 				'remaining_balance' => $remaining_money ? (string) $remaining_money->toDecimal() : null,
 				'status'            => 'pending_payment',
 				'booking_token'     => $booking_token,
@@ -492,14 +496,13 @@ if ( $total_money === null || $total_money->isZero() ) {
 	}
 
 	/**
-	 * Immediately release an unpaid pending_payment checkout hold when payment is cancelled or fails.
-	 *
-	 * Requires matching 64-char booking_token and guards against cancelling any record with payment evidence.
-	 *
-	 * @param WP_REST_Request $request Incoming REST request.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function release_pending_draft( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+     * Immediately release an unpaid pending_payment checkout hold when payment is cancelled or fails.
+     *
+     * Requires matching 64-char booking_token and guards against cancelling any record with payment evidence.
+     *
+     * @param WP_REST_Request $request Incoming REST request.
+     */
+    public function release_pending_draft( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$nonce = (string) ( $request->get_param( 'nonce' ) ?: $request->get_header( 'X-WP-Nonce' ) ?: '' );
 		if ( ! $this->verify_action_nonce( $nonce, array( 'mhbo_stripe_nonce', 'mhbo_paypal_nonce', 'mhbo_braintree_nonce', 'wp_rest' ) ) ) {
 			return new WP_Error( 'rest_forbidden', 'Invalid security token.', array( 'status' => 403 ) );
@@ -516,7 +519,7 @@ if ( $total_money === null || $total_money->isZero() ) {
 		}
 
 		$session_err = $this->validate_booking_session( $booking_token );
-		if ( null !== $session_err ) {
+		if ( $session_err instanceof \WP_Error ) {
 			return $session_err;
 		}
 		$session_id = Privacy::get_cookie_session_id();

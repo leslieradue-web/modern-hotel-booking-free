@@ -35,11 +35,12 @@ class Deactivator {
 		// Clear plugin transients
 		self::clear_transients();
 
-		// Flush rewrite rules
-		flush_rewrite_rules();
+		// Soft-flush rewrite rules in DB without touching .htaccess (consistent with Activator & ICalManager).
+		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.flush_rewrite_rules_flush_rewrite_rules -- One-time soft flush on plugin deactivation.
+		flush_rewrite_rules( false );
 
 		// AI Discovery cleanup - remove llms.txt if exists
-		if ( class_exists( '\MHBO\AI\LlmFile' ) ) {
+		if ( class_exists( \MHBO\AI\LlmFile::class ) ) {
 			\MHBO\AI\LlmFile::cleanup();
 		}
 	}
@@ -83,6 +84,7 @@ class Deactivator {
 
 if ( function_exists( 'as_unschedule_all_actions' ) ) {
 			\as_unschedule_all_actions( 'mhbo_migrate_guests_batch' );
+			\as_unschedule_all_actions( 'mhbo_migrate_guests_batch', array(), 'mhbo-crm-migration' );
 			\as_unschedule_all_actions( 'mhbo_recalculate_guest_stats' );
 		}
 	}

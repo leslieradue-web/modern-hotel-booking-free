@@ -63,10 +63,21 @@ class GuestIdentityResolver {
 	public static function resolve_and_link_guest( array $booking_data ): int {
 		global $wpdb;
 
+		$source = strtolower( trim( (string) ( $booking_data['source'] ?? '' ) ) );
+		if ( in_array( $source, array( 'ical', 'ical_import' ), true ) ) {
+			return 0;
+		}
+
 		$raw_email        = (string) ( $booking_data['customer_email'] ?? '' );
 		$email_normalized = self::normalize_email( $raw_email );
 
-		if ( '' === $email_normalized || 'guest@pending.local' === $email_normalized || str_ends_with( $email_normalized, '@local.invalid' ) ) {
+		if (
+			'' === $email_normalized
+			|| in_array( $email_normalized, array( 'guest@pending.local', 'ical@external.local', 'deleted@site.invalid', 'external@import' ), true )
+			|| str_ends_with( $email_normalized, '.local' )
+			|| str_ends_with( $email_normalized, '.import' )
+			|| str_ends_with( $email_normalized, '.invalid' )
+		) {
 			return 0;
 		}
 

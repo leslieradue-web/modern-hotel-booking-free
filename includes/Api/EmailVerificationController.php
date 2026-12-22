@@ -258,7 +258,7 @@ class EmailVerificationController extends WP_REST_Controller {
 						'message' => $result->get_error_message(),
 						'data'    => $err_data,
 					),
-					$status
+					max( 100, min( 599, $status ) )
 				);
 			}
 

@@ -4,7 +4,7 @@
 	const registerBlockType = blocks.registerBlockType;
 	const InspectorControls = blockEditor.InspectorControls;
 	const useBlockProps = blockEditor.useBlockProps;
-	const TextControl = wp.components.TextControl;
+	const SelectControl = wp.components.SelectControl;
 	const ToggleControl = wp.components.ToggleControl;
 	const PanelBody = wp.components.PanelBody;
 
@@ -49,12 +49,60 @@
 			const blockProps = useBlockProps( {
 				className: 'mhbo-booking-bar-preview',
 			} );
+			const editorData = window.mhboBlockEditorData || {};
+			const rooms = Array.isArray( editorData.rooms )
+				? editorData.rooms
+				: [];
+
+			const roomOptions = [
+				{
+					label: wp.i18n.__(
+						'All Rooms (Full Search Form)',
+						'modern-hotel-booking'
+					),
+					value: '0',
+				},
+			];
+			let selectedRoom = null;
+			rooms.forEach( function ( room ) {
+				roomOptions.push( {
+					label: room.label,
+					value: String( room.id ),
+				} );
+				if ( room.id === attributes.roomId ) {
+					selectedRoom = room;
+				}
+			} );
+
+			if ( attributes.roomId > 0 && ! selectedRoom ) {
+				roomOptions.push( {
+					label: wp.i18n.sprintf(
+						/* translators: %d: room ID number */
+						wp.i18n.__( 'Room #%d (Saved)', 'modern-hotel-booking' ),
+						attributes.roomId
+					),
+					value: String( attributes.roomId ),
+				} );
+			}
 
 			function onChangeRoomId( newRoomId ) {
 				props.setAttributes( {
 					roomId: parseInt( newRoomId, 10 ) || 0,
 				} );
 			}
+
+			const overlayLabel = selectedRoom
+				? selectedRoom.label
+				: attributes.roomId > 0
+				? wp.i18n.sprintf(
+						/* translators: %d: room ID number */
+						wp.i18n.__( 'Room ID: %d', 'modern-hotel-booking' ),
+						attributes.roomId
+				  )
+				: wp.i18n.__(
+						'General Booking Form',
+						'modern-hotel-booking'
+				  );
 
 			return el(
 				Fragment,
@@ -122,22 +170,7 @@
 								d: 'M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M9 7h2m4 0h2m-8 4h2m4 0h2m-5 10v-4a1 1 0 0 1 1-1h0a1 1 0 0 1 1 1v4',
 							} )
 						),
-						el(
-							'span',
-							{},
-							attributes.roomId > 0
-								? wp.i18n.sprintf(
-										/* translators: %d: room ID number */ wp.i18n.__(
-											'Room ID: %d',
-											'modern-hotel-booking'
-										),
-										attributes.roomId
-								  )
-								: wp.i18n.__(
-										'General Booking Form',
-										'modern-hotel-booking'
-								  )
-						)
+						el( 'span', {}, overlayLabel )
 					)
 				),
 				el(
@@ -152,20 +185,53 @@
 							),
 							initialOpen: true,
 						},
-						el( TextControl, {
+						el( SelectControl, {
 							label: wp.i18n.__(
-								'Room ID (optional)',
+								'Target Room (optional)',
 								'modern-hotel-booking'
 							),
-							value: attributes.roomId,
+							value: String( attributes.roomId || 0 ),
+							options: roomOptions,
 							onChange: onChangeRoomId,
 							help: wp.i18n.__(
-								'Leave as 0 to show the general search form.',
+								'Choose All Rooms for the main Booking Page search form, or lock to one physical room.',
 								'modern-hotel-booking'
 							),
 							__next40pxDefaultSize: true,
 							__nextHasNoMarginBottom: true,
 						} ),
+						rooms.length === 0
+							? el(
+									'p',
+									{
+										style: {
+											fontSize: '12px',
+											color: '#b45309',
+											marginTop: '8px',
+											marginBottom: '12px',
+										},
+									},
+									wp.i18n.__(
+										'No rooms configured yet.',
+										'modern-hotel-booking'
+									),
+									' ',
+									el(
+										'a',
+										{
+											href:
+												editorData.roomsAdminUrl ||
+												'admin.php?page=mhbo-rooms',
+											target: '_blank',
+											rel: 'noopener noreferrer',
+										},
+										wp.i18n.__(
+											'Add rooms →',
+											'modern-hotel-booking'
+										)
+									)
+							  )
+							: null,
 						el( ToggleControl, {
 							label: wp.i18n.__(
 								'Show Booking Title',
